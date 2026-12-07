@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+English
+
+Solid fill like colouring with a pen. The plain fill of shapes, free shapes, closed lines, closed pen strokes and the closed parts of pictures now follows the imperfection of the shape: with no imperfection the fill is flat and perfectly even; with a light imperfection the strokes of a pen go back and forth very close to each other over a flat fill, so the colour is even and only the edge is a little rough; the stronger the imperfection, the wider the gaps between the strokes and the more they stop short of the edge or go over it, as a hand does when it colours. The other styles of fill (hatching, dots, grid) and the faces of the 3D solids are not changed.
+
+Français
+
+Remplissage uni comme un coloriage au feutre. Le remplissage uni des formes, des formes libres, des lignes fermées, des tracés fermés au stylo et des parties fermées des images suit maintenant l'imperfection de la forme : sans imperfection le remplissage est plat et parfaitement homogène ; avec une imperfection légère les traits d'un feutre vont et viennent très serrés sur un fond plat, la couleur est donc homogène et seul le bord est un peu irrégulier ; plus l'imperfection est forte, plus les vides entre les traits s'élargissent et plus les traits s'arrêtent avant le bord ou le dépassent, comme le fait une main qui colorie. Les autres styles de remplissage (hachures, points, quadrillage) et les faces des solides 3D ne changent pas.
+
 ## 1.0.1
 
 English

@@ -77,7 +77,8 @@ test(`les traces sont gardes pour un meme element`, () => {
 test(`la transparence ne touche que le remplissage et jamais le trait`, () => {
   const solid = elementPaths({ id: `s`, type: `rect`, x: 0, y: 0, width: 50, height: 50, fill: `#ff0000`, fillStyle: `solid`, fillOpacity: 0.3, ...base } as StrokedElement).pieces;
   const outline = solid.filter((p) => p.stroke === base.stroke);
-  const fill = solid.filter((p) => p.fill === `#ff0000`);
+  // The fill is a flat colour or the strokes of the colouring (a stroke of the colour of the fill).
+  const fill = solid.filter((p) => p.fill === `#ff0000` || p.stroke === `#ff0000`);
   assert.ok(outline.length > 0 && fill.length > 0);
   assert.ok(outline.every((p) => p.opacity === 1), `outline stays opaque`);
   assert.ok(fill.every((p) => p.opacity === 0.3), `fill takes the opacity`);
@@ -86,4 +87,20 @@ test(`la transparence ne touche que le remplissage et jamais le trait`, () => {
   assert.ok(hatch.some((p) => p.stroke === base.stroke && p.opacity === 1), `outline of the hatched shape stays opaque`);
   const opaque = elementPaths({ id: `o`, type: `rect`, x: 0, y: 0, width: 50, height: 50, fill: `#ff0000`, fillStyle: `solid`, ...base } as StrokedElement).pieces;
   assert.ok(opaque.every((p) => p.opacity === 1));
+});
+
+test(`le remplissage uni est un coloriage : des traits quand il y a de l'imperfection, une couleur plate sans imperfection`, () => {
+  const make = (roughness: number): StrokedElement => ({ id: `c`, type: `rect`, x: 0, y: 0, width: 80, height: 60, fill: `#3366cc`, fillStyle: `solid`, ...base, roughness } as StrokedElement);
+  const perfect = elementPaths(make(0)).pieces;
+  assert.ok(perfect.some((p) => p.fill === `#3366cc`), `sans imperfection : couleur plate`);
+  assert.ok(!perfect.some((p) => p.stroke === `#3366cc`));
+  const light = elementPaths(make(1)).pieces;
+  assert.ok(light.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 5), `des traits larges`);
+  assert.ok(light.some((p) => p.fill === `#3366cc`), `a faible imperfection la couleur plate reste dessous`);
+  const strong = elementPaths(make(5)).pieces;
+  assert.ok(strong.some((p) => p.stroke === `#3366cc`));
+  assert.ok(!strong.some((p) => p.fill === `#3366cc`), `a forte imperfection il n'y a que les traits`);
+  // Another style of fill is not coloured with strokes.
+  const hatched = elementPaths({ ...make(3), fillStyle: `hachure` } as StrokedElement).pieces;
+  assert.ok(!hatched.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 5));
 });

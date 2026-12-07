@@ -4,12 +4,14 @@ import { iconData } from "./icon-registry";
 import getStroke from "perfect-freehand";
 import { RoughGenerator } from "roughjs/bin/generator";
 import { drawnPoints } from "./curves";
-import { ArrowElement, Border, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
+import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
 import { arrowHeadShapes, HeadShape } from "./linear";
 import { brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
 import { formPath } from "./shape-forms";
 import { isClosedStroke, tidyStroke } from "./tidy";
 import { absolutePoints, smoothPath } from "./shape-poly";
+import { colouringPath, flattenPath } from "./colouring";
+import type { ColouringLook } from "./colouring";
 
 // One path to draw: its data, its line colour and width and its fill colour (`none` for no fill).
 export interface PathPiece {
@@ -77,17 +79,34 @@ function dashOf(style: LineStyle, width: number): { dash?: string } {
 
 // Turns a drawable of roughjs into pieces, one per set of operations: the outline (the colour and width of the line), the solid fill, or the hatching of a fill. The
 // fill pieces take the opacity of the fill; the outline stays opaque. (The same cases as roughjs does in its own toPaths, which does not tell them apart.)
-function piecesOf(drawable: ReturnType<RoughGenerator[`line`]>, fillOpacity = 1, style: LineStyle = `solid`): PathPiece[] {
+function piecesOf(drawable: ReturnType<RoughGenerator[`line`]>, fillOpacity = 1, style: LineStyle = `solid`, colour?: ColouringLook): PathPiece[] {
   const out: PathPiece[] = [];
   const o = drawable.options;
   for (const set of drawable.sets) {
     const d = generator.opsToPath(set);
     if (d === `` || !SAFE_PATH.test(d)) continue;
     if (set.type === `path`) out.push({ d, stroke: o.stroke, strokeWidth: o.strokeWidth, fill: `none`, opacity: 1, outline: true, ...dashOf(style, o.strokeWidth) });
-    else if (set.type === `fillPath`) out.push({ d, stroke: `none`, strokeWidth: 0, fill: o.fill || `none`, opacity: fillOpacity });
+    else if (set.type === `fillPath`) {
+      const flat: PathPiece = { d, stroke: `none`, strokeWidth: 0, fill: o.fill || `none`, opacity: fillOpacity };
+      // The fill like colouring with a pen (see colouring.ts): the inside is covered with back and forth strokes that leave gaps and go over the edge when the imperfection is strong.
+      const scribble = colour && colour.level > 0 && o.fill ? colouringPath(flattenPath(d), colour) : ``;
+      if (scribble === ``) out.push(flat);
+      else {
+        // A light imperfection keeps the flat fill under the strokes, so that nothing is missed; a strong one only has the strokes.
+        if (colour && colour.level < 0.35 && fillOpacity >= 1) out.push(flat);
+        out.push({ d: scribble, stroke: o.fill || `none`, strokeWidth: colour ? colour.width : 0, fill: `none`, opacity: fillOpacity });
+      }
+    }
     else if (set.type === `fillSketch`) out.push({ d, stroke: o.fill || `none`, strokeWidth: o.fillWeight < 0 ? o.strokeWidth / 2 : o.fillWeight, fill: `none`, opacity: fillOpacity });
   }
   return out;
+}
+
+// Returns how the solid fill of a shape is coloured: the imperfection of the shape gives the level, the width of its line the width of the strokes. Nothing for another style of fill.
+function colouringOf(el: { roughness?: number; strokeWidth: number; seed?: number; fillStyle?: string }): ColouringLook | undefined {
+  if (el.fillStyle !== undefined && el.fillStyle !== `solid`) return undefined;
+  const level = Math.min(1, Math.max(0, (el.roughness ?? 0) / MAX_ROUGHNESS));
+  return level > 0 ? { level, width: Math.max(5, el.strokeWidth * 2.2), seed: el.seed ?? 1 } : undefined;
 }
 
 // Turns the outline given by perfect-freehand into the data of a smooth closed path.
@@ -221,7 +240,7 @@ function shapePieces(el: RectElement | EllipseElement | DiamondElement | Triangl
     const ringOpts: Record<string, unknown> = ring.main ? { ...opts, strokeWidth: Math.max(ring.width, 0.01) } : { ...opts, strokeWidth: ring.width, fill: undefined, seed: (opts.seed as number) + 31 };
     const drawable = grownShape(el, ring.grow, ringOpts);
     if (!drawable) continue;
-    const pieces = piecesOf(drawable, el.fillOpacity, style);
+    const pieces = piecesOf(drawable, el.fillOpacity, style, ring.main && el.fill !== undefined ? colouringOf(el) : undefined);
     out.push(...(ring.main && ring.width === 0 ? pieces.filter((p) => p.outline !== true) : pieces));
   }
   return out;
@@ -338,6 +357,7 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
   const pieces: PathPiece[] = [];
   data.shapes.forEach((shape, i) => {
     const shapeOpts: Record<string, unknown> = { ...base, seed: seed + i };
+    let colourFill = false;
     if (shape.paint) {
       // A shape that has its own colour (the skin or the hair of a portrait).
       shapeOpts.fill = shape.paint;
@@ -346,6 +366,7 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
       shapeOpts.fill = el.stroke;
       shapeOpts.fillStyle = `solid`;
     } else if (el.fill !== undefined && shape.closed && !el.solid) {
+      colourFill = true;
       shapeOpts.fill = el.fill;
       shapeOpts.fillStyle = el.fillStyle === `grid` ? `cross-hatch` : el.fillStyle ?? `solid`;
     } else {
@@ -365,7 +386,7 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
     if (!shape.stroke && !(el.solid && shape.paint)) shapeOpts.stroke = `none`;
     let made: PathPiece[] = [];
     try {
-      made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`);
+      made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`, colourFill ? colouringOf(el) : undefined);
     } catch {
       made = [];
     }
@@ -398,7 +419,7 @@ function compute(el: StrokedElement): ElementPaths {
     const pieces: PathPiece[] = [];
     if (el.fill !== undefined && isClosedStroke(el.points, el.strokeWidth) && pts.length >= 3) {
       const poly = resample(pts, 4);
-      pieces.push(...piecesOf(generator.polygon(poly, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`).filter((p) => p.outline !== true));
+      pieces.push(...piecesOf(generator.polygon(poly, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`, colouringOf(el)).filter((p) => p.outline !== true));
     }
     const brush = brushPieces(el, pts);
     pieces.push(...brush.pieces);
@@ -416,7 +437,7 @@ function compute(el: StrokedElement): ElementPaths {
   // A closed line with a fill: the inside is filled first (with the curve that is drawn when the edges are rounded), then the line is drawn over it.
   if (el.type === `line` && el.fill !== undefined && isClosedLine(el.points)) {
     const inside = el.rounded === true ? drawnPoints(el) : el.points;
-    pieces.unshift(...piecesOf(generator.polygon(inside, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`).filter((p) => p.outline !== true));
+    pieces.unshift(...piecesOf(generator.polygon(inside, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`, colouringOf(el)).filter((p) => p.outline !== true));
   }
   if (el.type === `arrow`) {
     const heads = arrowHeadShapes(el);
