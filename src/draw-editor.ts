@@ -217,7 +217,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         if (e.id !== this.editingLabel || !(isLabeledShape(e) || e.type === `line` || e.type === `arrow`)) return e;
         const { label: _l, ...rest } = e;
         void _l;
-        return rest as SketchElement;
+        return rest;
       });
   }
 
@@ -449,7 +449,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? (rest as SketchElement) : e)));
       } else if (clean !== `` && (!old || old.text !== clean)) {
         const label = { text: clean, font: old ? old.font : font, size: old ? old.size : size, ...(old?.align ? { align: old.align } : {}) };
-        this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? ({ ...current, label } as SketchElement) : e)));
+        this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? ({ ...current, label }) : e)));
       } else this.renderContent();
     } else this.renderContent();
     this.renderUi();
@@ -588,7 +588,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     // A parallelepiped drawn with Shift is a cube.
     const data = mods.shift && this.solidDefaults.kind === `parallelepiped` ? { ...this.solidDefaults, kind: `cube` as const } : this.solidDefaults;
     const made = solidElement(data, box, style.fill, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed }, id);
-    return { ...made, ...effectFields(style) } as SketchElement;
+    return { ...made, ...effectFields(style) };
   }
 
   // What the panel shows besides the style, so that it is drawn again when it changes (the choices of the solid).

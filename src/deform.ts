@@ -3,7 +3,7 @@
 import type { DiamondElement, EllipseElement, Point, RectElement, SketchElement, TriangleElement } from "./elements";
 import { boxOf, rotatePoint } from "./geometry";
 import type { Box } from "./geometry";
-import { absolutePoints, basePoly, DEFORMABLE_TYPES, DeformableType, MAX_POLY_POINTS } from "./shape-poly";
+import { absolutePoints, basePoly, DEFORMABLE_TYPES, MAX_POLY_POINTS } from "./shape-poly";
 
 export type DeformableShape = RectElement | DiamondElement | TriangleElement | EllipseElement;
 
@@ -27,13 +27,13 @@ export function isDeformed(el: SketchElement): boolean {
 
 // Returns the points of the outline of a shape as parts of its box.
 export function polyOf(el: DeformableShape): Point[] {
-  return el.poly ?? basePoly(el.type as DeformableType);
+  return el.poly ?? basePoly(el.type);
 }
 
 // Returns a shape with a new box (the fields that hold the box depend on the type).
 function withBox(el: DeformableShape, box: Box): DeformableShape {
   if (el.type === `ellipse`) return { ...el, cx: r2(box.x + box.w / 2), cy: r2(box.y + box.h / 2), rx: r2(box.w / 2), ry: r2(box.h / 2) };
-  return { ...el, x: r2(box.x), y: r2(box.y), width: r2(box.w), height: r2(box.h) } as DeformableShape;
+  return { ...el, x: r2(box.x), y: r2(box.y), width: r2(box.w), height: r2(box.h) };
 }
 
 // The turn of a shape: from its own frame (before its mirror and its rotation) to the page, and back.
@@ -131,7 +131,7 @@ export function pullCorner(el: DeformableShape, corner: number, from: Point, to:
 export function restoreShape(el: DeformableShape): DeformableShape {
   const { poly: _p, smooth: _s, ...rest } = el;
   void [_p, _s];
-  return rest as DeformableShape;
+  return rest;
 }
 
 // Returns the middle of each edge of the outline of a shape on the page (the edge i joins the vertex i to the next one). An ellipse has none.
@@ -176,7 +176,7 @@ export function withSmooth(el: DeformableShape, indices: number[]): DeformableSh
   const { smooth: _s, ...rest } = el;
   void _s;
   const clean = [...new Set(indices)].filter((i) => Number.isInteger(i) && i >= 0 && i < (el.poly?.length ?? 0)).sort((a, b) => a - b);
-  return (clean.length > 0 ? { ...rest, smooth: clean } : rest) as DeformableShape;
+  return (clean.length > 0 ? { ...rest, smooth: clean } : rest);
 }
 
 // Rounds some points of a shape (or makes them corners again), or all of its points when no number is given. A shape that was never deformed has none: it is returned as it is.

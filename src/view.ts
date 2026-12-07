@@ -488,7 +488,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     try {
       const added: SketchElement[] = [];
       const done = new Set<string>();
-      for (const frame of frames as DrawingElement[]) {
+      for (const frame of frames) {
         if (frame.path === null) continue;
         await this.api.drawings.load(frame.path);
         const drawing = this.api.drawings.lookup(frame.path);

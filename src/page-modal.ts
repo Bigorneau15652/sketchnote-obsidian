@@ -272,11 +272,11 @@ export class PageModal extends Modal {
     }
     new Setting(el)
       .setName(labels[layout.type])
-      .addSlider((s) => s.setLimits(limits.min, limits.max, 1).setValue(layout.count).setDynamicTooltip().onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, count: v }))));
+      .addSlider((s) => s.setLimits(limits.min, limits.max, 1).setValue(layout.count).onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, count: v }))));
     if (hasPerColumn(layout.type)) {
       new Setting(el)
         .setName(t(`Nombre de zones par colonne`))
-        .addSlider((s) => s.setLimits(PER_COLUMN_LIMITS.min, PER_COLUMN_LIMITS.max, 1).setValue(layout.perColumn).setDynamicTooltip().onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, perColumn: v }))));
+        .addSlider((s) => s.setLimits(PER_COLUMN_LIMITS.min, PER_COLUMN_LIMITS.max, 1).setValue(layout.perColumn).onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, perColumn: v }))));
     }
     if (hasTitleOption(layout.type)) {
       new Setting(el)
@@ -318,7 +318,7 @@ export class PageModal extends Modal {
     if (layout.type === `modular`) {
       new Setting(el)
         .setName(t(`Nombre de lignes`))
-        .addSlider((s) => s.setLimits(ROW_LIMITS.min, ROW_LIMITS.max, 1).setValue(layout.rows).setDynamicTooltip().onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, rows: v }))));
+        .addSlider((s) => s.setLimits(ROW_LIMITS.min, ROW_LIMITS.max, 1).setValue(layout.rows).onChange((v) => this.apply(this.page, normalizeLayout({ ...layout, rows: v }))));
     }
   }
 

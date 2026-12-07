@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1
+
+English
+
+Clean-up after the first review of the community directory. About 70 type assertions that the checker finds unnecessary were removed from the source (the type check and the 614 tests still pass), and the deprecated call `setDynamicTooltip` was removed from the sliders of the page settings (the value is now always shown beside the slider). The README now shows three screenshots. No change in what the plugin does.
+
+Français
+
+Nettoyage après la première analyse de l'annuaire communautaire. Environ 70 assertions de type que l'outil de contrôle juge inutiles ont été retirées du code (la vérification des types et les 614 tests passent toujours), et l'appel obsolète `setDynamicTooltip` a été retiré des curseurs des réglages de la page (la valeur est maintenant toujours affichée à côté du curseur). Le README montre trois captures d'écran. Aucun changement dans ce que fait le plugin.
+
 ## 1.0.0
 
 English

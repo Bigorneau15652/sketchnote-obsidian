@@ -148,7 +148,7 @@ export function isWarped(el: SolidElement): boolean {
 export function straightenSolid(el: SolidElement): SolidElement {
   const { warp: _w, ...rest } = el.solid;
   void _w;
-  return reanchor(el, rest as SolidData, (g) => g.at(g.centre));
+  return reanchor(el, rest, (g) => g.at(g.centre));
 }
 
 export type { V3 };

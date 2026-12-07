@@ -1,6 +1,6 @@
 // Lines and arrows as lists of free points, with the rules of the line editor of Excalidraw: a handle on every point, a handle in the middle of every segment that
 // creates a new point when it is dragged, free ends (no box around the line), rounded edges, and the shapes of the arrow heads. Pure module.
-import type { ArrowElement, Head, Point, PointsElement, SketchElement } from "./elements";
+import type { Head, Point, PointsElement, SketchElement } from "./elements";
 import { hasPoints, headOf, isClosedLine } from "./elements";
 import { curveSamples, drawnPoints, isRounded } from "./curves";
 import { distToSegment } from "./geometry";
@@ -185,7 +185,7 @@ export function arrowHeadShapes(el: SketchElement): { start: HeadShape; end: Hea
   const size = headSize(el.strokeWidth);
   const make = (e: `start` | `end`): HeadShape => {
     const d = endDirection(el, e);
-    const kind = headOf(el as ArrowElement, e);
+    const kind = headOf(el, e);
     return d ? headShape(kind, d.tip, d.dir, size) : { lines: [], polygons: [], circles: [] };
   };
   return { start: make(`start`), end: make(`end`) };

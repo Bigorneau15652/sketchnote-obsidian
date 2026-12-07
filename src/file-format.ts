@@ -78,9 +78,9 @@ function readPage(value: unknown): PageSettings | null {
   if (typeof pattern !== `string` || !PATTERNS.includes(pattern as Pattern)) return null;
   const style = pattern as Pattern;
   if (value.ink !== undefined && !isSafeColor(value.ink)) return null;
-  const ink = value.ink === undefined ? defaultInk(style) : (value.ink as string);
+  const ink = value.ink === undefined ? defaultInk(style) : (value.ink);
   if (value.palette !== undefined && !isPalette(value.palette)) return null;
-  const palette = value.palette === undefined ? defaultPaletteFor(ink) : [...(value.palette as string[])];
+  const palette = value.palette === undefined ? defaultPaletteFor(ink) : [...(value.palette)];
   return { width, height, orientation, background, pattern: style, ink, palette };
 }
 

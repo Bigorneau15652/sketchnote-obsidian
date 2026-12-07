@@ -44,9 +44,9 @@ export function withZone(el: SketchElement, zone: number | undefined): SketchEle
     if (el.slot === undefined) return el;
     const { slot: _z, ...rest } = el;
     void _z;
-    return rest as SketchElement;
+    return rest;
   }
-  return el.slot === zone ? el : ({ ...el, slot: zone } as SketchElement);
+  return el.slot === zone ? el : ({ ...el, slot: zone });
 }
 
 // Scales an element by a factor about a point, with the width of its lines (a drawing that is made smaller has thinner lines, as it has in a frame).
@@ -54,7 +54,7 @@ export function scaleWithLines(el: SketchElement, anchor: Point, k: number): Ske
   const scaled = scaleAbout(el, anchor, k);
   if (!(`strokeWidth` in scaled) || typeof scaled.strokeWidth !== `number`) return scaled;
   const width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, r2(scaled.strokeWidth * k)));
-  return { ...scaled, strokeWidth: width } as SketchElement;
+  return { ...scaled, strokeWidth: width };
 }
 
 // Brings a drawing that was kept in a note of its own into the page, in the place and at the scale where its frame showed it. The elements get new identifiers (and new group
@@ -81,13 +81,13 @@ export function inlineDrawing(frame: DrawingElement, drawing: SketchdrawDoc, tak
         name = newGroupId([...used, ...out.map((o) => ({ ...o, groups: [...(o.groups ?? [])] }))]);
         groupNames.set(g, name);
         // The new name is reserved by a marker element in the list of used groups.
-        used.push({ id: `group-${name}`, type: `line`, points: [[0, 0], [0, 0]], stroke: `#000000`, strokeWidth: 1, groups: [name] } as SketchElement);
+        used.push({ id: `group-${name}`, type: `line`, points: [[0, 0], [0, 0]], stroke: `#000000`, strokeWidth: 1, groups: [name] });
       }
       return name;
     });
     const { groups: _g, slot: _z, ...rest } = el;
     void [_g, _z];
-    const made = { ...rest, id, ...(groups.length > 0 ? { groups } : {}), ...(frame.slot !== undefined ? { slot: frame.slot } : {}) } as SketchElement;
+    const made = { ...rest, id, ...(groups.length > 0 ? { groups } : {}), ...(frame.slot !== undefined ? { slot: frame.slot } : {}) };
     out.push(made);
     used.push(made);
   }

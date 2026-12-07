@@ -585,7 +585,7 @@ function readElement(value: unknown): SketchElement | null {
     // The light and the tone only mean something with a relief, and the usual ones are not kept.
     const reliefFields = typeof value.relief === `number` && value.relief > 0 ? { relief: Math.round(value.relief), ...(typeof value.reliefLight === `number` && Math.round(value.reliefLight) !== DEFAULT_RELIEF_LIGHT ? { reliefLight: Math.round(value.reliefLight) } : {}), ...(typeof value.reliefReach === `number` && Math.round(value.reliefReach) !== DEFAULT_RELIEF_REACH ? { reliefReach: Math.round(value.reliefReach) } : {}), ...(typeof value.reliefTone === `number` && Math.round(value.reliefTone) !== 0 ? { reliefTone: Math.round(value.reliefTone) } : {}) } : {};
     // The strength only means something with a distortion, and the usual one is not kept.
-    const warpFields = value.warp === undefined ? {} : { warp: value.warp as WarpKind, ...(typeof value.warpAmount === `number` && value.warpAmount !== DEFAULT_WARP_AMOUNT ? { warpAmount: value.warpAmount } : {}) };
+    const warpFields = value.warp === undefined ? {} : { warp: value.warp, ...(typeof value.warpAmount === `number` && value.warpAmount !== DEFAULT_WARP_AMOUNT ? { warpAmount: value.warpAmount } : {}) };
     return { ...head, type, x, y, width, height, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...warpFields, ...reliefFields, ...(value.vertical === true ? { vertical: true as const } : {}), ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
   }
   const { stroke, strokeWidth } = value;
@@ -604,7 +604,7 @@ function readElement(value: unknown): SketchElement | null {
       if (fillOfStroke === null) return null;
       if (value.regularity !== undefined && (typeof value.regularity !== `number` || !Number.isFinite(value.regularity) || value.regularity < 0 || value.regularity > MAX_REGULARITY)) return null;
       if (value.brush !== undefined && (!isBrush(value.brush) || value.brush === `round`)) return null;
-      const brush: BrushKind = value.brush === undefined ? `round` : (value.brush as BrushKind);
+      const brush: BrushKind = value.brush === undefined ? `round` : (value.brush);
       // The settings of the brush: each one must be in its range, and only those that are not the usual ones of the brush are kept.
       const stored: Record<string, number> = {};
       for (const p of BRUSH_PARAMS) {

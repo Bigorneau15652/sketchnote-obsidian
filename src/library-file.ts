@@ -29,7 +29,7 @@ export function drawingFromSelection(elements: SketchElement[], ink: string, pal
   const kept = elements.map((e) => {
     const { slot: _s, ...rest } = e;
     void _s;
-    return translate(rest as SketchElement, dx, dy);
+    return translate(rest, dx, dy);
   });
   return { ...createEmptyDrawing(ink, palette), elements: kept };
 }

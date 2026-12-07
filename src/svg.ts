@@ -6,5 +6,5 @@ export function svgEl(tag: string, attrs: Record<string, string | number>, paren
   const el = activeDocument.createElementNS(NS, tag);
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
   if (parent) parent.appendChild(el);
-  return el as SVGElement;
+  return el;
 }

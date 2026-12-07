@@ -1135,7 +1135,7 @@ export abstract class CanvasView<D> extends TextFileView {
     const tool = this.tool as CreationTool;
     this.selected.clear();
     this.gesture = { kind: `create`, pointerId: e.pointerId, tool, start: p, pen: tool === `pen` ? [p] : [], made: null, dragged: false };
-    this.updateCreation(this.gesture as Extract<Gesture, { kind: `create` }>, p, e);
+    this.updateCreation(this.gesture, p, e);
   }
 
   // The solid that a drag with the solid tool makes (a view that has the tool gives it), or null.

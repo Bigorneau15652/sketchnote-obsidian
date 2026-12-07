@@ -33,7 +33,7 @@ export function cloneElements(elements: SketchElement[], source: SketchElement[]
     void _g;
     void _k;
     const mapped = (groups ?? []).map(copyOfGroup);
-    const copy = translate({ ...rest, ...(mapped.length > 0 ? { groups: mapped } : {}), id: newId(all) } as SketchElement, dx, dy);
+    const copy = translate({ ...rest, ...(mapped.length > 0 ? { groups: mapped } : {}), id: newId(all) }, dx, dy);
     all.push(copy);
     out.push(copy);
   }

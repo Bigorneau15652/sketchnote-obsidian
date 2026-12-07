@@ -8,7 +8,6 @@ import { rotatePoint } from "./geometry";
 import { pathToSubpaths } from "./svg-path";
 import { curveSamples } from "./curves";
 import { freeShapeElement } from "./free-shape";
-import type { FreeShapeLook } from "./free-shape";
 
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -19,7 +18,7 @@ function shared(el: IconElement): Partial<SketchElement> {
     const v = (el as unknown as Record<string, unknown>)[key];
     if (v !== undefined) out[key] = v;
   }
-  return out as Partial<SketchElement>;
+  return out;
 }
 
 // Returns the elements that replace an icon, and the identifier of their group (none when there is only one element). `existing` is the list of elements of the document, so that the new
@@ -76,7 +75,7 @@ export function iconToElements(el: IconElement, data: IconData, existing: Sketch
       if (sub.closed) {
         // A closed part becomes a free shape: it has a fill and its points can be pulled. A curved one is sampled first so that it stays smooth (with 64 points at most).
         const ring = sub.curved ? curveSamples([...points, [points[0][0], points[0][1]]], 10) : points;
-        const free = freeShapeElement(ring, { ...look, ...seedOf(i), ...(noStroke ? { strokeWidth: 0.5 } : {}), ...fillFields } as FreeShapeLook, newId(all));
+        const free = freeShapeElement(ring, { ...look, ...seedOf(i), ...(noStroke ? { strokeWidth: 0.5 } : {}), ...fillFields }, newId(all));
         if (free) {
           push(free);
           continue;

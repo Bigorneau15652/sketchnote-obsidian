@@ -153,7 +153,7 @@ export class FigureWindow {
           this.pose = id as PoseId;
           this.data = { ...this.data, joints: poseJoints(this.pose) };
         } else if (group.key === `build`) this.data = { ...this.data, build: id as never };
-        else this.data = { ...this.data, [group.key]: id } as FigureData;
+        else this.data = { ...this.data, [group.key]: id };
         this.refresh();
       });
       this.buttons.push({ key: group.key, id, el: b });

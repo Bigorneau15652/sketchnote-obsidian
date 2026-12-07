@@ -13,7 +13,7 @@ export function withLock(el: SketchElement, on: boolean): SketchElement {
   if (el.locked !== true) return el;
   const { locked: _l, ...rest } = el;
   void _l;
-  return rest as SketchElement;
+  return rest;
 }
 
 // Returns the list with the elements of `ids` locked or unlocked. The other elements are returned as they are.

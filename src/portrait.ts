@@ -193,7 +193,7 @@ function turnOf(look: LookId): Turn {
   const side = look === `left` ? -1 : look === `right` ? 1 : 0;
   const squeeze = side === 0 ? 1 : 0.8;
   const shift = side * 9.6;
-  return { side: side as -1 | 0 | 1, fx: (x) => x * squeeze + shift, fb: (x) => x * (1 - (1 - squeeze) * 0.6) + shift * 0.7, fh: (x) => x + shift * 0.35 };
+  return { side: side, fx: (x) => x * squeeze + shift, fb: (x) => x * (1 - (1 - squeeze) * 0.6) + shift * 0.7, fh: (x) => x + shift * 0.35 };
 }
 
 // The hair, in two parts: what covers the top of the head (hidden by a hat) and what hangs at the sides. Every closed shape of the hair is painted with the colour of the hair.
@@ -420,7 +420,7 @@ export function partName(key: PortraitKey, id: string): string {
 // The shapes of the pictogram of a choice: a bare head with that choice only.
 export function partIconShapes(key: PortraitKey, id: string): IconShapeData[] {
   const bare: PortraitData = { ...DEFAULT_PORTRAIT, hair: `bald`, face: `blank`, nose: `small` };
-  return portraitShapes({ ...bare, [key]: id } as PortraitData);
+  return portraitShapes({ ...bare, [key]: id });
 }
 
 export const PARTS: { key: PortraitKey; ids: readonly string[] }[] = [

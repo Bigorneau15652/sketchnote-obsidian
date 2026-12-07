@@ -1,5 +1,5 @@
 // The look of the lines and fills that the user chooses, and how a choice is applied to elements. Pure module.
-import { canFill, FILL_STYLES, FreedrawElement, FillStyle, MAX_ROUGHNESS, Head, HEAD_LOOKS, HeadLook, HEADS, headOf, isFontId, isShape, isStroked, LineStyle, MAX_FONT_SIZE, MIN_FILL_OPACITY, MIN_FONT_SIZE, SketchElement, TEXT_ALIGNS, TextAlign } from "./elements";
+import { canFill, FILL_STYLES, FillStyle, MAX_ROUGHNESS, Head, HEAD_LOOKS, HeadLook, HEADS, headOf, isFontId, isShape, isStroked, LineStyle, MAX_FONT_SIZE, MIN_FILL_OPACITY, MIN_FONT_SIZE, SketchElement, TEXT_ALIGNS, TextAlign } from "./elements";
 import { DEFAULT_FONT } from "./fonts";
 import { BORDER_KINDS, BorderKind, cleanOpacity, CORNER_RADII, DEFAULT_REFLECT_DEPTH, DEFAULT_REFLECT_FADE, DEFAULT_REFLECT_GAP, DEFAULT_SHADOW, SHADOW_MAX_BLUR, SHADOW_MAX_DISTANCE, shadowFrom, shadowSettingsOf } from "./effects";
 import { isSafeColor } from "./color";
@@ -194,18 +194,18 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
   }
   if (!isStroked(el)) return el;
   const p = cleanPatch(patch);
-  let next = { ...applyEffects(el, p) } as typeof el;
+  let next = { ...applyEffects(el, p) };
   if (p.lineStyle !== undefined && next.type !== `freedraw`) {
     const { lineStyle: _l, ...rest } = next;
     void _l;
-    next = (p.lineStyle === `solid` ? rest : { ...rest, lineStyle: p.lineStyle }) as typeof el;
+    next = (p.lineStyle === `solid` ? rest : { ...rest, lineStyle: p.lineStyle });
   }
   if ((isShape(next) || next.type === `line` || next.type === `arrow`) && next.label && (p.font !== undefined || p.fontSize !== undefined || p.align !== undefined)) {
     // The font, the size and the alignment of the panel apply to the text written inside a shape.
     const { align: _a, ...label } = next.label;
     void _a;
     const align = p.align !== undefined ? p.align : next.label.align;
-    next = { ...next, label: { ...label, ...(p.font !== undefined ? { font: p.font } : {}), ...(p.fontSize !== undefined ? { size: p.fontSize } : {}), ...(align !== undefined && align !== `center` ? { align } : {}) } } as typeof el;
+    next = { ...next, label: { ...label, ...(p.font !== undefined ? { font: p.font } : {}), ...(p.fontSize !== undefined ? { size: p.fontSize } : {}), ...(align !== undefined && align !== `center` ? { align } : {}) } };
   }
   if (isShape(next) || next.type === `image`) {
     if (p.border !== undefined) {
@@ -216,22 +216,22 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
         const { frame: _f, ...bare } = rest as typeof rest & { frame?: true };
         void _f;
         next = (p.border === `none` ? bare : p.border === `simple` ? { ...bare, frame: true } : { ...bare, frame: true, border: p.border }) as typeof el;
-      } else next = (p.border === `simple` ? rest : { ...rest, border: p.border }) as typeof el;
+      } else next = (p.border === `simple` ? rest : { ...rest, border: p.border });
     }
     if (p.radius !== undefined && (next.type === `rect` || next.type === `image`)) {
       const { radius: _r, ...rest } = next;
       void _r;
-      next = (p.radius === 0 ? rest : { ...rest, radius: p.radius }) as typeof el;
+      next = (p.radius === 0 ? rest : { ...rest, radius: p.radius });
     }
   }
   // The form of a bubble or of a festoon that is selected.
   if (next.type === `rect` && next.form !== undefined) {
-    if (isBubbleForm(next.form) && p.bubbleForm !== undefined) next = { ...next, form: p.bubbleForm } as typeof el;
-    else if (isFestoonForm(next.form) && p.festoonForm !== undefined) next = { ...next, form: p.festoonForm } as typeof el;
+    if (isBubbleForm(next.form) && p.bubbleForm !== undefined) next = { ...next, form: p.bubbleForm };
+    else if (isFestoonForm(next.form) && p.festoonForm !== undefined) next = { ...next, form: p.festoonForm };
   }
   // The face and the build of a figure that is selected: its shapes are drawn again.
   if (next.type === `icon` && next.figure && (p.figureFace !== undefined || p.figureBuild !== undefined || p.figureLook !== undefined)) {
-    next = withFigure(next, { ...next.figure, ...(p.figureFace !== undefined ? { face: p.figureFace } : {}), ...(p.figureBuild !== undefined ? { build: p.figureBuild } : {}), ...(p.figureLook !== undefined ? { look: p.figureLook } : {}) }) as typeof el;
+    next = withFigure(next, { ...next.figure, ...(p.figureFace !== undefined ? { face: p.figureFace } : {}), ...(p.figureBuild !== undefined ? { build: p.figureBuild } : {}), ...(p.figureLook !== undefined ? { look: p.figureLook } : {}) });
   }
   if (p.stroke !== undefined) next.stroke = p.stroke;
   if (p.strokeWidth !== undefined) next.strokeWidth = p.strokeWidth;
@@ -242,59 +242,59 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
     for (const key of [`flow`, `hardness`, `spacing`, `form`, `grain`, `dynamics`] as const) if (p[key] !== undefined) given[key] = p[key];
     if (p.brushAngle !== undefined) given.rotation = p.brushAngle;
     if (p.brush !== undefined || Object.keys(given).length > 0) {
-      const cur = next as FreedrawElement;
+      const cur = next;
       const brush = p.brush ?? cur.brush ?? `round`;
       const merged = { ...(p.brush !== undefined ? {} : paramsFromFields(cur)), ...given };
       const { brush: _b, flow: _f, hardness: _h, spacing: _s, form: _o, nibAngle: _n, grain: _g, dynamics: _d, ...rest } = cur;
       void [_b, _f, _h, _s, _o, _n, _g, _d];
-      next = { ...rest, ...(brush === `round` ? {} : { brush }), ...fieldsOf(sparseParams(brush, merged)) } as typeof el;
+      next = { ...rest, ...(brush === `round` ? {} : { brush }), ...fieldsOf(sparseParams(brush, merged)) };
     }
   }
   if (next.type === `freedraw` && p.regularity !== undefined) {
     const { regularity: _g, ...rest } = next;
     void _g;
-    next = (p.regularity > 0 ? { ...rest, regularity: p.regularity } : rest) as typeof el;
+    next = (p.regularity > 0 ? { ...rest, regularity: p.regularity } : rest);
   }
   if ((next.type === `line` || next.type === `arrow`) && p.taper !== undefined) {
     const { taper: _t, ...rest } = next;
     void _t;
-    next = (p.taper > 0 ? { ...rest, taper: p.taper } : rest) as typeof el;
+    next = (p.taper > 0 ? { ...rest, taper: p.taper } : rest);
   }
   if (next.type === `line` || next.type === `arrow`) {
     if (p.rounded !== undefined) {
       const { rounded: _r, ...rest } = next;
       void _r;
-      next = (p.rounded ? { ...rest, rounded: true } : rest) as typeof el;
+      next = (p.rounded ? { ...rest, rounded: true } : rest);
     }
   }
   // A line that is given a head becomes an arrow. Its other end keeps no head (an arrow without a choice has an open head at its end).
   if (next.type === `line` && ((p.startHead !== undefined && p.startHead !== `none`) || (p.endHead !== undefined && p.endHead !== `none`))) {
-    next = { ...next, type: `arrow`, startHead: p.startHead ?? `none`, endHead: p.endHead ?? `none` } as typeof el;
+    next = { ...next, type: `arrow`, startHead: p.startHead ?? `none`, endHead: p.endHead ?? `none` };
   } else if (next.type === `arrow`) {
-    if (p.startHead !== undefined) next = { ...next, startHead: p.startHead } as typeof el;
-    if (p.endHead !== undefined) next = { ...next, endHead: p.endHead } as typeof el;
+    if (p.startHead !== undefined) next = { ...next, startHead: p.startHead };
+    if (p.endHead !== undefined) next = { ...next, endHead: p.endHead };
     if (p.headLook !== undefined) {
       const { headLook: _h, ...rest } = next as typeof next & { headLook?: HeadLook };
       void _h;
-      next = (p.headLook === `bordered` ? rest : { ...rest, headLook: p.headLook }) as typeof el;
+      next = (p.headLook === `bordered` ? rest : { ...rest, headLook: p.headLook });
     }
   }
   if (canFill(next)) {
     if (p.fill === null) {
       const { fill: _f, ...rest } = next;
       void _f;
-      next = rest as typeof el;
+      next = rest;
     } else if (p.fill !== undefined) {
-      next = { ...next, fill: p.fill, fillStyle: next.fillStyle ?? p.fillStyle ?? `solid` } as typeof el;
+      next = { ...next, fill: p.fill, fillStyle: next.fillStyle ?? p.fillStyle ?? `solid` };
     }
-    if (p.fillStyle !== undefined && canFill(next) && next.fill !== undefined) next = { ...next, fillStyle: p.fillStyle } as typeof el;
+    if (p.fillStyle !== undefined && canFill(next) && next.fill !== undefined) next = { ...next, fillStyle: p.fillStyle };
     if (p.fillOpacity !== undefined && canFill(next)) {
       if (p.fillOpacity >= 1) {
         const { fillOpacity: _o, ...rest } = next;
         void _o;
-        next = rest as typeof el;
+        next = rest;
       } else {
-        next = { ...next, fillOpacity: p.fillOpacity } as typeof el;
+        next = { ...next, fillOpacity: p.fillOpacity };
       }
     }
   }
@@ -304,7 +304,7 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
       const opacity = Math.max(MIN_FILL_OPACITY, 1 - p.transparency);
       const { fillOpacity: _f, ...bare } = next;
       void _f;
-      next = (opacity >= 1 ? bare : { ...bare, fillOpacity: opacity }) as typeof el;
+      next = (opacity >= 1 ? bare : { ...bare, fillOpacity: opacity });
     } else {
       next = applyEffects(next, { opacity: cleanOpacity(1 - p.transparency) });
     }
@@ -318,39 +318,39 @@ function applyEffects<T extends SketchElement>(el: T, p: StylePatch): T {
   if (p.opacity !== undefined) {
     const { opacity: _o, ...rest } = next;
     void _o;
-    next = (p.opacity >= 1 ? rest : { ...rest, opacity: p.opacity }) as SketchElement;
+    next = (p.opacity >= 1 ? rest : { ...rest, opacity: p.opacity });
   }
   if (p.shadow === false) {
     const { shadow: _s, ...rest } = next;
     void _s;
-    next = rest as SketchElement;
+    next = rest;
   } else if (p.shadow === true || (next.shadow !== undefined && (p.shadowDistance !== undefined || p.shadowBlur !== undefined || p.shadowOpacity !== undefined || p.shadowColor !== undefined))) {
     // Turning the shadow on gives the usual one; each setting keeps the value it has when only the others are given. Settings alone put no shadow on an element that has none.
     const now = shadowSettingsOf(next.shadow);
     next = {
       ...next,
       shadow: shadowFrom({ distance: p.shadowDistance ?? now.distance, blur: p.shadowBlur ?? now.blur, opacity: p.shadowOpacity ?? now.opacity, color: p.shadowColor ?? now.color }),
-    } as SketchElement;
+    };
   }
   if (p.reflection !== undefined) {
     const { reflection: _f, ...rest } = next;
     void _f;
-    next = (p.reflection ? { ...rest, reflection: true } : rest) as SketchElement;
+    next = (p.reflection ? { ...rest, reflection: true } : rest);
   }
   if (p.reflectionDepth !== undefined) {
     const { reflectDepth: _d, ...rest } = next;
     void _d;
-    next = (p.reflectionDepth === DEFAULT_REFLECT_DEPTH ? rest : { ...rest, reflectDepth: p.reflectionDepth }) as SketchElement;
+    next = (p.reflectionDepth === DEFAULT_REFLECT_DEPTH ? rest : { ...rest, reflectDepth: p.reflectionDepth });
   }
   if (p.reflectionFade !== undefined) {
     const { reflectFade: _e, ...rest } = next;
     void _e;
-    next = (p.reflectionFade === DEFAULT_REFLECT_FADE ? rest : { ...rest, reflectFade: p.reflectionFade }) as SketchElement;
+    next = (p.reflectionFade === DEFAULT_REFLECT_FADE ? rest : { ...rest, reflectFade: p.reflectionFade });
   }
   if (p.reflectionGap !== undefined) {
     const { reflectGap: _g, ...rest } = next;
     void _g;
-    next = (p.reflectionGap === DEFAULT_REFLECT_GAP ? rest : { ...rest, reflectGap: p.reflectionGap }) as SketchElement;
+    next = (p.reflectionGap === DEFAULT_REFLECT_GAP ? rest : { ...rest, reflectGap: p.reflectionGap });
   }
   return next as T;
 }
@@ -364,7 +364,7 @@ function applyTextStyle(el: Extract<SketchElement, { type: `text` }>, p: StylePa
   if (p.align !== undefined) {
     const { align: _a, ...rest } = next;
     void _a;
-    next = (p.align === `left` ? rest : { ...rest, align: p.align }) as typeof next;
+    next = (p.align === `left` ? rest : { ...rest, align: p.align });
   }
   // The distortion and the strength: choosing `none` takes both away; a strength only counts with a distortion, and the usual one is not kept.
   if (p.warp !== undefined || p.warpAmount !== undefined) {
@@ -372,7 +372,7 @@ function applyTextStyle(el: Extract<SketchElement, { type: `text` }>, p: StylePa
     const amount = p.warpAmount ?? (p.warp !== undefined ? DEFAULT_WARP_AMOUNT : next.warpAmount ?? DEFAULT_WARP_AMOUNT);
     const { warp: _w, warpAmount: _m, ...rest } = next;
     void [_w, _m];
-    next = (kind === undefined ? rest : { ...rest, warp: kind, ...(amount !== DEFAULT_WARP_AMOUNT ? { warpAmount: amount } : {}) }) as typeof next;
+    next = (kind === undefined ? rest : { ...rest, warp: kind, ...(amount !== DEFAULT_WARP_AMOUNT ? { warpAmount: amount } : {}) });
   }
   // The relief: its thickness (0 takes it away with its light and its tone); the light and the tone only count with a relief, and the usual ones are not kept.
   if (p.relief !== undefined || p.reliefLight !== undefined || p.reliefReach !== undefined || p.reliefTone !== undefined) {
@@ -383,12 +383,12 @@ function applyTextStyle(el: Extract<SketchElement, { type: `text` }>, p: StylePa
     const tone = p.reliefTone ?? current.reliefTone ?? 0;
     const { relief: _r, reliefLight: _l, reliefReach: _a, reliefTone: _t, ...rest } = next as typeof next & { relief?: number; reliefLight?: number; reliefReach?: number; reliefTone?: number };
     void [_r, _l, _a, _t];
-    next = (thickness <= 0 ? rest : { ...rest, relief: thickness, ...(light !== DEFAULT_RELIEF_LIGHT ? { reliefLight: light } : {}), ...(reach !== DEFAULT_RELIEF_REACH ? { reliefReach: reach } : {}), ...(tone !== 0 ? { reliefTone: tone } : {}) }) as typeof next;
+    next = (thickness <= 0 ? rest : { ...rest, relief: thickness, ...(light !== DEFAULT_RELIEF_LIGHT ? { reliefLight: light } : {}), ...(reach !== DEFAULT_RELIEF_REACH ? { reliefReach: reach } : {}), ...(tone !== 0 ? { reliefTone: tone } : {}) });
   }
   if (p.vertical !== undefined) {
     const { vertical: _v, ...rest } = next;
     void _v;
-    next = (p.vertical ? { ...rest, vertical: true } : rest) as typeof next;
+    next = (p.vertical ? { ...rest, vertical: true } : rest);
   }
   return next;
 }

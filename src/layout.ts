@@ -71,7 +71,7 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 
 // Returns the settings of a structure with its default numbers.
 export function defaultLayout(type: LayoutType): LayoutSettings {
-  return { type, count: LAYOUT_LIMITS[type].default, rows: ROW_LIMITS.default, perColumn: PER_COLUMN_LIMITS.default, title: true, ...(type === `path` ? { shape: DEFAULT_PATH_SHAPE, direction: DEFAULT_PATH_DIRECTION } : {}), ...(type === `free` ? { zones: cleanZones(undefined), zoneShape: `rect` as ZoneShape } : {}) };
+  return { type, count: LAYOUT_LIMITS[type].default, rows: ROW_LIMITS.default, perColumn: PER_COLUMN_LIMITS.default, title: true, ...(type === `path` ? { shape: DEFAULT_PATH_SHAPE, direction: DEFAULT_PATH_DIRECTION } : {}), ...(type === `free` ? { zones: cleanZones(undefined), zoneShape: `rect` } : {}) };
 }
 
 // Returns the settings with every number whole and inside the limits of the structure.
@@ -85,7 +85,7 @@ export function normalizeLayout(layout: LayoutSettings): LayoutSettings {
     perColumn: clampInt(layout.perColumn, PER_COLUMN_LIMITS.min, PER_COLUMN_LIMITS.max, PER_COLUMN_LIMITS.default),
     title: layout.title !== false,
     ...route,
-    ...(layout.type === `free` ? { zones: cleanZones(layout.zones), zoneShape: isZoneShape(layout.zoneShape) ? layout.zoneShape : (`rect` as ZoneShape) } : {}),
+    ...(layout.type === `free` ? { zones: cleanZones(layout.zones), zoneShape: isZoneShape(layout.zoneShape) ? layout.zoneShape : (`rect`) } : {}),
   };
 }
 
@@ -187,7 +187,7 @@ export function buildStructure(settings: LayoutSettings, page: PageSettings): St
 
   // Adds a line or an arrow of the structure.
   const link = (type: `line` | `arrow`, points: Point[], extra: { rounded?: boolean; dots?: number[]; dotRadius?: number } = {}): void => {
-    elements.push({ id: `s${elements.length + 1}`, group: `structure`, type, points: points.map((p): Point => [r1(p[0]), r1(p[1])]), stroke, strokeWidth, roughness: 1, seed: seedFrom(elements.length), ...(extra.rounded ? { rounded: true } : {}), ...(extra.dots && extra.dots.length > 0 ? { dots: extra.dots, dotRadius: extra.dotRadius } : {}) } as SketchElement);
+    elements.push({ id: `s${elements.length + 1}`, group: `structure`, type, points: points.map((p): Point => [r1(p[0]), r1(p[1])]), stroke, strokeWidth, roughness: 1, seed: seedFrom(elements.length), ...(extra.rounded ? { rounded: true } : {}), ...(extra.dots && extra.dots.length > 0 ? { dots: extra.dots, dotRadius: extra.dotRadius } : {}) });
   };
   // Adds a slot.
   const slot = (x: number, y: number, w: number, h: number, shape: `rect` | `ellipse`): void => {

@@ -80,7 +80,7 @@ export function elementFromDrag(tool: CreationTool, start: Point, end: Point, mo
   if (tool === `rect` || tool === `diamond`) {
     const b = dragBox(start, end, mods);
     if (b.w < 2 || b.h < 2) return null;
-    const el: RectElement | DiamondElement = { id, type: tool, x: r2(b.x), y: r2(b.y), width: r2(b.w), height: r2(b.h), ...look(style, seed), ...fillOf(style), ...borderOf(style, tool === `rect`) } as RectElement | DiamondElement;
+    const el: RectElement | DiamondElement = { id, type: tool, x: r2(b.x), y: r2(b.y), width: r2(b.w), height: r2(b.h), ...look(style, seed), ...fillOf(style), ...borderOf(style, tool === `rect`) };
     return el;
   }
   if (tool === `bubble` || tool === `festoon`) {

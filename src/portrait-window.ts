@@ -153,7 +153,7 @@ export class PortraitWindow {
       b.setAttribute(`aria-label`, group.name(id));
       b.setAttribute(`title`, group.name(id));
       b.addEventListener(`click`, () => {
-        this.data = { ...this.data, [group.key]: id } as PortraitData;
+        this.data = { ...this.data, [group.key]: id };
         this.refresh();
       });
       this.buttons.push({ key: group.key, id, el: b });

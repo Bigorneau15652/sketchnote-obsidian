@@ -166,7 +166,7 @@ export default class SketchnotePlugin extends Plugin {
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(SketchnoteView);
         if (!(view instanceof CanvasView)) return false;
-        if (!checking) run(view as CanvasView<unknown>);
+        if (!checking) run(view);
         return true;
       },
     });

@@ -53,7 +53,7 @@ export function chainLines(lines: LineElement[], tolerance: number): Chain[] {
 function lookOf(line: LineElement): FreeShapeLook {
   const { id: _i, type: _t, points: _p, rounded: _r, label: _l, taper: _a, ...rest } = line;
   void [_i, _t, _p, _r, _l, _a];
-  return rest as FreeShapeLook;
+  return rest;
 }
 
 // Turns lines into free shapes: the lines that touch are joined, each outline of three points or more is closed. Returns the identifiers of the lines that are replaced and the new shapes

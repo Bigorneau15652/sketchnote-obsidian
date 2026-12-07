@@ -183,7 +183,7 @@ export function rotateBy(el: SketchElement, degrees: number): SketchElement {
   if (angle === 0) {
     const { angle: _a, ...rest } = el;
     void _a;
-    return rest as SketchElement;
+    return rest;
   }
   return { ...el, angle };
 }

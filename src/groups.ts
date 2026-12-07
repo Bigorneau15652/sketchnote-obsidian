@@ -71,6 +71,6 @@ export function ungroupElements(elements: SketchElement[], ids: Set<string>, edi
     const groups = (e.groups ?? []).filter((g) => g !== top);
     const { groups: _g, ...rest } = e;
     void _g;
-    return (groups.length > 0 ? { ...rest, groups } : rest) as SketchElement;
+    return (groups.length > 0 ? { ...rest, groups } : rest);
   });
 }

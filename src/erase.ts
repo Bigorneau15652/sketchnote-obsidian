@@ -89,7 +89,7 @@ export function withoutErase(el: SketchElement): SketchElement {
   if (el.erase === undefined) return el;
   const { erase: _e, ...rest } = el;
   void _e;
-  return rest as SketchElement;
+  return rest;
 }
 
 // Returns the passes mirrored for an element that is mirrored by its points (a line, an arrow or a pen stroke): the same place of the element, on the other side.
