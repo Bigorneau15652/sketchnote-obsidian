@@ -12,6 +12,20 @@ Les pictogrammes viennent de deux jeux d'icônes (Lucide, que fournit Obsidian, 
 
 Chaque élément peut être déplacé, redimensionné, tourné, retourné, groupé, verrouillé, et recevoir une ombre, un reflet ou une opacité. Une page s'exporte en PNG, JPG, SVG ou PDF, avec un fond transparent, blanc ou coloré et en couleur, en niveaux de gris ou en noir et blanc, ou s'envoie à une imprimante en A4 ou en A3.
 
+## Captures d'écran
+
+Le stylo avec son menu flottant de pinceaux, le texte en polices manuscrites, les bulles de bande dessinée et les tampons :
+
+![Le stylo, ses pinceaux et une maison dessinée à la main](docs/images/pen-brushes.png)
+
+La fenêtre du bonhomme (poses, expressions, objets à tenir) et les bulles :
+
+![La fenêtre du bonhomme avec les poses et les expressions](docs/images/little-man.png)
+
+Des solides en 3D éclairés par une lumière que l'on déplace, avec la fenêtre des couleurs :
+
+![Des solides en 3D et la fenêtre des couleurs](docs/images/solids-colours.png)
+
 ## Installer
 
 Sketchnote n'est pas encore dans la liste des plugins de la communauté. Pour l'installer avec BRAT :

@@ -12,6 +12,20 @@ Pictograms come from two icon sets (Lucide, which Obsidian provides, and about 1
 
 Every element can be moved, resized, turned, mirrored, grouped, locked, given a shadow, a reflection or an opacity. A page is exported as PNG, JPG, SVG or PDF, with a transparent, white or coloured background and in colour, shades of grey or black and white, or sent to a printer on A4 or A3.
 
+## Screenshots
+
+The pen with its floating menu of brushes, text in handwritten fonts, comic bubbles and stamps:
+
+![The pen tool, its brushes and a hand-drawn house](docs/images/pen-brushes.png)
+
+The little man window (poses, expressions, objects to hold) and the speech bubbles:
+
+![The little man window with poses and expressions](docs/images/little-man.png)
+
+3D solids lit by a light that can be moved, with the colour window:
+
+![3D solids and the colour window](docs/images/solids-colours.png)
+
 ## Install
 
 Sketchnote is not yet in the list of community plugins. To install it with BRAT:
