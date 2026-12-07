@@ -1,0 +1,10 @@
+{
+  "id": "sketchnote",
+  "name": "Sketchnote",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.1",
+  "description": "Draw sketchnotes: one page that mixes hand-drawn pictures and handwritten text.",
+  "author": "Bigorneau",
+  "authorUrl": "https://github.com/Bigorneau15652",
+  "isDesktopOnly": false
+}

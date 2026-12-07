@@ -1,0 +1,14 @@
+Sketchnote is published under the MIT licence (file LICENSE at the root of the repository).
+
+Since version 0.5.0, main.js bundles two works under the MIT licence, whose texts are in the folder licences/:
+
+roughjs 4.6.6, Copyright (c) 2019 Preet Shihn (licences/MIT-roughjs.txt), https://github.com/rough-stuff/rough. It draws the hand drawn look of the lines. It brings four small
+packages of the same author, also under the MIT licence: hachure-fill, path-data-parser, points-on-curve and points-on-path (licences/MIT-roughjs-dependencies.txt).
+
+perfect-freehand 1.2.3, Copyright (c) 2021 Stephen Ruiz Ltd (licences/MIT-perfect-freehand.txt), https://github.com/steveruizok/perfect-freehand. It draws the lines of the pen.
+
+Since version 0.9.0, main.js also holds four handwritten fonts under the SIL Open Font License 1.1, reduced to the latin letters (texts in licences/): Caveat, Copyright 2014 The Caveat Project Authors (licences/OFL-Caveat.txt); Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter (licences/OFL-PatrickHand.txt); Gloria Hallelujah and Architects Daughter, Copyright (c) 2010 Kimberly Geswein (licences/OFL-GloriaHallelujah.txt and licences/OFL-ArchitectsDaughter.txt). Source: https://github.com/google/fonts.
+
+Since version 0.44.0, main.js also holds a selection of about 1 500 outline icons of Tabler Icons 3.35.0 under the MIT licence, Copyright (c) 2020-2025 Pawel Kuna (licences/MIT-tabler-icons.txt), https://tabler.io/icons. They are in the file src/tabler-data.ts, made by tools/make-tabler.mjs, and are drawn in the hand drawn look like every other icon.
+
+Each dependency, font or data file added later is recorded here and in docs/DEPENDANCES.md, with its licence text in the folder licences/.

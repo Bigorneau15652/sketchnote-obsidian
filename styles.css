@@ -1,0 +1,1940 @@
+/* Sketchnote plugin styles. All classes start with sketchnote- */
+.sketchnote-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sketchnote-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.sketchnote-scroller {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  padding: 16px;
+  background: var(--background-secondary);
+  touch-action: none;
+  cursor: grab;
+}
+
+.sketchnote-scroller {
+  cursor: default;
+}
+
+/* An open hand when the page can be dragged (Space held, or the Hand tool), a closed hand while dragging. */
+.sketchnote-scroller.is-panning {
+  cursor: grab;
+}
+
+.sketchnote-scroller.is-creating {
+  cursor: crosshair;
+}
+
+.sketchnote-scroller.is-dragging {
+  cursor: grabbing;
+}
+
+.sketchnote-host:focus {
+  outline: none;
+}
+
+/* margin: auto centres the page when it is smaller than the window and lets it scroll when it is larger. */
+.sketchnote-page {
+  flex: 0 0 auto;
+  margin: auto;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.sketchnote-error {
+  margin: auto;
+  max-width: 100%;
+  color: var(--text-error);
+  overflow-wrap: anywhere;
+}
+
+.sketchnote-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.sketchnote-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  color: var(--text-normal);
+}
+
+.sketchnote-bar-button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.sketchnote-bar-button:disabled {
+  opacity: 0.4;
+}
+
+.sketchnote-zoom-slider {
+  width: 110px;
+  min-width: 60px;
+}
+
+/* The actions on the selection (duplicate, order, delete) appear only when something is selected. */
+.sketchnote-selection-actions {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.sketchnote-selection-actions.is-visible {
+  display: inline-flex;
+}
+
+/* Editor overlay: drawn above the page, never part of the drawing. Strokes keep the same width on screen at every zoom. */
+.sketchnote-sel-outline {
+  fill: none;
+  stroke: var(--interactive-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-sel-thin {
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.sketchnote-handle {
+  fill: var(--background-primary);
+  stroke: var(--interactive-accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-rotate-handle {
+  fill: var(--interactive-accent);
+}
+
+.sketchnote-lock-mark {
+  pointer-events: none;
+}
+
+.sketchnote-lock-body {
+  fill: var(--interactive-accent, #7c5cff);
+  stroke: var(--background-primary, #ffffff);
+  stroke-width: 1;
+}
+
+.sketchnote-lock-shackle {
+  fill: none;
+  stroke: var(--interactive-accent, #7c5cff);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.sketchnote-marquee {
+  fill: var(--interactive-accent);
+  fill-opacity: 0.12;
+  stroke: var(--interactive-accent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-snap-guide {
+  stroke: #e0457b;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-bar-icon {
+  display: inline-flex;
+}
+
+.sketchnote-zoom-text {
+  min-width: 44px;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+
+/* The drawing: a column of buttons on the right (a pictogram each, the name is the tooltip) and the menu of the active button above or under the drawing. */
+.sketchdraw-rail {
+  flex: 0 0 auto;
+  width: 46px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--sketchdraw-rail-columns, 1), 36px);
+  grid-auto-rows: min-content;
+  justify-content: center;
+  align-content: start;
+  gap: 4px;
+  padding: 6px 4px;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+/* On a low window the buttons go on two columns, so that they all stay in view. */
+@media (max-height: 860px) {
+  .sketchdraw-rail {
+    --sketchdraw-rail-columns: 2;
+    width: 88px;
+  }
+}
+
+.sketchdraw-rail-button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.sketchdraw-rail-menu {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: var(--interactive-accent);
+}
+
+.sketchdraw-rail-separator {
+  grid-column: 1 / -1;
+  align-self: center;
+  height: 1px;
+  margin: 6px 6px;
+  background: var(--background-modifier-border);
+}
+
+/* The bottom row: the menu (a ribbon) on the left and the bar of the undo and the zoom on the right, which never moves. When the row is too narrow, the bar goes under the menu. */
+.sketchdraw-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  background: var(--background-primary);
+}
+
+.sketchdraw-footer .sketchnote-bar {
+  flex: 0 0 auto;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+/* The menu is a ribbon: one line of groups, side by side, each with its choices above and its name under them, and a thin line between two groups. When the groups are wider than
+   the window the ribbon scrolls sideways (with the wheel or the bar under it). */
+.sketchdraw-context {
+  flex: 1 1 360px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  padding: 0 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+  scrollbar-width: thin;
+}
+
+.sketchdraw-context.is-top {
+  flex: 0 0 auto;
+  width: 100%;
+  border-top: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sketchdraw-context.is-empty {
+  display: none;
+}
+
+.sketchdraw-ctx-tools,
+.sketchdraw-props {
+  display: contents;
+}
+
+/* A group: its choices in columns (they go to a new column when the height is full, so the sliders line up), then its name. */
+.sketchdraw-context .sketchdraw-section {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px 2px;
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.sketchdraw-group-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 4px 16px;
+  min-height: 72px;
+  max-height: 72px;
+}
+
+/* A group that holds several sub groups (the effects): they are side by side, each one with its own columns. */
+.sketchdraw-group-body.is-split {
+  flex-flow: row nowrap;
+  gap: 0;
+}
+
+.sketchdraw-subgroup {
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 4px 16px;
+  max-height: 72px;
+  padding: 0 12px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.sketchdraw-subgroup:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.sketchdraw-context .sketchdraw-title {
+  order: 2;
+  justify-content: center;
+  margin: 2px 0 0;
+  color: var(--text-muted);
+}
+
+.sketchdraw-context .sketchdraw-title .svg-icon {
+  display: none;
+}
+
+.sketchdraw-context .sketchdraw-title-text {
+  display: block;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.sketchdraw-context .sketchdraw-row {
+  flex-wrap: nowrap;
+}
+
+.sketchdraw-context .sketchdraw-chip {
+  flex: 0 0 auto;
+  min-height: 30px;
+}
+
+.sketchdraw-chip-word {
+  margin-left: 4px;
+  font-size: var(--font-ui-smaller);
+}
+
+.sketchdraw-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.sketchdraw-title-text {
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.sketchdraw-title .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sketchdraw-swatches,
+.sketchdraw-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The colours are all on one line: the round swatches shrink a little when the panel is narrow. */
+.sketchdraw-swatches {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.sketchdraw-swatch {
+  flex: 0 1 26px;
+  min-width: 14px;
+  aspect-ratio: 1;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--background-modifier-border);
+}
+
+/* A swatch that has no colour is white crossed by a red line (its background is written by the code, with the patterns of the fills). */
+.sketchdraw-swatch.is-empty {
+  border-color: var(--text-muted);
+}
+
+.sketchdraw-swatch.is-active {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+.sketchdraw-color {
+  width: 60px;
+  height: 26px;
+  padding: 0;
+}
+
+.sketchnote-color-swatch {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sketchdraw-color.sketchnote-color-swatch {
+  width: 100%;
+}
+
+.sketchdraw-chip {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 2px 6px;
+}
+
+.sketchdraw-chip.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.sketchdraw-range {
+  width: 100%;
+}
+
+/* Every slider of the menu has the width that it had in the panel (a fixed width: it does not stretch across the window); the theme of Obsidian gives sliders a margin and a width of their own, so the rule is stronger than the theme's. */
+.sketchdraw-context input[type="range"].sketchdraw-range {
+  display: block;
+  width: 180px;
+  min-width: 0;
+  max-width: none;
+  height: 18px;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* Each slider has its own room: a thumb is taller than the track, so two sliders one under the other would overlap without it. */
+.sketchdraw-slider {
+  display: block;
+  width: 180px;
+  margin: 0;
+}
+
+.sketchdraw-context .sketchdraw-slider-label {
+  margin: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.sketchdraw-slider-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* The menu of the borders shows the name of the border next to its (wide) pictogram. */
+.sketchdraw-menu.has-name {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: auto;
+  min-width: 150px;
+  text-align: left;
+}
+
+.sketchdraw-menu.has-name .svg-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+}
+
+.sketchdraw-menu-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-smaller);
+}
+
+/* The floating menu of the brushes: each brush is a stroke drawn with it, in the colour that is chosen, with its name; the brush in use is lit. */
+.sketchdraw-brush-flyout-list {
+  display: grid;
+  grid-template-columns: repeat(3, 132px);
+  gap: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.sketchdraw-brush-flyout .sketchdraw-brush-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 3px 5px;
+  border: 1px solid var(--background-modifier-border, #cccccc);
+  border-radius: 6px;
+  background: var(--background-secondary, #f2f2f2);
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sketchdraw-brush-flyout .sketchdraw-brush-row.is-active {
+  border-color: var(--interactive-accent, #7c5cff);
+  background: var(--background-modifier-hover, #e4e4e4);
+  box-shadow: 0 0 0 1px var(--interactive-accent, #7c5cff);
+}
+
+/* The stroke fills the width of the button (its picture has the proportions of the button). */
+.sketchdraw-brush-flyout .sketchdraw-brush-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 100 / 40;
+  color: inherit;
+  overflow: hidden;
+}
+
+.sketchdraw-brush-flyout .sketchdraw-brush-name {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--text-muted, #666666);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.2;
+}
+
+/* On a narrow window the column is a little narrower. */
+@media (max-width: 600px) {
+  .sketchdraw-rail {
+    gap: 3px;
+    padding: 6px 2px;
+  }
+}
+
+.sketchnote-mid-handle {
+  fill: var(--interactive-accent);
+  fill-opacity: 0.35;
+}
+
+.sketchnote-handle-round {
+  stroke-dasharray: none;
+}
+
+.sketchnote-handle-active {
+  fill: var(--interactive-accent);
+}
+
+.sketchdraw-section {
+  display: block;
+}
+
+/* After the rule of the sections, with a stronger selector: a hidden section must stay hidden. */
+.sketchdraw-section.sketchdraw-hidden,
+.sketchdraw-hidden {
+  display: none;
+}
+
+.sketchdraw-font {
+  width: 160px;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* The theme of Obsidian gives a background, a border and a shadow to every text area: they are taken away here, and the rule is strong enough to win. */
+textarea.sketchnote-text-editor {
+  position: fixed;
+  z-index: var(--layer-popover, 100);
+  margin: 0;
+  padding: 0;
+  border: 1px dashed var(--interactive-accent) !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  min-width: 1ch;
+}
+
+/* The text of a line: it has the colour of the page behind it, since the line is cut under the text. */
+textarea.sketchnote-text-editor.is-around {
+  box-sizing: content-box;
+}
+
+/* The text of a shape: only the cursor, no frame and no background. */
+textarea.sketchnote-text-editor.is-label {
+  border: none !important;
+}
+
+.sketchnote-text-editor.is-zone {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.sketchnote-addfont h4 {
+  margin: 12px 0 4px;
+}
+
+.sketchnote-addfont-site {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 2px 0;
+}
+
+.sketchnote-addfont-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.sketchnote-addfont-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 16px;
+  border: 2px dashed var(--background-modifier-border);
+  border-radius: 8px;
+}
+
+.sketchnote-addfont-drop.is-over {
+  border-color: var(--interactive-accent);
+}
+
+.sketchnote-addfont-ok {
+  color: var(--text-success, var(--text-normal));
+  overflow-wrap: anywhere;
+}
+
+.sketchnote-addfont-problem {
+  color: var(--text-error);
+  overflow-wrap: anywhere;
+}
+
+.sketchnote-color-modal {
+  max-width: min(360px, 94vw);
+}
+
+.sketchnote-wheel {
+  position: relative;
+  width: 100%;
+  max-width: 240px;
+  margin: 0 auto 12px;
+  aspect-ratio: 1;
+}
+
+.sketchnote-wheel-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sketchnote-wheel-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000000;
+  pointer-events: none;
+}
+
+/* A small triangle on the edge of the wheel that points to the centre and shows the hue. */
+.sketchnote-wheel-tick {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: -7px 0 0 -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 14px solid #ffffff;
+  filter: drop-shadow(0 0 1px #000000) drop-shadow(0 0 1px #000000);
+  pointer-events: none;
+}
+
+.sketchnote-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.sketchnote-color-palette {
+  flex-wrap: wrap;
+}
+
+.sketchnote-color-palette-swatch {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border-hover, #999999);
+  border-radius: 50%;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.sketchnote-color-palette-swatch:hover {
+  outline: 2px solid var(--interactive-accent, #7c5cff);
+}
+
+.sketchnote-color-label {
+  flex: 0 0 5.5em;
+  color: var(--text-normal);
+}
+
+.sketchnote-color-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.sketchnote-color-number {
+  flex: 0 0 4.5em;
+  width: 4.5em;
+}
+
+.sketchnote-color-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-monospace);
+}
+
+.sketchnote-color-pipette {
+  flex: 0 0 auto;
+}
+
+.sketchnote-color-preview {
+  display: flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.sketchnote-color-old,
+.sketchnote-color-new {
+  width: 24px;
+  height: 28px;
+}
+
+.sketchnote-color-patterns {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sketchnote-color-patterns .sketchdraw-chip {
+  flex: 0 0 auto;
+}
+
+/* A box to check (the shadow, the reflection): its settings unfold under it once it is checked. */
+.sketchdraw-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.sketchdraw-shadow-colour {
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* With nothing selected, the choices of the panel have nothing to apply to. */
+.sketchdraw-section.sketchdraw-idle {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* The window of the icons: a search bar, the themes, and the grid of the icons of the theme. Colours have explicit values for the themes that do not define the variables. */
+.sketchnote-icons {
+  width: 760px;
+  max-width: 96vw;
+}
+
+.sketchnote-icons-search {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+}
+
+.sketchnote-icons-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.sketchnote-icons-theme {
+  height: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--background-modifier-border, #cccccc);
+  border-radius: 12px;
+  background: var(--background-secondary, #f2f2f2);
+  color: var(--text-normal, #222222);
+  box-shadow: none;
+  font-size: var(--font-ui-smaller, 12px);
+  cursor: pointer;
+}
+
+.sketchnote-icons-theme.is-active {
+  border-color: var(--interactive-accent, #7c5cff);
+  background: var(--interactive-accent, #7c5cff);
+  color: var(--text-on-accent, #ffffff);
+}
+
+.sketchnote-icons-info {
+  margin: 0 0 6px;
+  color: var(--text-muted, #666666);
+  font-size: var(--font-ui-smaller, 12px);
+  overflow-wrap: anywhere;
+}
+
+.sketchnote-icons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.sketchnote-icons-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  min-width: 0;
+  padding: 8px 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--background-secondary, #f2f2f2);
+  color: var(--text-normal, #222222);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.sketchnote-icons-cell:hover {
+  border-color: var(--interactive-accent, #7c5cff);
+}
+
+.sketchnote-icons-holder {
+  width: 34px;
+  height: 34px;
+}
+
+.sketchnote-icons-holder svg,
+.sketchnote-icons-preview {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.sketchnote-icons-label {
+  max-width: 100%;
+  margin-top: 4px;
+  color: var(--text-muted, #666666);
+  font-size: 10px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.sketchnote-icons-more {
+  display: block;
+  margin: 10px auto 0;
+}
+
+.sketchnote-icons .sketchnote-hidden {
+  display: none;
+}
+
+/* Settings: the field of a folder with the button that adds something under it. */
+.sketchnote-setting-stack .setting-item-control {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* The window of the pictures: the search bar with the button that adds pictures, and larger views. */
+.sketchnote-images-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.sketchnote-images-bar .sketchnote-icons-search {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.sketchnote-images-add {
+  flex: 0 0 auto;
+}
+
+.sketchnote-images-grid {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+
+.sketchnote-images-holder {
+  width: 100%;
+  height: 84px;
+}
+
+.sketchnote-images-holder img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The window of the export, in the style of a print window: the menus on the left, the preview and the buttons on the right. */
+.sketchnote-export {
+  width: 760px;
+  max-width: 96vw;
+}
+
+.sketchnote-export-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sketchnote-export-form {
+  display: flex;
+  flex: 0 0 230px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sketchnote-export-side {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.sketchnote-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sketchnote-export-label {
+  flex: 1 0 100%;
+  color: var(--text-muted, #666666);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.sketchnote-export-select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.sketchnote-export-color {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 28px;
+  padding: 0;
+}
+
+.sketchnote-export-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-ui-small, 13px);
+}
+
+.sketchnote-export-preview {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 260px;
+  margin: 8px 0 4px;
+  border: 1px solid var(--background-modifier-border, #cccccc);
+  border-radius: 6px;
+  background-color: #ffffff;
+  background-image: linear-gradient(45deg, #d8d8d8 25%, transparent 25%, transparent 75%, #d8d8d8 75%), linear-gradient(45deg, #d8d8d8 25%, transparent 25%, transparent 75%, #d8d8d8 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+  object-fit: contain;
+}
+
+.sketchnote-export-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.sketchnote-export-status {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  color: var(--text-muted, #666666);
+  font-size: var(--font-ui-smaller, 12px);
+  overflow-wrap: anywhere;
+}
+
+/* The window of the display of a drawing: opens beside the button, over the drawing. */
+.sketchdraw-display {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100% - 16px);
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border, #cccccc);
+  border-radius: 8px;
+  background: var(--background-primary, #ffffff);
+  color: var(--text-normal, #222222);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.sketchdraw-display-slider {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+}
+
+/* The two round swatches of the colours (the border and the fill) and the groups that hold the actions on the selection and the display. */
+.sketchdraw-pastille {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+}
+
+.sketchnote-selection-actions.sketchdraw-organise {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sketchdraw-display-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* The list of the buttons of the column (the window of the first button, and the settings): a row for each function. */
+.sketchnote-buttons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sketchnote-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--background-secondary, #f2f2f2);
+}
+
+.sketchnote-buttons-row.is-separator {
+  background: transparent;
+  border: 1px dashed var(--background-modifier-border, #cccccc);
+  color: var(--text-muted, #666666);
+}
+
+.sketchnote-buttons-row.is-moving {
+  position: relative;
+  z-index: 2;
+  opacity: 0.85;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.sketchnote-buttons-row.is-drop-before {
+  box-shadow: 0 -2px 0 var(--interactive-accent, #7c5cff);
+}
+
+.sketchnote-buttons-row.is-drop-after {
+  box-shadow: 0 2px 0 var(--interactive-accent, #7c5cff);
+}
+
+.sketchnote-buttons-handle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  color: var(--text-muted, #666666);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sketchnote-buttons-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.sketchnote-buttons-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sketchnote-buttons-help {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.sketchnote-buttons-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sketchnote-function-help-icon {
+  margin: 0 0 8px;
+  color: var(--interactive-accent, #7c5cff);
+}
+
+.sketchnote-function-help-icon .svg-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* Zen mode: the menus of Obsidian are hidden. The title bar stays (it holds the buttons of the window). */
+body.sketchnote-zen .workspace-ribbon,
+body.sketchnote-zen .status-bar,
+body.sketchnote-zen .workspace-split.mod-left-split,
+body.sketchnote-zen .workspace-split.mod-right-split,
+body.sketchnote-zen .view-header,
+body.sketchnote-zen .workspace-tab-header-container {
+  display: none !important;
+}
+
+/* The tip of the tail of a selected comic bubble: a round handle that is dragged towards the speaker. */
+.sketchnote-tail-handle {
+  fill: var(--interactive-accent);
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+
+/* The two modes of the page. The buttons of the drawing (the column on the right, the back button) belong to the drawing mode; the buttons of the page (settings, zones, zen, export) belong
+   to the structure mode. The wrappers do not count in the layout of the bar. */
+.sketchnote-structure-buttons,
+.sketchnote-draw-buttons {
+  display: contents;
+}
+
+.sketchnote-mode-structure .sketchdraw-rail,
+.sketchnote-mode-structure .sketchnote-draw-buttons,
+.sketchnote-mode-draw .sketchnote-structure-buttons {
+  display: none;
+}
+
+/* The rest of the page, faded, while a zone is drawn. */
+.sketchnote-faded {
+  pointer-events: none;
+}
+
+/* The library of drawings: the small views of the drawings, and the field of the name. */
+.sketchnote-images-holder svg.sketchnote-library-thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sketchnote-images-holder.is-dark {
+  background: #2a3631;
+}
+
+.sketchnote-images-cell.is-unreadable {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.sketchnote-library-name {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   The compact look: the buttons of the column and of the bar are as small as the buttons of the ribbon of Obsidian, the menu is one thin line like the bar of Affinity, and its choices are
+   pictograms and small fields (a value, a list of usual values, a double click to type) with no text: the name of each is its tooltip. These rules come after the others and win. */
+.sketchdraw-rail {
+  width: 38px;
+  grid-template-columns: repeat(var(--sketchdraw-rail-columns, 1), 30px);
+  gap: 2px;
+  padding: 4px 3px;
+}
+
+@media (max-height: 860px) {
+  .sketchdraw-rail {
+    --sketchdraw-rail-columns: 2;
+    width: 72px;
+  }
+}
+
+.sketchdraw-rail .sketchdraw-rail-button {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.sketchnote-bar-button {
+  min-height: 0;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.sketchnote-bar-button .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sketchnote-bar {
+  gap: 2px;
+  padding: 3px 6px;
+}
+
+.sketchdraw-footer {
+  align-items: center;
+}
+
+.sketchdraw-footer .sketchnote-bar {
+  border-top: 1px solid var(--background-modifier-border);
+  align-self: stretch;
+  align-items: center;
+}
+
+/* The menu: one thin line, its groups side by side with a thin line between two of them. */
+.sketchdraw-context {
+  align-items: center;
+  min-height: 36px;
+  padding: 0 4px;
+}
+
+.sketchdraw-context .sketchdraw-section,
+.sketchdraw-compartment {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2px 8px;
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.sketchdraw-compartment {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.sketchdraw-compartment-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sketchdraw-compartment .sketchdraw-section {
+  padding: 0;
+  border: 0;
+}
+
+.sketchdraw-group-body {
+  flex-flow: row nowrap;
+  align-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  max-height: none;
+}
+
+.sketchdraw-group-body.is-split,
+.sketchdraw-subgroup {
+  align-items: center;
+}
+
+.sketchdraw-subgroup {
+  flex-flow: row nowrap;
+  max-height: none;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.sketchdraw-context .sketchdraw-title,
+.sketchdraw-context .sketchdraw-slider-label {
+  display: none;
+}
+
+.sketchdraw-context .sketchdraw-row {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+.sketchdraw-context .sketchdraw-chip {
+  flex: 0 0 auto;
+  min-height: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+}
+
+.sketchdraw-context .sketchdraw-chip .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sketchdraw-menu .svg-icon,
+.sketchdraw-context .sketchdraw-menu .svg-icon {
+  width: 22px;
+  height: 16px;
+}
+
+.sketchdraw-swatch {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  border-width: 1px;
+}
+
+.sketchdraw-swatch.is-active {
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+/* A swatch that stands for nothing (no border, or a fill that is fully transparent): a crossed circle. */
+.sketchdraw-swatch.is-none {
+  position: relative;
+  background: #ffffff;
+  border-color: var(--text-muted);
+  overflow: hidden;
+}
+
+.sketchdraw-swatch.is-none::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 2px;
+  background: #d6336c;
+  transform: rotate(-45deg);
+}
+
+/* The thin slider of the transparency, under the two swatches. */
+.sketchdraw-thin {
+  width: 62px;
+}
+
+.sketchdraw-context input[type="range"].sketchdraw-range {
+  width: 100%;
+  height: 10px;
+}
+
+.sketchdraw-thin input[type="range"].sketchdraw-range {
+  width: 62px;
+  height: 8px;
+  margin: 0;
+}
+
+/* A field: a pictogram, the value with its unit, and an arrow for the list of usual values. */
+.sketchdraw-field {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 2px 0 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.sketchdraw-field-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.sketchdraw-field-icon .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.sketchdraw-context .sketchdraw-field-input {
+  width: 44px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+  text-align: right;
+  cursor: default;
+}
+
+.sketchdraw-context .sketchdraw-field-input.is-editing {
+  background: var(--background-primary);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+  cursor: text;
+}
+
+.sketchdraw-context .sketchdraw-field-arrow,
+.sketchnote-bar .sketchdraw-field-arrow {
+  width: 16px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.sketchdraw-field-arrow .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.sketchnote-bar .sketchdraw-field-input {
+  width: 46px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+  text-align: right;
+  cursor: default;
+}
+
+.sketchnote-bar .sketchdraw-field-input.is-editing {
+  background: var(--background-primary);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+  cursor: text;
+}
+
+.sketchdraw-font {
+  width: 120px;
+  height: 24px;
+  padding: 0 18px 0 6px;
+}
+
+.sketchdraw-display-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sketchdraw-display-slider {
+  width: 80px;
+}
+
+/* A hidden group stays hidden (this rule comes after the rules of the groups above). */
+.sketchdraw-context .sketchdraw-section.sketchdraw-hidden,
+.sketchdraw-compartment.sketchdraw-hidden,
+.sketchdraw-context .sketchdraw-hidden {
+  display: none;
+}
+
+/* The floating menu of the forms of a button (bubble, festoon, point, eraser): beside the button, on its left, a bar to move it and the forms from top to bottom. */
+.sketchdraw-has-flyout {
+  position: relative;
+}
+
+.sketchdraw-flyout {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  padding: 0 3px 3px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.sketchdraw-flyout-handle {
+  height: 12px;
+  margin: 0 -3px 3px;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sketchdraw-flyout-handle::before {
+  content: "";
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--background-modifier-border-hover);
+}
+
+.sketchdraw-flyout-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 30px;
+  gap: 2px;
+}
+
+.sketchdraw-flyout .sketchdraw-flyout-button {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+}
+
+.sketchnote-mode-structure .sketchdraw-flyout {
+  display: none;
+}
+
+/* The bottom row: the bar of the undo and the zoom on the left, the menu on the right. */
+.sketchdraw-footer .sketchnote-bar {
+  order: -1;
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+.sketchdraw-context::before {
+  content: "";
+  flex: 0 0 0;
+  margin-left: auto;
+}
+
+/* The floating menu of the keys of the tools: a pictogram and its key on each line, the active tool lit. */
+.sketchdraw-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sketchdraw-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+}
+
+.sketchdraw-shortcut.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.sketchdraw-shortcut-icon {
+  display: flex;
+  width: 18px;
+  height: 18px;
+}
+
+.sketchdraw-shortcut-key {
+  min-width: 16px;
+  text-align: center;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+
+/* The field of the key of a tool in the list of the buttons. */
+.sketchnote-buttons-key {
+  flex: 0 0 auto;
+  width: 2.4em;
+  height: 26px;
+  padding: 0;
+  text-align: center;
+  text-transform: uppercase;
+  font-family: var(--font-monospace);
+  font-weight: 600;
+}
+
+.sketchnote-buttons-hotkey {
+  flex: 0 0 auto;
+  min-width: 5em;
+  text-align: right;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* The window of the character: floating in the drawing, the choices on the left in large pictograms and the result on the right. */
+.sketchnote-portrait-window {
+  position: absolute;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 16px));
+  height: min(640px, calc(100% - 16px));
+  display: flex;
+  flex-direction: column;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  outline: none;
+}
+
+.sketchnote-portrait-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.sketchnote-portrait-title {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.sketchnote-portrait-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  background: transparent;
+}
+
+.sketchnote-portrait-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.sketchnote-portrait-options {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.sketchnote-portrait-group {
+  margin-bottom: 12px;
+}
+
+.sketchnote-portrait-group-title {
+  margin-bottom: 4px;
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sketchnote-portrait-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sketchnote-portrait-option {
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-normal);
+}
+
+.sketchnote-portrait-option svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sketchnote-portrait-grid.is-disc .sketchnote-portrait-option {
+  width: 38px;
+  height: 38px;
+  padding: 3px;
+}
+
+.sketchnote-portrait-option.is-active {
+  background: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.sketchnote-portrait-grid.is-disc .sketchnote-portrait-option.is-active {
+  background: var(--background-modifier-hover);
+  box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+
+.sketchnote-portrait-side {
+  flex: 0 0 300px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.sketchnote-portrait-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.sketchnote-portrait-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .sketchnote-portrait-body {
+    flex-direction: column-reverse;
+  }
+
+  .sketchnote-portrait-side {
+    flex: 0 0 200px;
+    border-left: 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+}
+
+/* The buttons of a field that take its value down or up by one step: a minus on the left, a plus on the right. */
+.sketchdraw-field-step,
+.sketchdraw-context .sketchdraw-field-step {
+  width: 18px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sketchdraw-field-step:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.sketchdraw-field-step .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.sketchnote-portrait-line {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* The fields of the window of the character look like those of the menu. */
+.sketchnote-portrait-line .sketchdraw-field-input {
+  width: 44px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+  text-align: right;
+  cursor: default;
+}
+
+.sketchnote-portrait-line .sketchdraw-field-input.is-editing {
+  background: var(--background-primary);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+  cursor: text;
+}
+
+.sketchnote-portrait-line .sketchdraw-field-arrow,
+.sketchnote-portrait-line .sketchdraw-field-step {
+  width: 18px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The free structure: the outline and the handles of the zone that is selected, and the zone that is being traced. */
+.sketchnote-zone-selected {
+  fill: none;
+  stroke: var(--interactive-accent, #7c5cff);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-zone-trace {
+  fill: var(--interactive-accent, #7c5cff);
+  fill-opacity: 0.12;
+  stroke: var(--interactive-accent, #7c5cff);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.sketchnote-zone-handle {
+  fill: var(--background-primary, #ffffff);
+  stroke: var(--interactive-accent, #7c5cff);
+}
+
+/* The window of the page settings: close rows, so that every field is seen without scrolling. */
+.sketchnote-page-modal .modal-content {
+  padding-top: 0;
+}
+
+.sketchnote-page-modal .setting-item {
+  padding: 5px 0;
+}
+
+.sketchnote-page-modal .setting-item-name {
+  font-size: var(--font-ui-small, 13px);
+}
+
+.sketchnote-page-modal .modal-title {
+  margin-bottom: 4px;
+}
+
+/* The two handles of a selected solid: the green one turns it in space, the orange one sets its depth. Explicit colours, so that they read on a light and on a dark page. */
+.sketchnote-solid-turn-handle {
+  fill: #22a559;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.sketchnote-solid-depth-handle {
+  fill: #f59e0b;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+/* The pad of the light (3D solids and relief of the texts): a small square with a black cross that is moved inside a dotted circle. Colours are explicit so that it reads in both themes. */
+.sketchnote-light-pad {
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  cursor: crosshair;
+  touch-action: none;
+  vertical-align: middle;
+}
+
+.sketchnote-light-pad-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sketchnote-light-pad-ring {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.sketchnote-light-pad-axes {
+  fill: none;
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
+}
+
+.sketchnote-light-pad-halo {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.sketchnote-light-pad-x {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
