@@ -92,8 +92,8 @@ function piecesOf(drawable: ReturnType<RoughGenerator[`line`]>, fillOpacity = 1,
       const scribble = colour && colour.level > 0 && o.fill ? colouringPath(flattenPath(d), colour) : ``;
       if (scribble === ``) out.push(flat);
       else {
-        // A light imperfection keeps the flat fill under the strokes, so that nothing is missed; a strong one only has the strokes.
-        if (colour && colour.level < 0.35 && fillOpacity >= 1) out.push(flat);
+        // A very light imperfection (below 4 on the scale of the menu) keeps the flat fill under the strokes, so that nothing is missed; a stronger one only has the strokes, with gaps.
+        if (colour && colour.level < 0.09 && fillOpacity >= 1) out.push(flat);
         out.push({ d: scribble, stroke: o.fill || `none`, strokeWidth: colour ? colour.width : 0, fill: `none`, opacity: fillOpacity });
       }
     }

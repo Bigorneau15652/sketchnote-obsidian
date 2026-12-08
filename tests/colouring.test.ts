@@ -76,3 +76,15 @@ test(`un contour parcouru deux fois est rempli aussi`, () => {
   const once = colouringPath([square], { level: 0.3, width: 8, seed: 2 });
   assert.equal(d, once, `le meme remplissage qu'un contour parcouru une fois`);
 });
+
+test(`les premiers vides apparaissent vers 5 dans le menu et les debordements restent limites`, () => {
+  // The menu shows the level times 50: 3 is 0.06, 5 is 0.1, 18 is 0.36.
+  assert.ok(colouringSpacing(0.06, 10) < 10, `a 3 les traits se recouvrent`);
+  assert.ok(colouringSpacing(0.1, 10) >= 10, `a 5 le blanc commence`);
+  assert.ok(colouringSpacing(0.36, 10) > 13, `a 18 le blanc est net`);
+  assert.ok(colouringSpacing(0.36, 10) < 16, `a 18 les vides ne depassent pas un tiers`);
+  assert.ok(colouringSpacing(1, 10) < 20, `les vides restent raisonnables a l'imperfection maximale`);
+  // At 18 the strokes go over the edge of a square by less than one width.
+  const d = colouringPath([square], { level: 0.36, width: 8, seed: 5 });
+  for (const p of points(d)) assert.ok(p[0] > -8 && p[0] < 108 && p[1] > -8 && p[1] < 108, String(p));
+});

@@ -58,7 +58,7 @@ test(`un remplissage uni ou hachure ajoute un trace avec la couleur du remplissa
   const hatch = elementPaths(all[6]).pieces;
   assert.ok(hatch.some((p) => p.stroke === `#ff0000` || p.fill === `#ff0000`));
   const solid = elementPaths(all[7]).pieces;
-  assert.ok(solid.some((p) => p.fill === `#00ff00`));
+  assert.ok(solid.some((p) => p.fill === `#00ff00` || p.stroke === `#00ff00`), `la couleur plate ou les traits du coloriage`);
   const none = elementPaths(all[0]).pieces;
   assert.ok(none.every((p) => p.fill === `none`));
 });
@@ -94,9 +94,11 @@ test(`le remplissage uni est un coloriage : des traits quand il y a de l'imperfe
   const perfect = elementPaths(make(0)).pieces;
   assert.ok(perfect.some((p) => p.fill === `#3366cc`), `sans imperfection : couleur plate`);
   assert.ok(!perfect.some((p) => p.stroke === `#3366cc`));
-  const light = elementPaths(make(1)).pieces;
+  const light = elementPaths(make(0.3)).pieces;
   assert.ok(light.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 5), `des traits larges`);
-  assert.ok(light.some((p) => p.fill === `#3366cc`), `a faible imperfection la couleur plate reste dessous`);
+  assert.ok(light.some((p) => p.fill === `#3366cc`), `a faible imperfection (3 dans le menu) la couleur plate reste dessous`);
+  const medium = elementPaths(make(1)).pieces;
+  assert.ok(medium.some((p) => p.stroke === `#3366cc`) && !medium.some((p) => p.fill === `#3366cc`), `a 10 dans le menu il n'y a que les traits, avec du blanc`);
   const strong = elementPaths(make(5)).pieces;
   assert.ok(strong.some((p) => p.stroke === `#3366cc`));
   assert.ok(!strong.some((p) => p.fill === `#3366cc`), `a forte imperfection il n'y a que les traits`);

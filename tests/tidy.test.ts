@@ -202,7 +202,7 @@ test(`le remplissage d'un trait libre ferme est dessine sous la ligne, et on le 
   assert.equal(elementPaths(plain).pieces.length, 1);
   const pieces = elementPaths(filled).pieces;
   assert.ok(pieces.length >= 2, `un remplissage et un trait`);
-  assert.equal(pieces[0].fill, `#2b6cb0`);
+  assert.ok(pieces[0].fill === `#2b6cb0` || pieces[0].stroke === `#2b6cb0`, `la couleur plate ou les traits du coloriage`);
   assert.equal(pieces[pieces.length - 1].fill, `#000000`, `le trait est dessus`);
   assert.equal(hitElement(plain, [100, 100], 4), false, `sans remplissage le centre n'est pas touche`);
   assert.equal(hitElement(filled, [100, 100], 4), true, `avec remplissage le centre est touche`);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1
+
+English
+
+Colouring fill: the white shows earlier and the strokes go over the edge less. On the scale of the menu (the imperfection times 10): up to 3 the fill is perfectly even; the first gaps of white show at about 5; they widen to about a fifth of white at 10 and a third at 18 and stay there up to the strongest imperfection. The strokes now wander around the edge by a little, growing with the imperfection but never much (less than a stroke width at 18), instead of going far over it.
+
+Français
+
+Remplissage en coloriage : le blanc apparaît plus tôt et les traits dépassent moins du contour. Sur l'échelle du menu (l'imperfection fois 10) : jusqu'à 3 le remplissage est parfaitement homogène ; les premiers vides de blanc apparaissent vers 5 ; ils s'élargissent jusqu'à environ un cinquième de blanc à 10 et un tiers à 18, puis restent à ce niveau jusqu'à l'imperfection maximale. Les traits s'écartent désormais un peu du contour, de plus en plus avec l'imperfection mais jamais beaucoup (moins d'une largeur de trait à 18), au lieu de le dépasser largement.
+
 ## 1.1.0
 
 English

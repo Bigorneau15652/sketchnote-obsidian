@@ -82,9 +82,17 @@ export function flattenPath(d: string): Point[][] {
   return rings;
 }
 
-// The distance between two lines of the scribble: a little less than the width of the stroke for a weak imperfection (no gap), more for a strong one (gaps).
+// The distance between two lines of the scribble. A weak imperfection (up to about 2.5 on the scale of the menu, which is the level times 50) has the lines closer than the width of the stroke, so
+// that the colour is even; the first gaps show at about 5, and they widen quickly then more slowly (about 20 percent of white at 10, 30 percent at 18, 37 percent at the strongest).
 export function colouringSpacing(level: number, width: number): number {
-  return width * (0.75 + 0.9 * Math.min(1, Math.max(0, level)));
+  const l = Math.min(1, Math.max(0, level));
+  const factor = l < 0.05 ? 0.75 + 0.05 * (l / 0.05) : 0.8 + 0.75 * (1 - Math.exp(-(l - 0.05) / 0.16));
+  return width * factor;
+}
+
+// How far the ends of the strokes wander around the edge of the shape: a little with a weak imperfection, more with a strong one, never much.
+function wander(level: number, width: number): number {
+  return width * (0.1 + 0.5 * Math.min(1, Math.max(0, level)));
 }
 
 // Returns the data of the scribble that fills some rings (an even-odd fill), or an empty text when there is nothing to fill. The path is drawn with a stroke of `width` and round caps.
@@ -136,7 +144,7 @@ export function colouringPath(rings: Point[][], look: ColouringLook): string {
     const ordered = rightward ? segments : [...segments].reverse();
     for (const [x0, x1] of ordered) {
       // The ends: the round cap of the stroke reaches the edge when the end is half a width inside; a strong imperfection goes over the edge or stops short, by a different amount every time.
-      const over = (): number => level * w * (rnd() * 1.5 - 0.35);
+      const over = (): number => wander(level, w) * (rnd() * 1.5 - 0.35);
       let a = x0 + w * 0.45 - over();
       let b = x1 - w * 0.45 + over();
       if (b < a) {
