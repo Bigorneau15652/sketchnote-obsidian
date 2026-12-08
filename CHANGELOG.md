@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2
+
+English
+
+Colouring fill: an irregular hand instead of a regular one. The strokes of the colouring no longer look made by a machine: each stroke has its own place (the distance to the next one varies), its own angle (a few degrees), its own length (most of them stop a little short of the edge, a few go a little over it) and a slight curve; the pen is lifted now and then and the pressure (the width of the stroke) changes from one run to the next; the hand sometimes comes back on the same side instead of going back and forth; and from about 6 on the scale of the menu a second pass of a few short strokes at another angle goes over some places again. The imperfection still sets how much white is left, as in 1.1.1.
+
+Français
+
+Remplissage en coloriage : une main irrégulière plutôt que régulière. Les traits du coloriage ne ressemblent plus à ceux d'une machine : chaque trait a sa place (la distance au suivant varie), son angle (quelques degrés), sa longueur (la plupart s'arrêtent un peu avant le bord, quelques-uns le dépassent un peu) et une légère courbe ; le feutre se lève de temps en temps et la pression (la largeur du trait) change d'une série à l'autre ; la main revient parfois du même côté au lieu de faire l'aller-retour ; et à partir de 6 environ sur l'échelle du menu une seconde passe de quelques traits courts, sous un autre angle, repasse sur certains endroits. L'imperfection règle toujours la quantité de blanc laissée, comme dans la 1.1.1.
+
 ## 1.1.1
 
 English

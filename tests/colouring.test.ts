@@ -1,7 +1,7 @@
 // Tests of the fill that looks like colouring with a pen.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { colouringPath, colouringSpacing, flattenPath } from "../src/colouring";
+import { colouringPath, colouringPieces, colouringSpacing, flattenPath } from "../src/colouring";
 import type { Point } from "../src/elements";
 
 const square: Point[] = [[0, 0], [100, 0], [100, 100], [0, 100]];
@@ -38,12 +38,32 @@ test(`le meme dessin a chaque fois, un autre pour une autre graine`, () => {
   assert.ok(!a.includes(`NaN`));
 });
 
-test(`a faible imperfection les traits restent dans la forme, a forte imperfection ils depassent un peu`, () => {
+test(`les traits restent pres du contour et ne se ressemblent pas : bouts, courbes et angles varient`, () => {
   const low = points(colouringPath([square], { level: 0.05, width: 8, seed: 1 }));
   for (const p of low) assert.ok(p[0] > -8 && p[0] < 108 && p[1] > -8 && p[1] < 108, String(p));
   const high = points(colouringPath([square], { level: 1, width: 8, seed: 1 }));
-  assert.ok(high.some((p) => p[0] < -1 || p[0] > 101 || p[1] < -1 || p[1] > 101), `un trait depasse`);
-  for (const p of high) assert.ok(p[0] > -20 && p[0] < 120 && p[1] > -20 && p[1] < 120, String(p));
+  for (const p of high) assert.ok(p[0] > -12 && p[0] < 112 && p[1] > -12 && p[1] < 112, String(p));
+  // The ends of the strokes are not all at the same distance from the edge.
+  const fromEdge = new Set(high.map((p) => Math.round(Math.min(p[0], 100 - p[0], p[1], 100 - p[1]))));
+  assert.ok(fromEdge.size > 5, `bouts irreguliers : ${fromEdge.size}`);
+});
+
+test(`le coloriage a plusieurs largeurs de trait et des courbes`, () => {
+  const pieces = colouringPieces([square], { level: 0.2, width: 8, seed: 11 });
+  assert.ok(pieces.length >= 2, `des pressions differentes`);
+  assert.ok(new Set(pieces.map((p) => p.width)).size === pieces.length);
+  for (const piece of pieces) assert.ok(piece.width > 6 && piece.width < 10);
+  assert.ok(pieces.some((p) => p.d.includes(`Q`)), `traits legerement courbes`);
+  assert.ok(pieces.some((p) => p.d.includes(`L`)) && pieces.some((p) => p.d.split(`M`).length > 3), `le feutre est parfois leve`);
+});
+
+test(`aucun trait n'est exactement l'espace de l'autre`, () => {
+  const d = colouringPath([[[0, 0], [300, 0], [300, 200], [0, 200]]], { level: 0.2, width: 8, seed: 4 });
+  const starts = (d.match(/M-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?/g) ?? []).map((t) => t.slice(1).split(`,`).map(Number));
+  assert.ok(starts.length > 10);
+  const gaps: number[] = [];
+  for (let i = 1; i < starts.length; i++) gaps.push(Math.round(Math.hypot(starts[i][0] - starts[i - 1][0], starts[i][1] - starts[i - 1][1])));
+  assert.ok(new Set(gaps).size > 6, `espaces varies : ${new Set(gaps).size}`);
 });
 
 test(`une forme creuse n'a pas de trait dans son creux`, () => {

@@ -10,7 +10,7 @@ import { brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
 import { formPath } from "./shape-forms";
 import { isClosedStroke, tidyStroke } from "./tidy";
 import { absolutePoints, smoothPath } from "./shape-poly";
-import { colouringPath, flattenPath } from "./colouring";
+import { colouringPieces, flattenPath } from "./colouring";
 import type { ColouringLook } from "./colouring";
 
 // One path to draw: its data, its line colour and width and its fill colour (`none` for no fill).
@@ -89,12 +89,12 @@ function piecesOf(drawable: ReturnType<RoughGenerator[`line`]>, fillOpacity = 1,
     else if (set.type === `fillPath`) {
       const flat: PathPiece = { d, stroke: `none`, strokeWidth: 0, fill: o.fill || `none`, opacity: fillOpacity };
       // The fill like colouring with a pen (see colouring.ts): the inside is covered with back and forth strokes that leave gaps and go over the edge when the imperfection is strong.
-      const scribble = colour && colour.level > 0 && o.fill ? colouringPath(flattenPath(d), colour) : ``;
-      if (scribble === ``) out.push(flat);
+      const scribble = colour && colour.level > 0 && o.fill ? colouringPieces(flattenPath(d), colour) : [];
+      if (scribble.length === 0) out.push(flat);
       else {
         // A very light imperfection (below 4 on the scale of the menu) keeps the flat fill under the strokes, so that nothing is missed; a stronger one only has the strokes, with gaps.
         if (colour && colour.level < 0.09 && fillOpacity >= 1) out.push(flat);
-        out.push({ d: scribble, stroke: o.fill || `none`, strokeWidth: colour ? colour.width : 0, fill: `none`, opacity: fillOpacity });
+        for (const piece of scribble) out.push({ d: piece.d, stroke: o.fill || `none`, strokeWidth: piece.width, fill: `none`, opacity: fillOpacity });
       }
     }
     else if (set.type === `fillSketch`) out.push({ d, stroke: o.fill || `none`, strokeWidth: o.fillWeight < 0 ? o.strokeWidth / 2 : o.fillWeight, fill: `none`, opacity: fillOpacity });

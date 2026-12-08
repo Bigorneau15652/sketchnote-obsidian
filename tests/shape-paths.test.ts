@@ -95,7 +95,7 @@ test(`le remplissage uni est un coloriage : des traits quand il y a de l'imperfe
   assert.ok(perfect.some((p) => p.fill === `#3366cc`), `sans imperfection : couleur plate`);
   assert.ok(!perfect.some((p) => p.stroke === `#3366cc`));
   const light = elementPaths(make(0.3)).pieces;
-  assert.ok(light.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 5), `des traits larges`);
+  assert.ok(light.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 4), `des traits larges`);
   assert.ok(light.some((p) => p.fill === `#3366cc`), `a faible imperfection (3 dans le menu) la couleur plate reste dessous`);
   const medium = elementPaths(make(1)).pieces;
   assert.ok(medium.some((p) => p.stroke === `#3366cc`) && !medium.some((p) => p.fill === `#3366cc`), `a 10 dans le menu il n'y a que les traits, avec du blanc`);
@@ -104,5 +104,5 @@ test(`le remplissage uni est un coloriage : des traits quand il y a de l'imperfe
   assert.ok(!strong.some((p) => p.fill === `#3366cc`), `a forte imperfection il n'y a que les traits`);
   // Another style of fill is not coloured with strokes.
   const hatched = elementPaths({ ...make(3), fillStyle: `hachure` } as StrokedElement).pieces;
-  assert.ok(!hatched.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 5));
+  assert.ok(!hatched.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 4));
 });

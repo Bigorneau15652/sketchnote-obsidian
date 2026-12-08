@@ -1,5 +1,6 @@
-// The fill that looks like colouring with a pen: a back and forth scribble of wide strokes inside the outline. With a strong imperfection the strokes leave gaps and go over the
-// edge, the way a hand colours; the weaker the imperfection, the closer the strokes and the better the colouring, until the fill is perfectly even. Pure module: no page.
+// The fill that looks like colouring with a pen: wide strokes that go back and forth inside the outline, none of them like another (each has its own angle, length, curve and place, the
+// pen is lifted now and then, the pressure changes from one run to the next, and a few strokes cross the others). With a strong imperfection the strokes leave gaps, the way a hand
+// colours; the weaker the imperfection, the closer the strokes and the better the colouring, until the fill is perfectly even. Pure module: no page.
 import type { Point } from "./elements";
 
 // The imperfection of the pen (0 to 1) and the width of its stroke. The seed makes the same scribble every time.
@@ -95,74 +96,132 @@ function wander(level: number, width: number): number {
   return width * (0.1 + 0.5 * Math.min(1, Math.max(0, level)));
 }
 
-// Returns the data of the scribble that fills some rings (an even-odd fill), or an empty text when there is nothing to fill. The path is drawn with a stroke of `width` and round caps.
-export function colouringPath(rings: Point[][], look: ColouringLook): string {
-  const level = Math.min(1, Math.max(0, look.level));
-  const w = look.width;
-  if (rings.length === 0 || !(w > 0)) return ``;
-  const rnd = random(look.seed * 7919 + 17);
-  // The lines go in a direction that depends on the seed (about 45 degrees), the points are turned so that the lines are horizontal.
-  const theta = -0.62 + (rnd() - 0.5) * 0.5;
-  const cos = Math.cos(theta);
-  const sin = Math.sin(theta);
-  const to = (p: Point): Point => [p[0] * cos + p[1] * sin, -p[0] * sin + p[1] * cos];
-  const back = (p: Point): Point => [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos];
-  const turned = rings.map((ring) => ring.map(to));
-  const ys = turned.flat().map((p) => p[1]);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const spacing = colouringSpacing(level, w);
-  const lines = Math.min(1500, Math.floor((maxY - minY) / spacing) + 1);
-  const eps = 0.0137;
-  const out: string[] = [];
-  let previousEnd: Point | null = null;
-  for (let k = 0; k <= lines; k++) {
-    const y = Math.min(maxY - w * 0.25, minY + w * 0.3 + k * spacing) + eps;
-    if (y > maxY + w) break;
-    // The crossings of the line with the outline, each with the way the outline goes (up or down): the inside is where the winding number is not 0, as for the flat fill of the drawing (an
-    // outline that goes twice round, as a rough ellipse does, is inside too).
-    const crossings: { x: number; way: number }[] = [];
-    for (const ring of turned) {
+// One piece of the fill: the data of the strokes and the width that they are drawn with.
+export interface ColouringPiece {
+  d: string;
+  width: number;
+}
+
+// How much each run of strokes is wider or narrower than the usual width (the pressure of the hand).
+const PRESSURE = [0.88, 1, 1.12];
+
+interface Stroke {
+  from: Point;
+  to: Point;
+  bend: Point;
+}
+
+// Returns the strokes of one pass over the outline: parallel lines of about the given angle and spacing, each with its own angle, place, length and curve.
+function pass(rings: Point[][], theta: number, spacing: number, w: number, level: number, jitter: number, rnd: () => number, partial: boolean): Stroke[] {
+  const flat = rings.flat();
+  const xs = flat.map((p) => p[0]);
+  const ys = flat.map((p) => p[1]);
+  const centre: Point = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const n0: Point = [-Math.sin(theta), Math.cos(theta)];
+  const along = flat.map((p) => (p[0] - centre[0]) * n0[0] + (p[1] - centre[1]) * n0[1]);
+  const lo = Math.min(...along);
+  const hi = Math.max(...along);
+  const reach = wander(level, w);
+  const strokes: Stroke[] = [];
+  let offset = lo + w * 0.3 + rnd() * spacing * 0.3;
+  for (let k = 0; k < 1500 && offset <= hi + w * 0.2; k++) {
+    // This stroke has its own angle (it turns about the middle of the shape), and its own place across.
+    const angle = theta + (rnd() - 0.5) * 2 * jitter * 0.045;
+    const d: Point = [Math.cos(angle), Math.sin(angle)];
+    const n: Point = [-d[1], d[0]];
+    const pivot: Point = [centre[0] + n0[0] * offset, centre[1] + n0[1] * offset];
+    offset += spacing * (1 + jitter * (rnd() * 0.9 - 0.45));
+    // The crossings of this line with the outline, each with the way the outline goes: the inside is where the winding number is not 0, as for the flat fill of the drawing (an outline that
+    // goes twice round, as a rough ellipse does, is inside too).
+    const crossings: { t: number; way: number }[] = [];
+    for (const ring of rings) {
       for (let a = 0; a < ring.length; a++) {
         const p = ring[a];
         const q = ring[(a + 1) % ring.length];
-        if ((p[1] <= y && q[1] > y) || (q[1] <= y && p[1] > y)) crossings.push({ x: p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0]), way: q[1] > p[1] ? 1 : -1 });
+        const sp = (p[0] - pivot[0]) * n[0] + (p[1] - pivot[1]) * n[1];
+        const sq = (q[0] - pivot[0]) * n[0] + (q[1] - pivot[1]) * n[1];
+        if ((sp <= 0 && sq > 0) || (sq <= 0 && sp > 0)) {
+          const u = sp / (sp - sq);
+          const point: Point = [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+          crossings.push({ t: (point[0] - pivot[0]) * d[0] + (point[1] - pivot[1]) * d[1], way: sq > sp ? 1 : -1 });
+        }
       }
     }
-    crossings.sort((a, b) => a.x - b.x);
-    const segments: [number, number][] = [];
+    crossings.sort((a, b) => a.t - b.t);
     let winding = 0;
     let from = 0;
     for (const c of crossings) {
       const before = winding;
       winding += c.way;
-      if (before === 0 && winding !== 0) from = c.x;
-      else if (before !== 0 && winding === 0) segments.push([from, c.x]);
-    }
-    // A line goes to the right, the next one to the left: the hand colours back and forth.
-    const rightward = k % 2 === 0;
-    const ordered = rightward ? segments : [...segments].reverse();
-    for (const [x0, x1] of ordered) {
-      // The ends: the round cap of the stroke reaches the edge when the end is half a width inside; a strong imperfection goes over the edge or stops short, by a different amount every time.
-      const over = (): number => wander(level, w) * (rnd() * 1.5 - 0.35);
-      let a = x0 + w * 0.45 - over();
-      let b = x1 - w * 0.45 + over();
-      if (b < a) {
-        const mid = (x0 + x1) / 2;
-        a = mid - 0.05;
-        b = mid + 0.05;
+      if (before === 0 && winding !== 0) from = c.t;
+      else if (before !== 0 && winding === 0) {
+        const t0 = from;
+        const t1 = c.t;
+        // The ends: the round cap of the stroke reaches the edge when the end is half a width inside; the strokes mostly stop a little short of the edge, rarely go a little over it.
+        let a = t0 + w * 0.45 - reach * (rnd() * 1.2 - 0.8);
+        let b = t1 - w * 0.45 + reach * (rnd() * 1.2 - 0.8);
+        if (partial) {
+          // The second pass: only some of the strokes, and only a part of their length.
+          if (rnd() > 0.45) continue;
+          const span = b - a;
+          const f0 = rnd() * 0.5;
+          const f1 = 0.5 + rnd() * 0.5;
+          a += span * f0;
+          b = a + span * (f1 - f0);
+        }
+        if (b < a) {
+          const mid = (t0 + t1) / 2;
+          a = mid - 0.05;
+          b = mid + 0.05;
+        }
+        const bend = (rnd() - 0.5) * 2 * 0.3 * w * jitter;
+        const from3: Point = [pivot[0] + d[0] * a, pivot[1] + d[1] * a];
+        const to3: Point = [pivot[0] + d[0] * b, pivot[1] + d[1] * b];
+        strokes.push({ from: from3, to: to3, bend: [(from3[0] + to3[0]) / 2 + n[0] * bend, (from3[1] + to3[1]) / 2 + n[1] * bend] });
       }
-      const slant = (): number => (rnd() - 0.5) * level * spacing * 0.7;
-      const start: Point = rightward ? [a, y + slant()] : [b, y + slant()];
-      const end: Point = rightward ? [b, y + slant()] : [a, y + slant()];
-      const s = back(start);
-      const e = back(end);
-      // The stroke goes on from the end of the last line when the next line starts close to it (the turn of the hand), otherwise the pen is lifted.
-      if (previousEnd && Math.hypot(previousEnd[0] - s[0], previousEnd[1] - s[1]) < spacing * 2.5) out.push(`L${r2(s[0])},${r2(s[1])}`);
-      else out.push(`M${r2(s[0])},${r2(s[1])}`);
-      out.push(`L${r2(e[0])},${r2(e[1])}`);
-      previousEnd = e;
     }
   }
-  return out.join(` `);
+  return strokes;
+}
+
+// Returns the pieces of the scribble that fills some rings (an even-odd fill as the drawing's), or nothing when there is nothing to fill. Each piece is drawn with a stroke of its
+// width and round caps.
+export function colouringPieces(rings: Point[][], look: ColouringLook): ColouringPiece[] {
+  const level = Math.min(1, Math.max(0, look.level));
+  const w = look.width;
+  if (rings.length === 0 || !(w > 0)) return [];
+  const rnd = random(look.seed * 7919 + 17);
+  // How irregular the hand is: a little from the start, fully from about 6 on the scale of the menu.
+  const jitter = Math.min(1, 0.3 + level / 0.12);
+  // The lines go in a direction that depends on the seed (about 45 degrees).
+  const theta = -0.62 + (rnd() - 0.5) * 0.5;
+  const spacing = colouringSpacing(level, w);
+  const strokes = pass(rings, theta, spacing, w, level, jitter, rnd, false);
+  // A second pass at another angle, with few and short strokes: the hand goes over some places again.
+  if (level >= 0.06) strokes.push(...pass(rings, theta + 0.8 + rnd() * 0.5, spacing * 3.2, w, level, jitter, rnd, true));
+  const groups: string[][] = PRESSURE.map(() => []);
+  let group = 1;
+  let previousEnd: Point | null = null;
+  let forward = true;
+  strokes.forEach((stroke, index) => {
+    // Most of the time the hand comes back the other way, sometimes it starts again on the same side.
+    forward = index === 0 ? rnd() < 0.5 : rnd() < 0.7 ? !forward : forward;
+    const s = forward ? stroke.from : stroke.to;
+    const e = forward ? stroke.to : stroke.from;
+    // The pen goes on from the end of the last stroke when the next one starts close to it, most of the time; otherwise it is lifted and the pressure changes.
+    const close = previousEnd !== null && Math.hypot(previousEnd[0] - s[0], previousEnd[1] - s[1]) < spacing * 2.6;
+    if (close && rnd() < 0.6) groups[group].push(`L${r2(s[0])},${r2(s[1])}`);
+    else {
+      group = Math.min(PRESSURE.length - 1, Math.floor(rnd() * PRESSURE.length));
+      groups[group].push(`M${r2(s[0])},${r2(s[1])}`);
+    }
+    groups[group].push(`Q${r2(stroke.bend[0])},${r2(stroke.bend[1])} ${r2(e[0])},${r2(e[1])}`);
+    previousEnd = e;
+  });
+  return groups.map((parts, i) => ({ d: parts.join(` `), width: r2(w * PRESSURE[i]) })).filter((piece) => piece.d !== ``);
+}
+
+// The data of all the pieces of the scribble in one text (for the tests and the checks).
+export function colouringPath(rings: Point[][], look: ColouringLook): string {
+  return colouringPieces(rings, look).map((piece) => piece.d).join(` `);
 }
