@@ -28,7 +28,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # GitHub refuses attestations for a private repository of a user account: the step is left out there instead of stopping the release.
       - name: Attest the provenance of the files
+        if: ${{ github.event.repository.private == false }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |

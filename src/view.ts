@@ -2,7 +2,7 @@
 // structure and the menus of the page; a zone is selected, moved, resized and turned as one block. A double click on a zone enters the drawing mode: the view zooms on that zone, the tools
 // and the menus of the drawing appear, the rest of the page stays visible but faded, and what is drawn belongs to the zone. Escape or the back button returns to the structure.
 // The editing (tools, menus, properties) is in DrawEditor and the engine (zoom, selection, undo...) in CanvasView; this file adds what is specific to a page.
-import { Notice, setIcon, WorkspaceLeaf } from "obsidian";
+import { Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import { Tool } from "./canvas-view";
 import { backdropOpacity, BACKDROP_MAX_FADE, BackdropSettings, cleanBackdrop, DEFAULT_BACKDROP } from "./backdrop";
 import { DrawEditor } from "./draw-editor";
@@ -22,6 +22,8 @@ import { PluginApi } from "./plugin-api";
 import type { PanelSection } from "./panel-kinds";
 import { CreationTool } from "./tools";
 import { svgEl } from "./svg";
+import { besideImagePath } from "./beside-image";
+import { finishSvg } from "./export-render";
 import { expandToZones, framesToInline, inlineDrawing, withoutFrames, withZone, zoneBounds, zoneIsEmpty } from "./zone-content";
 import { expandToGroups } from "./groups";
 
@@ -54,6 +56,57 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   constructor(leaf: WorkspaceLeaf, api: PluginApi) {
     super(leaf, api, createEmptyDoc());
     this.applyMode();
+  }
+
+  // The timer that waits for the end of a series of changes before the picture of the page is written, and the text of the picture that was written last.
+  private besideTimer: number | null = null;
+  private besideLast = ``;
+
+  // Saves the file, then plans the writing of the picture of the page beside it.
+  async save(clear?: boolean): Promise<void> {
+    await super.save(clear);
+    this.scheduleBesideImage();
+  }
+
+  // Writes a picture that is still waiting, then closes the view.
+  async onClose(): Promise<void> {
+    if (this.besideTimer !== null) {
+      window.clearTimeout(this.besideTimer);
+      this.besideTimer = null;
+      await this.writeBesideImage();
+    }
+    await super.onClose();
+  }
+
+  // Plans the writing of the picture a moment after the last save, so that a series of changes writes it once.
+  private scheduleBesideImage(): void {
+    if (!this.api.settings().writeBesideImage || this.file === null) return;
+    if (this.besideTimer !== null) window.clearTimeout(this.besideTimer);
+    this.besideTimer = window.setTimeout(() => {
+      this.besideTimer = null;
+      void this.writeBesideImage();
+    }, 1500);
+  }
+
+  // Writes the picture of the whole page (SVG, white background, fonts and pictures inside) beside the file, as page.sketchnote.svg. An empty page has no picture, and a
+  // picture that has not changed is not written again. Any problem is left aside: the picture is a help for the export and never stops the saving of the page.
+  private async writeBesideImage(): Promise<void> {
+    try {
+      const file = this.file;
+      if (!this.api.settings().writeBesideImage || file === null || this.error !== null) return;
+      const source = this.buildExport(`all`, `white`);
+      if (source === null) return;
+      const done = await finishSvg(source, 1, this.api.exports);
+      if (done.text === this.besideLast) return;
+      const bytes = new TextEncoder().encode(done.text);
+      const path = besideImagePath(file.path);
+      const existing = this.app.vault.getAbstractFileByPath(path);
+      if (existing instanceof TFile) await this.app.vault.modifyBinary(existing, bytes.slice().buffer);
+      else if (existing === null) await this.app.vault.createBinary(path, bytes.slice().buffer);
+      this.besideLast = done.text;
+    } catch {
+      // Nothing to do: the next save tries again.
+    }
   }
 
   // Returns the identifier of the view type.
@@ -352,11 +405,6 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     if (this.drawZone !== null) return;
     const index = slotIndexAt(this.slots, p);
     this.enterZone(index >= 0 ? index : FREE_ZONE);
-  }
-
-  // Escape with nothing to end leaves the zone.
-  protected onEscapeIdle(): void {
-    this.leaveZone();
   }
 
   // ---------------------------------------------------------------------------------------------------------------- bar and menu
