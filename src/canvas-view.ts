@@ -4,6 +4,7 @@ import { Menu, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
 import { newId, SketchElement } from "./elements";
 import { blockBox, Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox } from "./geometry";
 import { contextEntries } from "./context-menu";
+import { escapeStep } from "./escape-step";
 import type { ContextAction } from "./context-menu";
 import { canUngroup, expandToGroups, groupAction, groupElements, topGroupId, ungroupElements } from "./groups";
 import { flipElements } from "./flip";
@@ -551,8 +552,29 @@ export abstract class CanvasView<D> extends TextFileView {
     return false;
   }
 
-  // Called when Escape is pressed with nothing to end. A view can leave a mode.
-  protected onEscapeIdle(): void {}
+  // One press of Escape does one thing (see escape-step.ts): it ends what is going on, from the most specific to the most general. The drawing mode is never left by Escape.
+  private onEscape(): void {
+    const step = escapeStep({ multi: this.multi !== null, pointEdit: this.pointEdit !== null, gesture: this.gesture !== null, tool: this.tool, selected: this.selected.size, editingGroup: this.editingGroup !== null });
+    if (step === `multi`) {
+      // The line ends (a free shape closes) and the tool that selects comes back at once, with the new shape selected.
+      const made = this.multi ? this.multi.tool : null;
+      this.finishMulti(true);
+      if (made) this.lastDrawTool = made;
+      this.tool = `select`;
+    } else if (step === `point-edit`) {
+      this.pointEdit = null;
+    } else if (step === `tool`) {
+      // The tool that selects comes back and the shape that was just drawn stays selected (it can be moved or deformed at once); the tool is brought back by its command.
+      if (this.tool !== `select` && this.tool !== `hand`) this.lastDrawTool = this.tool;
+      this.cancelGesture();
+      this.tool = `select`;
+    } else if (step === `selection`) {
+      this.selected.clear();
+      this.editingGroup = null;
+    }
+    this.renderUi();
+    this.updateBar();
+  }
 
   // Called for a double click on the empty surface (not on an element), with its position on the page.
   protected onBlankDoubleClick(_p: Point): void {
@@ -971,8 +993,8 @@ export abstract class CanvasView<D> extends TextFileView {
     const flipKey = e.shiftKey && !mod && !e.altKey ? ({ h: `x`, v: `y` } as Record<string, `x` | `y`>)[key] : undefined;
     const letter = !mod && !e.altKey && !flipKey ? this.toolKeys()[key] : undefined;
     const single = this.selected.size === 1 ? this.selectedElements()[0] : undefined;
-    if (this.multi && (key === `enter` || key === `escape`)) {
-      // The free shape is closed by Enter and by Escape (with at least three points).
+    if (this.multi && key === `enter`) {
+      // The free shape is closed by Enter (and by Escape, see below).
       this.finishMulti(true);
     } else if (key === `enter` && !mod && single && !isLocked(single) && (single.type === `text` || single.type === `rect` || single.type === `ellipse` || single.type === `diamond` || single.type === `triangle` || single.type === `line` || single.type === `arrow`)) {
       this.onActivate(single);
@@ -993,26 +1015,8 @@ export abstract class CanvasView<D> extends TextFileView {
     else if (key === `delete` || key === `backspace`) {
       if (!this.deleteActivePoint()) this.deleteSelection();
     }
-    else if (key === `escape` && this.pointEdit !== null) {
-      this.pointEdit = null;
-      this.renderUi();
-    } else if (key === `escape`) {
-      // Escape with nothing to end (no tool, no selection, no group) lets the view leave what it is in (the page leaves the zone that is being drawn).
-      const idle = this.selected.size === 0 && this.tool === `select` && this.gesture === null && this.editingGroup === null;
-      // Escape always goes back to the tool that selects. When it leaves a tool the selection stays (the shape that was just drawn can be deformed or moved at once, and the tool is
-      // brought back by the command that reuses the last tool); with the selecting tool already there it lets go of the selection, and a last time it leaves the zone.
-      const leavesTool = this.tool !== `select`;
-      if (this.tool !== `select` && this.tool !== `hand`) this.lastDrawTool = this.tool;
-      this.cancelGesture();
-      if (!leavesTool) {
-        this.selected.clear();
-        this.editingGroup = null;
-      }
-      this.tool = `select`;
-      this.renderUi();
-      this.updateBar();
-      if (idle) this.onEscapeIdle();
-    } else if (flipKey) this.flipSelection(flipKey);
+    else if (key === `escape`) this.onEscape();
+    else if (flipKey) this.flipSelection(flipKey);
     else if (letter) this.setTool(letter);
     else if (key === `arrowleft`) this.nudge(-step, 0);
     else if (key === `arrowright`) this.nudge(step, 0);

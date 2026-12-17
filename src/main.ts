@@ -1,5 +1,5 @@
 // Entry point of the plugin: registers the views of a sketchnote and of a drawing, the commands, the settings and the follow-up of the drawing notes.
-import { Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
 import { CanvasView } from "./canvas-view";
 import { drawFunctions } from "./draw-functions";
 import { isFunctionKeyId } from "./tool-keys";
@@ -13,6 +13,8 @@ import { ExportServiceImpl } from "./export-service";
 import { ZenMode } from "./zen";
 import { IconStore } from "./icon-store";
 import { isImageName } from "./image-files";
+import { cleanPageName, embedMarkup, isBesideImagePath, placeEmbed } from "./beside-image";
+import { NameModal } from "./name-modal";
 import { setImageResolver } from "./image-registry";
 import { createEmptyDoc, serializeSketchnote } from "./file-format";
 import { defaultLayout } from "./layout";
@@ -74,6 +76,8 @@ export default class SketchnotePlugin extends Plugin {
     this.registerExtensions([`sketchnote`], VIEW_TYPE);
     this.addCommand({ id: `toggle-zen`, name: t(`Mode zen`), callback: () => void this.zen.toggle() });
     this.addCommand({ id: `create-sketchnote`, name: t(`Créer un sketchnote`), callback: () => void this.createSketchnote() });
+    // Used by the button Sketchnote of Bigorneau (the command id is part of the interface between the two plugins): asks a name, creates the page, writes its link in the note and opens it beside.
+    this.addCommand({ id: `create-and-embed`, name: t(`Créer un sketchnote dans la note`), callback: () => this.createInNote() });
     this.addCommand({
       id: `duplicate-selection`,
       name: t(`Dupliquer la sélection`),
@@ -136,7 +140,8 @@ export default class SketchnotePlugin extends Plugin {
     // The open drawings and pages are drawn again (a moment after the last change) when a picture is added, moved or deleted.
     let imageTimer: number | null = null;
     const imagesChanged = (path: string): void => {
-      if (!isImageName(path)) return;
+      // The picture written beside a page is not an image of a drawing: writing it must not draw the open pages again.
+      if (!isImageName(path) || isBesideImagePath(path)) return;
       if (imageTimer !== null) window.clearTimeout(imageTimer);
       imageTimer = window.setTimeout(() => {
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof CanvasView) leaf.view.refreshImages();
@@ -202,6 +207,64 @@ export default class SketchnotePlugin extends Plugin {
         // The page of a new tab is made by Obsidian: if it is not what was expected, the action is left out.
       }
     });
+  }
+
+  // The note that is being edited (the active one, or else the last one used in the main area, which is the case when the command is run from a panel), or null.
+  private activeNote(): MarkdownView | null {
+    const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (active) return active;
+    const last = this.app.workspace.getMostRecentLeaf();
+    return last && last.view instanceof MarkdownView ? last.view : null;
+  }
+
+  // Command Create a sketchnote in the note: asks a name, then creates the page in the folder of the pages, writes its link alone on its line at the cursor and opens the page
+  // in a pane on the right of the note.
+  private createInNote(): void {
+    const note = this.activeNote();
+    if (!note || note.file === null || note.getMode() !== `source`) {
+      new Notice(t(`Ouvrez une note en mode édition et placez le curseur à l'endroit voulu avant de créer un sketchnote.`));
+      return;
+    }
+    new NameModal(this.app, t(`Nouveau sketchnote`), t(`Nom du sketchnote`), ``, (name) => void this.createEmbedded(note, name)).open();
+  }
+
+  // Creates the page, writes its link in the note and opens the page on the right of the note.
+  private async createEmbedded(note: MarkdownView, name: string): Promise<void> {
+    try {
+      const notePath = note.file?.path;
+      if (!notePath) return;
+      const clean = cleanPageName(name);
+      const folder = this.settingsData.pagesFolder;
+      await this.drawings.ensureFolder(folder);
+      const base = clean === `` ? t(`Nouveau sketchnote`) : clean;
+      const path = await firstFreePath(
+        (taken) => {
+          for (let n = 0; n < 1000; n++) {
+            const candidate = normalizePath(`${folder}/${n === 0 ? base : `${base} ${n}`}.sketchnote`);
+            if (!taken.has(candidate) && !this.app.vault.getAbstractFileByPath(candidate)) return candidate;
+          }
+          return normalizePath(`${folder}/${base} ${Date.now()}.sketchnote`);
+        },
+        (candidate) => this.app.vault.adapter.exists(candidate),
+      );
+      const file: TFile = await this.app.vault.create(path, serializeSketchnote({ ...createEmptyDoc(), layout: defaultLayout(`free`) }));
+      // The link goes in first: if the note was closed in the meantime, the page exists anyway and the message says where it is.
+      const editor = note.editor;
+      const line = editor.getCursor().line;
+      const place = placeEmbed(editor.getLine(line), embedMarkup(this.app.metadataCache.fileToLinktext(file, notePath, false), clean));
+      if (place.atLineEnd) {
+        const end = { line, ch: editor.getLine(line).length };
+        editor.replaceRange(place.insert, end, end);
+      } else {
+        editor.replaceRange(place.insert, { line, ch: 0 }, { line, ch: editor.getLine(line).length });
+      }
+      const leaf = this.app.workspace.createLeafBySplit(note.leaf, `vertical`);
+      await leaf.openFile(file);
+      if (this.settingsData.pageSettingsOnCreate && leaf.view instanceof SketchnoteView) leaf.view.openPageSettings();
+      new Notice(t(`Sketchnote créé : {0}`, file.path));
+    } catch (e) {
+      new Notice(t(`Impossible de créer le sketchnote : {0}`, e instanceof Error ? e.message : String(e)));
+    }
   }
 
   // Creates an empty sketchnote file and opens it in a new tab, or in the tab that is given (the empty one that shows the action New sketchnote).

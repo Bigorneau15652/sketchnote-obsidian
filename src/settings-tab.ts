@@ -89,6 +89,13 @@ export class SketchnoteSettingTab extends PluginSettingTab {
     if (await this.plugin.drawings.ensureFolder(folder)) new Notice(t(`Dossier créé : {0}`, folder));
   }
 
+  // Keeps a folder as the folder of the sketchnotes created from a note and creates it when it does not exist.
+  private async keepPagesFolder(folder: string): Promise<void> {
+    this.plugin.settingsData.pagesFolder = folder;
+    await this.plugin.saveData(this.plugin.settingsData);
+    if (await this.plugin.drawings.ensureFolder(folder)) new Notice(t(`Dossier créé : {0}`, folder));
+  }
+
   // Draws the settings page.
   display(): void {
     const { containerEl } = this;
@@ -199,6 +206,25 @@ export class SketchnoteSettingTab extends PluginSettingTab {
         });
       });
 
+    new Setting(containerEl)
+      .setName(t(`Dossier des sketchnotes créés depuis une note`))
+      .setDesc(t(`Dossier du coffre où la commande Créer un sketchnote dans la note (et le bouton Sketchnote de Bigorneau) range les nouvelles pages. Le dossier est créé s'il n'existe pas.`))
+      .addText((text) => {
+        text.setPlaceholder(DEFAULT_SETTINGS.pagesFolder).setValue(this.plugin.settingsData.pagesFolder);
+        text.inputEl.addEventListener(`change`, () => {
+          const folder = normalizeFolder(text.getValue());
+          text.inputEl.toggleClass(`mod-error`, folder === null);
+          if (folder !== null) void this.keepPagesFolder(folder);
+        });
+        new FolderSuggest(this.app, text.inputEl, (path) => {
+          text.inputEl.removeClass(`mod-error`);
+          void this.keepPagesFolder(path);
+        });
+      });
+    new Setting(containerEl)
+      .setName(t(`Image à côté de chaque page`))
+      .setDesc(t(`À chaque enregistrement, écrit une image de la page (nom de la page suivi de .svg) dans le même dossier. L'export PDF de Bigorneau imprime cette image, et elle s'affiche aussi dans un coffre synchronisé. Désactivée, l'image n'est plus mise à jour.`))
+      .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.writeBesideImage).onChange((value) => void this.plugin.changeSettings({ writeBesideImage: value })));
     new Setting(containerEl)
       .setName(t(`Réglages de la page à la création`))
       .setDesc(t(`Ouvre la fenêtre des réglages de la page (format, orientation, fond, structure) dès qu'un nouveau sketchnote est créé.`))

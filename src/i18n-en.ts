@@ -1,6 +1,13 @@
 // English translations: the French text is the key. Every text passed to t() in the code must be listed here (a test checks it).
 // Variable values are written {0}, {1}... as in the French text.
 const PAIRS: [string, string][] = [
+  [`Créer un sketchnote dans la note`, `Create a sketchnote in the note`],
+  [`Ouvrez une note en mode édition et placez le curseur à l'endroit voulu avant de créer un sketchnote.`, `Open a note in editing mode and put the cursor where you want it before creating a sketchnote.`],
+  [`Nom du sketchnote`, `Name of the sketchnote`],
+  [`Dossier des sketchnotes créés depuis une note`, `Folder of the sketchnotes created from a note`],
+  [`Dossier du coffre où la commande Créer un sketchnote dans la note (et le bouton Sketchnote de Bigorneau) range les nouvelles pages. Le dossier est créé s'il n'existe pas.`, `Folder of the vault where the command Create a sketchnote in the note (and the Sketchnote button of Bigorneau) keeps the new pages. The folder is created if it does not exist.`],
+  [`Image à côté de chaque page`, `Picture beside each page`],
+  [`À chaque enregistrement, écrit une image de la page (nom de la page suivi de .svg) dans le même dossier. L'export PDF de Bigorneau imprime cette image, et elle s'affiche aussi dans un coffre synchronisé. Désactivée, l'image n'est plus mise à jour.`, `At each save, writes a picture of the page (the name of the page followed by .svg) in the same folder. The PDF export of Bigorneau prints this picture. When it is off, the picture is no longer updated.`],
   [`Reprendre le dernier outil`, `Take the last tool again`],
   [`Forme déformée`, `Deformed shape`],
   [`Rétablir la forme d'origine`, `Put the original shape back`],

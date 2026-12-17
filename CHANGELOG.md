@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.1
+
+English
+
+The Escape key does one thing at each press. A line, an arrow or a free shape being made point by point ends at the first press and the tool that selects comes back at once with the new shape selected (the line tool used to stay active, which needed another press). A drag that is going on is cancelled and the tool that selects comes back; then the next press lets go of the selection. Escape no longer leaves the drawing mode of a zone (it did at a last press, which was surprising): the button Back to the structure does. The steps are in one tested module, src/escape-step.ts.
+
+Français
+
+La touche Échap fait une seule chose à chaque appui. Un trait, une flèche ou une forme libre en cours de tracé se termine au premier appui et l'outil qui sélectionne revient aussitôt, la nouvelle forme étant sélectionnée (l'outil Trait restait actif, ce qui demandait un appui de plus). Un glissement en cours est annulé et l'outil qui sélectionne revient ; l'appui suivant lâche la sélection. Échap ne quitte plus le mode dessin d'une zone (il le faisait au dernier appui, ce qui surprenait) : c'est le bouton Retour à la structure qui le fait. Les étapes sont dans un module testé, src/escape-step.ts.
+
+## 1.2.0
+
+English
+
+A picture of each page beside the page, and a command that creates a sketchnote from a note. At each save (a moment after the last change), the plugin writes a picture of the whole page, as page.sketchnote.svg beside page.sketchnote, with a white background and the fonts and the pictures written inside it. The PDF export of the plugin Bigorneau prints a sketchnote written as ![[page.sketchnote|Name]] with this picture, as it does for an Excalidraw drawing. An empty page has no picture, and a picture that has not changed is not written again. The setting Picture beside each page turns it off. The new command Create a sketchnote in the note asks a name, creates the page in a folder of the pages (setting Folder of the sketchnotes created from a note, Sketchnote pages by default), writes its link alone on its line at the cursor of the note and opens the page in a pane on the right of the note. This command is the one that the Sketchnote button of Bigorneau runs.
+
+Français
+
+Une image de chaque page à côté de la page, et une commande qui crée un sketchnote depuis une note. À chaque enregistrement (un instant après la dernière modification), le plugin écrit une image de toute la page, sous le nom page.sketchnote.svg à côté de page.sketchnote, avec un fond blanc et les polices et les images écrites à l'intérieur. L'export PDF du plugin Bigorneau imprime un sketchnote écrit ![[page.sketchnote|Nom]] avec cette image, comme il le fait pour un dessin Excalidraw. Une page vide n'a pas d'image, et une image qui n'a pas changé n'est pas réécrite. Le réglage Image à côté de chaque page la désactive. La nouvelle commande Créer un sketchnote dans la note demande un nom, crée la page dans un dossier des pages (réglage Dossier des sketchnotes créés depuis une note, Sketchnote pages par défaut), écrit son lien seul sur sa ligne à l'endroit du curseur de la note et ouvre la page dans un volet à droite de la note. Cette commande est celle qu'exécute le bouton Sketchnote de Bigorneau.
+
 ## 1.1.2
 
 English
