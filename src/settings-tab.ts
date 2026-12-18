@@ -226,6 +226,10 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .setDesc(t(`À chaque enregistrement, écrit une image de la page (nom de la page suivi de .svg) dans le même dossier. L'export PDF de Bigorneau imprime cette image, et elle s'affiche aussi dans un coffre synchronisé. Désactivée, l'image n'est plus mise à jour.`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.writeBesideImage).onChange((value) => void this.plugin.changeSettings({ writeBesideImage: value })));
     new Setting(containerEl)
+      .setName(t(`Afficher les sketchnotes dans les notes`))
+      .setDesc(t(`Remplace le lien d'un sketchnote écrit seul sur sa ligne (![[page.sketchnote|Nom]]) par son dessin, dans l'aperçu en direct et en lecture. Un clic ouvre la page à droite de la note. Les coins de droite changent la largeur, qui s'écrit dans le lien (![[page.sketchnote|Nom|400]]). Il faut que l'image à côté de la page soit activée.`))
+      .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.showInNote).onChange((value) => void this.plugin.changeSettings({ showInNote: value })));
+    new Setting(containerEl)
       .setName(t(`Réglages de la page à la création`))
       .setDesc(t(`Ouvre la fenêtre des réglages de la page (format, orientation, fond, structure) dès qu'un nouveau sketchnote est créé.`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.pageSettingsOnCreate).onChange((value) => void this.plugin.changeSettings({ pageSettingsOnCreate: value })));

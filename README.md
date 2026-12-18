@@ -40,6 +40,8 @@ Run the command Create a sketchnote from the command palette, or click the penci
 
 The command Create a sketchnote in the note asks a name, creates the page in a folder of the pages, writes its link (`![[page.sketchnote|Name]]`) alone on its line at the cursor of the note and opens the page beside the note. At each save, the plugin also writes a picture of the page beside it (`page.sketchnote.svg`): the plugin Bigorneau prints the sketchnotes of a note in its PDF, HTML and print exports with this picture. The setting Picture beside each page turns this off.
 
+In the note, the link of a sketchnote written alone on its line is shown as the picture of the page, in the live preview and in the reading view. A click on the picture opens the page on the right of the note. In the live preview, the corners on the right of the picture change its width: the width is written in the link (`![[page.sketchnote|Name|400]]`, the way Obsidian writes the width of an image) and the export of Bigorneau reads it. The pencil of the picture, or a cursor placed on the line, shows the text of the link again. The setting Show the sketchnotes in the notes turns this display off.
+
 ## Languages and settings
 
 The plugin is in English and in French, and follows the language of Obsidian (French when Obsidian is in French, English otherwise). The settings hold the folders used for fonts, icons, pictures, the library and the exports, the zen mode, and the order and the visibility of the buttons.
