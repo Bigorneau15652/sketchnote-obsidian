@@ -15,6 +15,7 @@ import { IconStore } from "./icon-store";
 import { isImageName } from "./image-files";
 import { cleanPageName, embedMarkup, isBesideImagePath, placeEmbed } from "./beside-image";
 import { NameModal } from "./name-modal";
+import { noteEmbedExtension, readingEmbedProcessor, refreshNoteEmbeds } from "./note-embed";
 import { setImageResolver } from "./image-registry";
 import { createEmptyDoc, serializeSketchnote } from "./file-format";
 import { defaultLayout } from "./layout";
@@ -123,6 +124,21 @@ export default class SketchnotePlugin extends Plugin {
     this.registerEvent(this.app.workspace.on(`active-leaf-change`, addActions));
     this.app.workspace.onLayoutReady(addActions);
     this.addSettingTab(new SketchnoteSettingTab(this.app, this));
+    // The link of a sketchnote alone on its line is shown as its picture in the live preview and in the reading view; a click opens the page.
+    const embedHost = { app: this.app, openPage: (file: TFile) => this.openPageBesideNote(file), isEnabled: () => this.settingsData.showInNote };
+    this.registerEditorExtension(noteEmbedExtension(embedHost));
+    this.registerMarkdownPostProcessor((el, ctx) => readingEmbedProcessor(embedHost)(el, ctx.sourcePath));
+    // The pictures of the open notes are drawn again, a moment after a picture of a page is written, and when the setting changes.
+    let embedTimer: number | null = null;
+    const embedImageChanged = (path: string): void => {
+      if (!isBesideImagePath(path)) return;
+      if (embedTimer !== null) window.clearTimeout(embedTimer);
+      embedTimer = window.setTimeout(() => refreshNoteEmbeds(this.app), 300);
+    };
+    this.registerEvent(this.app.vault.on(`create`, (file) => embedImageChanged(file.path)));
+    this.registerEvent(this.app.vault.on(`modify`, (file) => embedImageChanged(file.path)));
+    this.registerEvent(this.app.vault.on(`delete`, (file) => embedImageChanged(file.path)));
+    this.listenSettings(() => refreshNoteEmbeds(this.app));
     this.registerEvent(this.app.vault.on(`modify`, (file) => this.drawings.handleModify(file)));
     // The fonts folder is read again when a font file is added, changed, renamed or deleted in it.
     const fontsChanged = (path: string): void => {
@@ -226,6 +242,18 @@ export default class SketchnotePlugin extends Plugin {
       return;
     }
     new NameModal(this.app, t(`Nouveau sketchnote`), t(`Nom du sketchnote`), ``, (name) => void this.createEmbedded(note, name)).open();
+  }
+
+  // Opens a page on the right of the note that shows its picture: the page is shown again when it is already open, else a pane is made beside the note (a tab when no note is open).
+  private openPageBesideNote(file: TFile): void {
+    const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).find((leaf) => leaf.view instanceof SketchnoteView && leaf.view.file?.path === file.path);
+    if (open) {
+      void this.app.workspace.revealLeaf(open);
+      return;
+    }
+    const note = this.activeNote();
+    const leaf = note ? this.app.workspace.createLeafBySplit(note.leaf, `vertical`) : this.app.workspace.getLeaf(`tab`);
+    void leaf.openFile(file);
   }
 
   // Creates the page, writes its link in the note and opens the page on the right of the note.

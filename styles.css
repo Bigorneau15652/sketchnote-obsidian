@@ -1938,3 +1938,78 @@ body.sketchnote-zen .workspace-tab-header-container {
   stroke-width: 3.5;
   stroke-linecap: round;
 }
+
+/* A sketchnote shown in a note (live preview and reading view): the picture of the page, its frame, its button and its right corners. The padding leaves room for the corners. */
+.sketchnote-embed {
+  display: block;
+  position: relative;
+  padding: 8px;
+}
+.sketchnote-embed-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+  cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: #ffffff;
+}
+.sketchnote-embed-frame:hover {
+  border-color: var(--interactive-accent);
+}
+.sketchnote-embed-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sketchnote-embed-empty {
+  min-width: 220px;
+  padding: 14px 16px;
+  background: var(--background-secondary);
+}
+.sketchnote-embed-empty-text {
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--text-muted);
+}
+.sketchnote-embed-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  line-height: 1;
+  opacity: 0;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+}
+.sketchnote-embed-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  background: var(--interactive-accent);
+  border: 1px solid var(--background-primary);
+  border-radius: 2px;
+  touch-action: none;
+}
+.sketchnote-embed-handle-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.sketchnote-embed-handle-e { top: 50%; right: -5px; margin-top: -5px; cursor: ew-resize; }
+.sketchnote-embed-handle-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+.sketchnote-embed-frame:hover .sketchnote-embed-button,
+.sketchnote-embed-frame:hover .sketchnote-embed-handle,
+.sketchnote-embed.is-resizing .sketchnote-embed-handle {
+  opacity: 1;
+}
+@media (hover: none) {
+  .sketchnote-embed-button,
+  .sketchnote-embed-handle {
+    opacity: 1;
+  }
+}

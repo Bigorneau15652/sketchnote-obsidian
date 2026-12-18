@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+English
+
+A sketchnote is shown inside a note. The link of a page written alone on its line (`![[page.sketchnote|Name]]`) is replaced by the picture of the page (the file `page.sketchnote.svg` written beside it at each save), in the live preview and in the reading view. A click on the picture opens the page on the right of the note (a page that is already open is shown again). In the live preview, three squares on the right of the picture (two corners and the middle of the side) change its width: the width is written as the last part of the link (`![[page.sketchnote|Name|400]]`), the way Obsidian writes the width of an image, and the export of Bigorneau reads it. The pencil of the picture, or the cursor placed on the line, shows the text of the link again. A page that has no picture yet shows a message that says to open the page and draw. The pictures are drawn again when a page is saved. The links inside a block of code are left alone. The setting Show the sketchnotes in the notes (on by default) turns the display off.
+
+Français
+
+Un sketchnote s'affiche dans une note. Le lien d'une page écrit seul sur sa ligne (`![[page.sketchnote|Nom]]`) est remplacé par l'image de la page (le fichier `page.sketchnote.svg` écrit à côté d'elle à chaque enregistrement), dans l'aperçu en direct et en lecture. Un clic sur l'image ouvre la page à droite de la note (une page déjà ouverte est simplement réaffichée). Dans l'aperçu en direct, trois carrés à droite de l'image (deux coins et le milieu du côté) changent sa largeur : la largeur s'écrit comme dernière partie du lien (`![[page.sketchnote|Nom|400]]`), comme Obsidian écrit la largeur d'une image, et l'export de Bigorneau la reprend. Le crayon de l'image, ou le curseur placé sur la ligne, fait réapparaître le texte du lien. Une page qui n'a pas encore d'image affiche un message qui dit d'ouvrir la page et de dessiner. Les images sont redessinées quand une page est enregistrée. Les liens situés dans un bloc de code sont laissés tels quels. Le réglage Afficher les sketchnotes dans les notes (activé par défaut) désactive l'affichage.
+
 ## 1.2.2
 
 English
