@@ -260,7 +260,7 @@ export default class SketchnotePlugin extends Plugin {
       }
       const leaf = this.app.workspace.createLeafBySplit(note.leaf, `vertical`);
       await leaf.openFile(file);
-      if (this.settingsData.pageSettingsOnCreate && leaf.view instanceof SketchnoteView) leaf.view.openPageSettings();
+      // No window of page settings here: the page is meant to be a drawing inside the note, and its format is changed later from the page itself.
       new Notice(t(`Sketchnote créé : {0}`, file.path));
     } catch (e) {
       new Notice(t(`Impossible de créer le sketchnote : {0}`, e instanceof Error ? e.message : String(e)));

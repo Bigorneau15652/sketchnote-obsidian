@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2
+
+English
+
+The command Create a sketchnote in the note (used by the button Sketchnote of Bigorneau) no longer opens the window of page settings after the name is typed. The page opens on the right of the note at once, ready to draw. The format and the structure are still changed from the button Page settings of the page. The creation of a page from a new tab or from the ribbon keeps its window, as the setting says.
+
+Français
+
+La commande Créer un sketchnote dans la note (utilisée par le bouton Sketchnote de Bigorneau) n'ouvre plus la fenêtre des réglages de la page une fois le nom saisi. La page s'ouvre aussitôt à droite de la note, prête à dessiner. Le format et la structure se changent toujours avec le bouton Réglages de la page. La création d'une page depuis un nouvel onglet ou depuis le ruban garde sa fenêtre, comme le dit le réglage.
+
 ## 1.2.1
 
 English
