@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.2
+
+English
+
+Fixes after the automated review of version 1.3.0 by the community directory. The call `revealLeaf` (which needs Obsidian 1.7.2, more than the version 1.5.1 that the plugin declares) is replaced by `setActiveLeaf`, which exists in the old versions too: this was the one error of the review. The two libraries `@codemirror/state` and `@codemirror/view` (the editor of Obsidian gives them to the plugin at run time) are listed in the development dependencies, as the review asks. The last assertion of type that the review found unnecessary is written with a type guard instead.
+
+Français
+
+Corrections après l'analyse automatique de la version 1.3.0 par l'annuaire communautaire. L'appel `revealLeaf` (qui demande Obsidian 1.7.2, plus que la version 1.5.1 que le plugin déclare) est remplacé par `setActiveLeaf`, qui existe aussi dans les anciennes versions : c'était la seule erreur de l'analyse. Les deux bibliothèques `@codemirror/state` et `@codemirror/view` (l'éditeur d'Obsidian les donne au plugin à l'exécution) figurent dans les dépendances de développement, comme l'analyse le demande. La dernière assertion de type que l'analyse jugeait inutile est écrite avec une garde de type.
+
 ## 1.3.1
 
 English

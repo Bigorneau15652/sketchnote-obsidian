@@ -265,7 +265,8 @@ export default class SketchnotePlugin extends Plugin {
   private openPageBesideNote(file: TFile): void {
     const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).find((leaf) => leaf.view instanceof SketchnoteView && leaf.view.file?.path === file.path);
     if (open) {
-      void this.app.workspace.revealLeaf(open);
+      // The page that is already open comes to the front (setActiveLeaf exists since an old version of Obsidian, unlike revealLeaf).
+      this.app.workspace.setActiveLeaf(open, { focus: true });
       return;
     }
     const note = this.activeNote();

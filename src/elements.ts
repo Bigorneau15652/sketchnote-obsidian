@@ -391,6 +391,11 @@ export function canFill(el: SketchElement): el is ShapeElement | FreedrawElement
   return isShape(el) || el.type === `arrow` || el.type === `icon` || (el.type === `freedraw` && isClosedStroke(el.points, el.strokeWidth)) || (el.type === `line` && isClosedLine(el.points));
 }
 
+// Tells whether a value is one of the two forms of the zone of a drawing.
+function isDrawingShape(value: unknown): value is `rect` | `ellipse` {
+  return value === `rect` || value === `ellipse`;
+}
+
 // Tells whether a value is a plain object (not null, not an array).
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === `object` && value !== null && !Array.isArray(value);
@@ -562,8 +567,9 @@ function readElement(value: unknown): SketchElement | null {
     const slotOk = value.slot === undefined || (typeof value.slot === `number` && Number.isInteger(value.slot) && value.slot >= 0 && value.slot <= MAX_SLOT);
     if (!slotOk) return null;
     const slot = value.slot === undefined ? {} : { slot: value.slot as number };
-    if (value.shape !== undefined && value.shape !== `rect` && value.shape !== `ellipse`) return null;
-    const shape = value.shape === undefined ? {} : { shape: value.shape as `rect` | `ellipse` };
+    const shapeValue: unknown = value.shape;
+    if (shapeValue !== undefined && !isDrawingShape(shapeValue)) return null;
+    const shape = shapeValue === undefined ? {} : { shape: shapeValue };
     return { ...head, type, x, y, width, height, ...(angle === 0 ? {} : { angle }), ...slot, ...shape, path };
   }
   if (type === `text`) {
