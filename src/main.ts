@@ -13,7 +13,7 @@ import { ExportServiceImpl } from "./export-service";
 import { ZenMode } from "./zen";
 import { IconStore } from "./icon-store";
 import { isImageName } from "./image-files";
-import { cleanPageName, embedMarkup, isBesideImagePath, placeEmbed } from "./beside-image";
+import { cleanPageName, embedLineIndex, embedMarkup, isBesideImagePath, placeEmbed } from "./beside-image";
 import { NameModal } from "./name-modal";
 import { noteEmbedExtension, readingEmbedProcessor, refreshNoteEmbeds } from "./note-embed";
 import { setImageResolver } from "./image-registry";
@@ -31,6 +31,9 @@ export default class SketchnotePlugin extends Plugin {
   fonts!: FontStore;
   icons!: IconStore;
   private readonly origins = new Map<string, WorkspaceLeaf>();
+  // The window that asks the name of a sketchnote created in a note is open, and the moment when a name was last given: a second request right after is ignored.
+  private nameWindowOpen = false;
+  private lastNameAt = 0;
   private zen!: ZenMode;
 
   private readonly settingsListeners = new Set<() => void>();
@@ -241,7 +244,21 @@ export default class SketchnotePlugin extends Plugin {
       new Notice(t(`Ouvrez une note en mode édition et placez le curseur à l'endroit voulu avant de créer un sketchnote.`));
       return;
     }
-    new NameModal(this.app, t(`Nouveau sketchnote`), t(`Nom du sketchnote`), ``, (name) => void this.createEmbedded(note, name)).open();
+    if (this.nameWindowOpen || Date.now() - this.lastNameAt < 1500) return;
+    this.nameWindowOpen = true;
+    new NameModal(
+      this.app,
+      t(`Nouveau sketchnote`),
+      t(`Nom du sketchnote`),
+      ``,
+      (name) => {
+        this.lastNameAt = Date.now();
+        void this.createEmbedded(note, name);
+      },
+      () => {
+        this.nameWindowOpen = false;
+      },
+    ).open();
   }
 
   // Opens a page on the right of the note that shows its picture: the page is shown again when it is already open, else a pane is made beside the note (a tab when no note is open).
@@ -286,6 +303,10 @@ export default class SketchnotePlugin extends Plugin {
       } else {
         editor.replaceRange(place.insert, { line, ch: 0 }, { line, ch: editor.getLine(line).length });
       }
+      // The cursor goes on the line after the link: while it is on the line of the link, the text of the link is shown instead of the picture.
+      const linkLine = embedLineIndex(place.atLineEnd, line);
+      if (linkLine + 1 >= editor.lineCount()) editor.replaceRange(`\n`, { line: linkLine, ch: editor.getLine(linkLine).length });
+      editor.setCursor({ line: linkLine + 1, ch: 0 });
       const leaf = this.app.workspace.createLeafBySplit(note.leaf, `vertical`);
       await leaf.openFile(file);
       // No window of page settings here: the page is meant to be a drawing inside the note, and its format is changed later from the page itself.

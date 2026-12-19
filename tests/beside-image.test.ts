@@ -1,7 +1,7 @@
 // Tests of the picture written beside a page and of the link written in a note.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { besideImagePath, cleanPageName, embedMarkup, isBesideImagePath, placeEmbed } from "../src/beside-image";
+import { besideImagePath, cleanPageName, embedLineIndex, embedMarkup, isBesideImagePath, placeEmbed } from "../src/beside-image";
 import { DEFAULT_SETTINGS, readSettings } from "../src/settings";
 
 test(`the picture of a page is the path of the page with .svg`, () => {
@@ -38,4 +38,11 @@ test(`the settings of the picture and of the folder of the pages`, () => {
   assert.equal(readSettings({ pagesFolder: `Mes pages/été` }).pagesFolder, `Mes pages/été`);
   assert.equal(readSettings({ pagesFolder: `../dehors` }).pagesFolder, `Sketchnote pages`);
   assert.equal(readSettings({ pagesFolder: 12 }).pagesFolder, `Sketchnote pages`);
+});
+
+test(`the line of the link is found after it is placed`, () => {
+  const onEmpty = placeEmbed(``, `![[a.sketchnote]]`);
+  assert.equal(embedLineIndex(onEmpty.atLineEnd, 4), 4);
+  const afterText = placeEmbed(`du texte`, `![[a.sketchnote]]`);
+  assert.equal(embedLineIndex(afterText.atLineEnd, 4), 6);
 });

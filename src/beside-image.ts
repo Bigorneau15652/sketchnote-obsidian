@@ -29,6 +29,11 @@ export function embedMarkup(linkText: string, name: string): string {
   return `![[${linkText}${clean === `` ? `` : `|${clean}`}]]`;
 }
 
+// The line (from 0) where the link ends up after placeEmbed: the cursor line itself, or two lines under it when the link was added after the text of that line.
+export function embedLineIndex(atLineEnd: boolean, cursorLine: number): number {
+  return atLineEnd ? cursorLine + 2 : cursorLine;
+}
+
 // Where a link is written in a note so that it is alone on its line (the figures of an export are only read when they are alone on their line): on the line of the cursor
 // when that line is empty, else after that line with an empty line between.
 export function placeEmbed(lineText: string, markup: string): { atLineEnd: boolean; insert: string } {

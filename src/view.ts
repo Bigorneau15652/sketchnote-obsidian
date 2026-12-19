@@ -140,6 +140,8 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     this.bindZoneEditor();
     this.applyMode();
     void this.inlineFrames();
+    // A page that has no picture yet (a page made before the picture was written) gets it a moment after it is opened.
+    if (this.file !== null && this.app.vault.getAbstractFileByPath(besideImagePath(this.file.path)) === null) this.scheduleBesideImage();
   }
 
   // ---------------------------------------------------------------------------------------------------------------- what the engine asks

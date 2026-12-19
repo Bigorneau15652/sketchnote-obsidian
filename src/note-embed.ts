@@ -1,8 +1,9 @@
 // The display of a sketchnote inside a note: the link ![[page.sketchnote|Name|400]] alone on its line is replaced by the picture of the page (page.sketchnote.svg, written
-// beside the page at each save). In the live preview a click on the picture opens the page on the right of the note, and the right corners change the width, which is written
-// in the link. In the reading view the picture is shown and a click opens the page. Anything that fails leaves the link as it is.
+// beside the page at each save). A click on the picture selects it (its right corners and its pencil appear), a double click opens the page on the right of the note, and in the
+// live preview the right corners change the width, which is written in the link. In the reading view the picture is shown and a double click opens the page. The replacement
+// takes the place of the one that Obsidian draws for a file it does not know. Anything that fails leaves the link as it is.
 import { App, MarkdownView, TFile, editorInfoField, editorLivePreviewField, setIcon } from "obsidian";
-import { EditorState, Extension, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
+import { EditorState, Extension, Prec, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { besideImagePath } from "./beside-image";
 import { t } from "./i18n";
@@ -52,8 +53,10 @@ function buildEmbedDom(host: EmbedHost, spec: EmbedSpec): HTMLElement {
     frame.addClass(`sketchnote-embed-empty`);
     frame.createDiv({ cls: `sketchnote-embed-empty-text`, text: t(`Aucune image pour ce sketchnote : ouvrez la page et dessinez, l'image s'écrit à l'enregistrement.`) });
   }
-  frame.setAttribute(`aria-label`, t(`Ouvrir la page : {0}`, label));
-  frame.addEventListener(`click`, (e) => {
+  // A click selects the picture (the frame takes the focus, which shows the corners and the pencil), a double click opens the page.
+  frame.setAttribute(`tabindex`, `0`);
+  frame.setAttribute(`aria-label`, t(`Double-cliquez pour modifier : {0}`, label));
+  frame.addEventListener(`dblclick`, (e) => {
     e.preventDefault();
     e.stopPropagation();
     host.openPage(spec.page);
@@ -179,7 +182,7 @@ function buildDecorations(host: EmbedHost, state: EditorState): DecorationSet {
       if (state.selection.ranges.some((r) => r.from <= line.to && r.to >= line.from)) continue;
       const page = host.app.metadataCache.getFirstLinkpathDest(link.target, sourcePath);
       if (!page || !isSketchnotePage(page.path)) continue;
-      builder.add(line.from, line.to, Decoration.replace({ widget: new SketchnoteWidget(host, page, link, pictureUrl(host, page)) }));
+      builder.add(line.from, line.to, Decoration.replace({ widget: new SketchnoteWidget(host, page, link, pictureUrl(host, page)), block: true }));
     }
     return builder.finish();
   } catch {
@@ -189,11 +192,13 @@ function buildDecorations(host: EmbedHost, state: EditorState): DecorationSet {
 
 // The extension of the editor that shows the sketchnotes in the live preview.
 export function noteEmbedExtension(host: EmbedHost): Extension {
-  return StateField.define<DecorationSet>({
+  const field = StateField.define<DecorationSet>({
     create: (state) => buildDecorations(host, state),
     update: (value, tr) => (tr.docChanged || tr.selection !== undefined || tr.effects.some((e) => e.is(refreshEffect)) ? buildDecorations(host, tr.state) : value),
-    provide: (field) => EditorView.decorations.from(field),
+    provide: (f) => EditorView.decorations.from(f),
   });
+  // Obsidian draws its own box for a file that it does not know (the name of the file with an icon) over the same text: the replacement of the plugin has to come first.
+  return Prec.highest(field);
 }
 
 // Asks every open note to draw its sketchnotes again.

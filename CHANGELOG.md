@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1
+
+English
+
+The window that asks the name of a sketchnote created in a note no longer opens again and again. The Enter key that confirmed the name also clicked the button that had opened the window (the focus goes back to it when the window closes), which opened the window a second time and made a second sketchnote for each press. The key press now ends in the window, and a second request made right after a name was given is ignored. The picture of a sketchnote in a note now takes the place of the box that Obsidian draws for a file that it does not know. A click on the picture selects it (corners on the right and pencil), a double click opens the page on the right of the note, as the drawings of the other plugins do. After the command Create a sketchnote in the note, the cursor goes on the line under the link, so that the picture is shown at once instead of the text of the link. A page that has no picture yet gets it a moment after it is opened.
+
+Français
+
+La fenêtre qui demande le nom d'un sketchnote créé dans une note ne s'ouvre plus à répétition. La touche Entrée qui validait le nom cliquait aussi sur le bouton qui avait ouvert la fenêtre (le focus y revient quand la fenêtre se ferme), ce qui rouvrait la fenêtre et faisait un deuxième sketchnote à chaque appui. L'appui s'arrête maintenant dans la fenêtre, et une deuxième demande faite juste après la saisie d'un nom est ignorée. L'image d'un sketchnote dans une note prend maintenant la place de la boîte qu'Obsidian dessine pour un fichier qu'il ne connaît pas. Un clic sur l'image la sélectionne (coins à droite et crayon), un double clic ouvre la page à droite de la note, comme pour les dessins des autres plugins. Après la commande Créer un sketchnote dans la note, le curseur se place sur la ligne sous le lien, pour que l'image s'affiche aussitôt à la place du texte du lien. Une page qui n'a pas encore d'image la reçoit un instant après son ouverture.
+
 ## 1.3.0
 
 English
