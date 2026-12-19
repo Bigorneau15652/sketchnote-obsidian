@@ -90,22 +90,19 @@ function piecesOf(drawable: ReturnType<RoughGenerator[`line`]>, fillOpacity = 1,
       const flat: PathPiece = { d, stroke: `none`, strokeWidth: 0, fill: o.fill || `none`, opacity: fillOpacity };
       // The fill like colouring with a pen (see colouring.ts): the inside is covered with back and forth strokes that leave gaps and go over the edge when the imperfection is strong.
       const scribble = colour && colour.level > 0 && o.fill ? colouringPieces(flattenPath(d), colour) : [];
+      // Up to 3 on the scale of the menu there are no strokes (the fill is flat and perfectly even); above, only the strokes, with the white that the imperfection asks for.
       if (scribble.length === 0) out.push(flat);
-      else {
-        // A very light imperfection (below 4 on the scale of the menu) keeps the flat fill under the strokes, so that nothing is missed; a stronger one only has the strokes, with gaps.
-        if (colour && colour.level < 0.09 && fillOpacity >= 1) out.push(flat);
-        for (const piece of scribble) out.push({ d: piece.d, stroke: o.fill || `none`, strokeWidth: piece.width, fill: `none`, opacity: fillOpacity });
-      }
+      else for (const piece of scribble) out.push({ d: piece.d, stroke: o.fill || `none`, strokeWidth: piece.width, fill: `none`, opacity: fillOpacity });
     }
     else if (set.type === `fillSketch`) out.push({ d, stroke: o.fill || `none`, strokeWidth: o.fillWeight < 0 ? o.strokeWidth / 2 : o.fillWeight, fill: `none`, opacity: fillOpacity });
   }
   return out;
 }
 
-// Returns how the solid fill of a shape is coloured: the imperfection of the shape gives the level, the width of its line the width of the strokes. Nothing for another style of fill.
-function colouringOf(el: { roughness?: number; strokeWidth: number; seed?: number; fillStyle?: string }): ColouringLook | undefined {
+// Returns how the solid fill of a shape is coloured: the imperfection of the fill (the one of the shape for the older drawings) gives the level, the width of its line the width of the strokes. Nothing for another style of fill.
+function colouringOf(el: { roughness?: number; fillRoughness?: number; strokeWidth: number; seed?: number; fillStyle?: string }): ColouringLook | undefined {
   if (el.fillStyle !== undefined && el.fillStyle !== `solid`) return undefined;
-  const level = Math.min(1, Math.max(0, (el.roughness ?? 0) / MAX_ROUGHNESS));
+  const level = Math.min(1, Math.max(0, (el.fillRoughness ?? el.roughness ?? 0) / MAX_ROUGHNESS));
   return level > 0 ? { level, width: Math.max(5, el.strokeWidth * 2.2), seed: el.seed ?? 1 } : undefined;
 }
 
@@ -322,7 +319,7 @@ function brushPieces(el: FreedrawElement, pts: Point[]): { pieces: PathPiece[]; 
 // filled is filled with the colour of the line; the other closed shapes take the fill of the element, when it has one.
 // How much of the imperfection of the element a figure or a character takes.
 export const SOFT_ROUGHNESS = 0.3;
-export const SOLID_ROUGHNESS = 0.45;
+export const SOLID_ROUGHNESS = 0.8;
 export const SOLID_FACE_ROUGHNESS = 0.2;
 export const SOLID_FACE_EDGE = 2.2;
 
@@ -381,12 +378,16 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
       shapeOpts.disableMultiStroke = true;
       shapeOpts.stroke = shape.paint;
       shapeOpts.strokeWidth = SOLID_FACE_EDGE;
+      // The colouring of the faces (its own imperfection, set apart from the one of the lines): only for a solid that has it, the older ones keep their flat faces.
+      colourFill = el.fillRoughness !== undefined && el.fillStyle !== `hachure`;
     }
     // A shape with no line (a filled shape of a file) has only its fill.
     if (!shape.stroke && !(el.solid && shape.paint)) shapeOpts.stroke = `none`;
     let made: PathPiece[] = [];
     try {
-      made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`, colourFill ? colouringOf(el) : undefined);
+      const look = colourFill ? colouringOf(el) : undefined;
+      // The shapes of an icon are drawn in its own box, scaled afterwards: the width of the strokes is given in that box.
+      made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`, look && el.solid ? { ...look, width: look.width / k } : look);
     } catch {
       made = [];
     }

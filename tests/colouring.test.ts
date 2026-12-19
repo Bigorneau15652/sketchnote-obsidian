@@ -68,7 +68,7 @@ test(`aucun trait n'est exactement l'espace de l'autre`, () => {
 
 test(`une forme creuse n'a pas de trait dans son creux`, () => {
   const ell: Point[] = [[0, 0], [100, 0], [100, 30], [30, 30], [30, 100], [0, 100]];
-  const d = colouringPath([ell], { level: 0.02, width: 6, seed: 2 });
+  const d = colouringPath([ell], { level: 0.2, width: 6, seed: 2 });
   // The notch is the square from 40 to 100 on both sides: no stroke has its middle there.
   const list = points(d);
   assert.ok(list.length > 10);
@@ -97,14 +97,19 @@ test(`un contour parcouru deux fois est rempli aussi`, () => {
   assert.equal(d, once, `le meme remplissage qu'un contour parcouru une fois`);
 });
 
-test(`les premiers vides apparaissent vers 5 dans le menu et les debordements restent limites`, () => {
-  // The menu shows the level times 50: 3 is 0.06, 5 is 0.1, 18 is 0.36.
-  assert.ok(colouringSpacing(0.06, 10) < 10, `a 3 les traits se recouvrent`);
-  assert.ok(colouringSpacing(0.1, 10) >= 10, `a 5 le blanc commence`);
-  assert.ok(colouringSpacing(0.36, 10) > 13, `a 18 le blanc est net`);
-  assert.ok(colouringSpacing(0.36, 10) < 16, `a 18 les vides ne depassent pas un tiers`);
-  assert.ok(colouringSpacing(1, 10) < 20, `les vides restent raisonnables a l'imperfection maximale`);
-  // At 18 the strokes go over the edge of a square by less than one width.
-  const d = colouringPath([square], { level: 0.36, width: 8, seed: 5 });
-  for (const p of points(d)) assert.ok(p[0] > -8 && p[0] < 108 && p[1] > -8 && p[1] < 108, String(p));
+test(`jusqu'a 3 dans le menu le remplissage est plat, au-dela il y a des traits`, () => {
+  assert.deepEqual(colouringPieces([square], { level: 3 / 50, width: 8, seed: 1 }), []);
+  assert.deepEqual(colouringPieces([square], { level: 0, width: 8, seed: 1 }), []);
+  assert.ok(colouringPieces([square], { level: 4 / 50, width: 8, seed: 1 }).length > 0);
 });
+
+test(`l'espacement des traits croit avec l'imperfection et reste raisonnable`, () => {
+  let previous = 0;
+  for (let value = 4; value <= 50; value += 2) {
+    const spacing = colouringSpacing(value / 50, 10);
+    assert.ok(spacing >= previous - 1e-9, `croissant a ${value}`);
+    assert.ok(spacing > 8 && spacing < 20, `raisonnable a ${value} : ${spacing}`);
+    previous = spacing;
+  }
+});
+

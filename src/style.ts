@@ -23,6 +23,8 @@ export interface ToolStyle {
   strokeWidth: number;
   // 0 for clean lines, 1 for the hand drawn look.
   roughness: number;
+  // The imperfection of the colouring of a solid fill, from 0 to MAX_ROUGHNESS: apart from the one of the line.
+  fillRoughness: number;
   // How much a pen stroke is tidied, from 0 (as drawn) to MAX_REGULARITY (the clean shape: line, circle, rectangle, triangle).
   regularity: number;
   // The brush of the pen and its settings: the flow, the hardness, the spacing, the form, the rotation of the tip in degrees (brushAngle), the grain and the dynamics.
@@ -115,7 +117,7 @@ export function brushDefaultsPatch(brush: BrushKind): StylePatch {
 
 // Returns the style of a new drawing: a thin hand drawn line in the ink colour of the page, with no fill.
 export function defaultStyle(ink: string): ToolStyle {
-  return { stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
+  return { stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
 }
 
 // Returns a style patch with every value checked: unknown or invalid values are dropped.
@@ -141,6 +143,7 @@ export function cleanPatch(patch: StylePatch): StylePatch {
   if (typeof patch.reliefTone === `number` && Number.isFinite(patch.reliefTone)) out.reliefTone = cleanReliefTone(patch.reliefTone);
   if (typeof patch.regularity === `number` && Number.isFinite(patch.regularity)) out.regularity = Math.min(MAX_REGULARITY, Math.max(0, Math.round(patch.regularity * 10) / 10));
   if (typeof patch.roughness === `number` && Number.isFinite(patch.roughness)) out.roughness = Math.min(MAX_ROUGHNESS, Math.max(0, Math.round(patch.roughness * 10) / 10));
+  if (typeof patch.fillRoughness === `number` && Number.isFinite(patch.fillRoughness)) out.fillRoughness = Math.min(MAX_ROUGHNESS, Math.max(0, Math.round(patch.fillRoughness * 10) / 10));
   if (typeof patch.rounded === `boolean`) out.rounded = patch.rounded;
   if (patch.startHead !== undefined && HEADS.includes(patch.startHead)) out.startHead = patch.startHead;
   if (patch.endHead !== undefined && HEADS.includes(patch.endHead)) out.endHead = patch.endHead;
@@ -235,7 +238,10 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
   }
   if (p.stroke !== undefined) next.stroke = p.stroke;
   if (p.strokeWidth !== undefined) next.strokeWidth = p.strokeWidth;
+  // An older drawing colours its fill with the imperfection of its line: that value is kept for the fill when the line is changed alone.
+  if (p.roughness !== undefined && p.fillRoughness === undefined && canFill(next) && next.fill !== undefined && next.fillRoughness === undefined) next = { ...next, fillRoughness: next.roughness ?? 0 };
   if (p.roughness !== undefined) next.roughness = p.roughness;
+  if (p.fillRoughness !== undefined && canFill(next)) next = { ...next, fillRoughness: p.fillRoughness };
   if (next.type === `freedraw`) {
     // A new brush starts from its usual settings; a setting that is given replaces the stored one; only what is not the usual value of the brush is kept.
     const given: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics`, number>> = {};
@@ -409,7 +415,7 @@ export function styleOf(el: SketchElement): ToolStyle | null {
   const rounded = linear && el.rounded === true;
   const startHead: Head = el.type === `arrow` ? headOf(el, `start`) : `none`;
   const endHead: Head = el.type === `arrow` ? headOf(el, `end`) : `none`;
-  return { transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: `disc`, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
+  return { transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: `disc`, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
 }
 
 // Returns the text written in a shape or in the middle of a line, or undefined.

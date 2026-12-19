@@ -94,15 +94,35 @@ test(`le remplissage uni est un coloriage : des traits quand il y a de l'imperfe
   const perfect = elementPaths(make(0)).pieces;
   assert.ok(perfect.some((p) => p.fill === `#3366cc`), `sans imperfection : couleur plate`);
   assert.ok(!perfect.some((p) => p.stroke === `#3366cc`));
+  // Up to 3 on the scale of the menu (0.3) the fill is flat: no stroke, perfectly even.
   const light = elementPaths(make(0.3)).pieces;
-  assert.ok(light.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 4), `des traits larges`);
-  assert.ok(light.some((p) => p.fill === `#3366cc`), `a faible imperfection (3 dans le menu) la couleur plate reste dessous`);
+  assert.ok(light.some((p) => p.fill === `#3366cc`) && !light.some((p) => p.stroke === `#3366cc`), `a 3 dans le menu la couleur est plate`);
   const medium = elementPaths(make(1)).pieces;
-  assert.ok(medium.some((p) => p.stroke === `#3366cc`) && !medium.some((p) => p.fill === `#3366cc`), `a 10 dans le menu il n'y a que les traits, avec du blanc`);
+  assert.ok(medium.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 4), `a 10 dans le menu : des traits larges`);
+  assert.ok(!medium.some((p) => p.fill === `#3366cc`), `et plus de couleur plate dessous`);
   const strong = elementPaths(make(5)).pieces;
-  assert.ok(strong.some((p) => p.stroke === `#3366cc`));
-  assert.ok(!strong.some((p) => p.fill === `#3366cc`), `a forte imperfection il n'y a que les traits`);
+  assert.ok(strong.some((p) => p.stroke === `#3366cc`) && !strong.some((p) => p.fill === `#3366cc`));
   // Another style of fill is not coloured with strokes.
   const hatched = elementPaths({ ...make(3), fillStyle: `hachure` } as StrokedElement).pieces;
   assert.ok(!hatched.some((p) => p.stroke === `#3366cc` && p.strokeWidth >= 4));
+});
+
+test(`un solide a le coloriage de ses faces et des lignes plus imparfaites`, async () => {
+  const { solidElement, DEFAULT_SOLID } = await import(`../src/solids`);
+  const { elementPaths } = await import(`../src/shape-paths`);
+  const { applyStyle } = await import(`../src/style`);
+  const cube = solidElement({ ...DEFAULT_SOLID, kind: `cube` }, { x: 0, y: 0, w: 200, h: 200 }, `#ff8800`, { stroke: `#000000`, strokeWidth: 3, roughness: 1, seed: 7 }, `s`);
+  const scribbles = (e: Parameters<typeof elementPaths>[0]) => elementPaths(e).pieces.filter((p) => p.fill === `none` && p.outline !== true).length;
+  const flats = (e: Parameters<typeof elementPaths>[0]) => elementPaths(e).pieces.filter((p) => p.fill !== `none`).length;
+  // An older solid (no colouring of its own) and a colouring up to 3 keep flat faces.
+  assert.equal(scribbles(cube), 0);
+  assert.ok(flats(cube) >= 3);
+  assert.equal(scribbles(applyStyle(cube, { fillRoughness: 0.3 })), 0);
+  // Above 3 the faces are coloured with strokes only.
+  const rough = applyStyle(cube, { fillRoughness: 2 });
+  assert.ok(scribbles(rough) >= 3);
+  assert.equal(flats(rough), 0);
+  // The imperfection of the lines changes the drawing of the edges.
+  const edges = (e: Parameters<typeof elementPaths>[0]) => elementPaths(e).pieces.filter((p) => p.outline === true).map((p) => p.d).join(``);
+  assert.notEqual(edges(applyStyle(cube, { roughness: 0 })), edges(applyStyle(cube, { roughness: 3 })));
 });

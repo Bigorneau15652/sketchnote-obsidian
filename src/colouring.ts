@@ -8,7 +8,13 @@ export interface ColouringLook {
   level: number;
   width: number;
   seed: number;
+  // The distance between two strokes, in units of the drawing: only for the calibration and the tests, the usual one comes from the level.
+  spacing?: number;
 }
+
+// The imperfection on the scale of the menu (the level times 50): up to this value the fill is flat and perfectly even, nothing is drawn with strokes.
+export const COLOURING_FLAT_UNTIL = 3;
+export const COLOURING_SCALE = 50;
 
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -83,11 +89,24 @@ export function flattenPath(d: string): Point[][] {
   return rings;
 }
 
-// The distance between two lines of the scribble. A weak imperfection (up to about 2.5 on the scale of the menu, which is the level times 50) has the lines closer than the width of the stroke, so
-// that the colour is even; the first gaps show at about 5, and they widen quickly then more slowly (about 20 percent of white at 10, 30 percent at 18, 37 percent at the strongest).
+// The distance between two lines of the scribble, as a multiple of the width of the stroke, by the imperfection on the scale of the menu. It was measured (by drawing the scribble on a
+// triangle and counting the points of it that no stroke covers) so that the part of white grows evenly: about 3 percent at 4, 7 at 6, 13 at 10, 22 at 18, 34 at 30 and 50 at 50 (the target is
+// 50 percent times ((value - 3) / 47) to the power 0.7). Below 4 the strokes touch each other.
+const SPACING_BY_VALUE: [number, number][] = [[3, 0.8], [4, 0.92], [8, 0.93], [12, 0.95], [16, 1.06], [20, 1.15], [25, 1.26], [30, 1.34], [35, 1.47], [40, 1.58], [45, 1.72], [50, 1.88]];
+
+// Returns the distance between two lines of the scribble, from the level (the value of the menu divided by 50) and the width of the stroke.
 export function colouringSpacing(level: number, width: number): number {
-  const l = Math.min(1, Math.max(0, level));
-  const factor = l < 0.05 ? 0.75 + 0.05 * (l / 0.05) : 0.8 + 0.75 * (1 - Math.exp(-(l - 0.05) / 0.16));
+  const v = Math.min(COLOURING_SCALE, Math.max(0, level * COLOURING_SCALE));
+  let factor = SPACING_BY_VALUE[0][1];
+  for (let i = 1; i < SPACING_BY_VALUE.length; i++) {
+    const [v0, f0] = SPACING_BY_VALUE[i - 1];
+    const [v1, f1] = SPACING_BY_VALUE[i];
+    if (v <= v1) {
+      factor = v <= v0 ? f0 : f0 + ((f1 - f0) * (v - v0)) / (v1 - v0);
+      break;
+    }
+    factor = f1;
+  }
   return width * factor;
 }
 
@@ -121,7 +140,7 @@ function pass(rings: Point[][], theta: number, spacing: number, w: number, level
   const along = flat.map((p) => (p[0] - centre[0]) * n0[0] + (p[1] - centre[1]) * n0[1]);
   const lo = Math.min(...along);
   const hi = Math.max(...along);
-  const reach = wander(level, w);
+  const reach = wander(level, w) * jitter;
   const strokes: Stroke[] = [];
   let offset = lo + w * 0.3 + rnd() * spacing * 0.3;
   for (let k = 0; k < 1500 && offset <= hi + w * 0.2; k++) {
@@ -189,16 +208,17 @@ function pass(rings: Point[][], theta: number, spacing: number, w: number, level
 export function colouringPieces(rings: Point[][], look: ColouringLook): ColouringPiece[] {
   const level = Math.min(1, Math.max(0, look.level));
   const w = look.width;
-  if (rings.length === 0 || !(w > 0)) return [];
+  if (rings.length === 0 || !(w > 0) || level * COLOURING_SCALE <= COLOURING_FLAT_UNTIL) return [];
   const rnd = random(look.seed * 7919 + 17);
-  // How irregular the hand is: a little from the start, fully from about 6 on the scale of the menu.
-  const jitter = Math.min(1, 0.3 + level / 0.12);
+  // How irregular the hand is: not at all just above the flat fill (the strokes are then straight and evenly spaced, so that the first white is small and regular), fully from 11 on the
+  // scale of the menu.
+  const jitter = Math.min(1, Math.max(0, (level * COLOURING_SCALE - COLOURING_FLAT_UNTIL) / 8));
   // The lines go in a direction that depends on the seed (about 45 degrees).
   const theta = -0.62 + (rnd() - 0.5) * 0.5;
-  const spacing = colouringSpacing(level, w);
+  const spacing = look.spacing ?? colouringSpacing(level, w);
   const strokes = pass(rings, theta, spacing, w, level, jitter, rnd, false);
   // A second pass at another angle, with few and short strokes: the hand goes over some places again.
-  if (level >= 0.06) strokes.push(...pass(rings, theta + 0.8 + rnd() * 0.5, spacing * 3.2, w, level, jitter, rnd, true));
+  strokes.push(...pass(rings, theta + 0.8 + rnd() * 0.5, spacing * 3.2, w, level, jitter, rnd, true));
   const groups: string[][] = PRESSURE.map(() => []);
   let group = 1;
   let previousEnd: Point | null = null;

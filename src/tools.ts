@@ -70,9 +70,9 @@ function borderOf(style: ToolStyle, rect: boolean): { border?: Exclude<ToolStyle
 }
 
 // Returns the fill fields of a new shape: nothing when the style has no fill.
-function fillOf(style: ToolStyle): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number } {
+function fillOf(style: ToolStyle): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number } {
   if (style.fill === null) return {};
-  return { fill: style.fill, fillStyle: style.fillStyle, ...(style.fillOpacity < 1 ? { fillOpacity: style.fillOpacity } : {}) };
+  return { fill: style.fill, fillStyle: style.fillStyle, fillRoughness: style.fillRoughness, ...(style.fillOpacity < 1 ? { fillOpacity: style.fillOpacity } : {}) };
 }
 
 // Builds the element that a drag from `start` to `end` makes with a tool, or null when the drag is too small to be an element.

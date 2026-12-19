@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.1
+
+English
+
+Colouring and imperfection on 3D shapes. The Colouring slider now works on the faces of a solid: from 3 upwards they are coloured with felt pen strokes, in the shade of each face. A solid made before this version keeps its flat faces until the slider is moved. The imperfection of the line is also stronger on solids (the edges wobble at four fifths of the effect of a flat shape instead of less than half), so that the setting is clearly visible.
+
+Français
+
+Coloriage et imperfection sur les formes 3D. Le curseur Coloriage agit maintenant sur les faces d'un solide : à partir de 3, elles sont coloriées au feutre, dans la teinte de chaque face. Un solide fait avant cette version garde ses faces pleines tant que le curseur n'est pas déplacé. L'imperfection du trait est aussi plus forte sur les solides (les arêtes bougent aux quatre cinquièmes de l'effet d'une forme plate, au lieu de moins de la moitié), pour que le réglage se voie nettement.
+
+## 1.5.0
+
+English
+
+Colouring with its own imperfection. A new slider, Colouring, sets the imperfection of the solid fill apart from the imperfection of the line (the line keeps its slider). Up to 3 the fill is solid and perfectly even. Above 3, more and more white appears between the strokes of the felt pen, regularly up to about half of the surface at the maximum, without any jump in the pattern. The strokes keep their hand made look (irregular angle, length, pressure and a second pass). Older drawings keep their look: they use the imperfection of their line for the fill until the new slider is moved. A new fill takes the value 10 by default.
+
+Français
+
+Coloriage avec sa propre imperfection. Un nouveau curseur, Coloriage, règle l'imperfection du remplissage uni séparément de celle du trait (le trait garde son curseur). Jusqu'à 3 le remplissage est plein et parfaitement homogène. Au-delà de 3, de plus en plus de blanc apparaît entre les traits du feutre, de façon régulière jusqu'à environ la moitié de la surface au maximum, sans changement brusque de motif. Les traits gardent leur aspect fait main (angle, longueur et pression irréguliers, seconde passe). Les anciens dessins gardent leur aspect : ils utilisent l'imperfection de leur trait pour le remplissage tant que le nouveau curseur n'est pas déplacé. Un nouveau remplissage prend la valeur 10 par défaut.
+
 ## 1.4.0
 
 English

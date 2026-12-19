@@ -207,6 +207,8 @@ const PAIRS: [string, string][] = [
   [`Éloignement du reflet : de bord à bord à un reflet éloigné`, `Distance of the reflection: from edge to edge to a reflection far away`],
   [`Style à main levée`, `Hand drawn style`],
   [`Imperfection du tracé : 0 pour un trait net`, `Imperfection of the line: 0 for a clean line`],
+  [`Coloriage`, `Colouring`],
+  [`Imperfection du coloriage : plein de 0 à 3, puis de plus en plus de blanc entre les traits`, `Imperfection of the colouring: solid from 0 to 3, then more and more white between the strokes`],
   [`Fuselage`, `Taper`],
   [`Fuselage : de pas fuselé à fin au bout de la flèche`, `Taper: from no taper to a line that ends in a point`],
   [`double clic pour changer`, `double click to change`],

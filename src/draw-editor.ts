@@ -601,7 +601,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     if (box.w < 14 || box.h < 14) return null;
     // A parallelepiped drawn with Shift is a cube.
     const data = mods.shift && this.solidDefaults.kind === `parallelepiped` ? { ...this.solidDefaults, kind: `cube` as const } : this.solidDefaults;
-    const made = solidElement(data, box, style.fill, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed }, id);
+    const made = solidElement(data, box, style.fill, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, fillRoughness: style.fillRoughness, seed }, id);
     return { ...made, ...effectFields(style) };
   }
 
@@ -1496,6 +1496,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.sectionIcon(lookSec, `brush`, t(`Style à main levée`));
     // From 0 (a clean line) to the most imperfect: the more it is, the less straight the lines are.
     this.slider(lookSec, t(`Imperfection`), t(`Imperfection du tracé : 0 pour un trait net`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.roughness * 10), (v) => ({ roughness: v / 10 }));
+    // The colouring of a solid fill has its own imperfection: flat up to 3, then more and more white between the strokes.
+    this.slider(lookSec, t(`Coloriage`), t(`Imperfection du coloriage : plein de 0 à 3, puis de plus en plus de blanc entre les traits`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.fillRoughness * 10), (v) => ({ fillRoughness: v / 10 }), (s) => s.fill !== null && s.fillStyle === `solid`);
 
     // The pen: from a stroke as drawn (0) to the clean shape it was meant to be (a line, a circle, a rectangle, a triangle). It is the only choice made before drawing that is kept.
     const regularSec = this.section(props, `regularity`);

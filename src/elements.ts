@@ -104,6 +104,8 @@ interface Fills {
   fill?: string;
   fillStyle?: FillStyle;
   fillOpacity?: number;
+  // The imperfection of the colouring of a solid fill, from 0 to MAX_ROUGHNESS (the line keeps its own `roughness`). Missing in older drawings: the `roughness` of the shape is used then.
+  fillRoughness?: number;
 }
 
 export interface LineElement extends BaseElement, Strokes, Fills {
@@ -460,8 +462,12 @@ function readGroups(value: unknown): string[] | undefined | null {
 }
 
 // Reads the optional fill fields. Returns null when a field is present and wrong.
-function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number } | null {
-  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number } = {};
+function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number } | null {
+  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number } = {};
+  if (value.fillRoughness !== undefined) {
+    if (typeof value.fillRoughness !== `number` || !Number.isFinite(value.fillRoughness) || value.fillRoughness < 0 || value.fillRoughness > MAX_ROUGHNESS) return null;
+    out.fillRoughness = value.fillRoughness;
+  }
   if (value.fillOpacity !== undefined) {
     if (typeof value.fillOpacity !== `number` || !Number.isFinite(value.fillOpacity) || value.fillOpacity < MIN_FILL_OPACITY || value.fillOpacity > 1) return null;
     out.fillOpacity = value.fillOpacity;

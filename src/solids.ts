@@ -380,7 +380,7 @@ export const SOLID_VB: [number, number, number, number] = [0, 0, 100, 100];
 
 
 // Builds the element that a drag with the solid tool makes.
-export function solidElement(data: SolidData, box: { x: number; y: number; w: number; h: number }, color: string | null, ink: { stroke: string; strokeWidth: number; roughness: number; seed: number }, elementId: string): IconElement {
+export function solidElement(data: SolidData, box: { x: number; y: number; w: number; h: number }, color: string | null, ink: { stroke: string; strokeWidth: number; roughness: number; fillRoughness?: number; seed: number }, elementId: string): IconElement {
   const fill = color && normalizeHex(color) ? color : DEFAULT_SOLID_COLOR;
   const clean = cleanSolid(data);
   return {
@@ -399,6 +399,7 @@ export function solidElement(data: SolidData, box: { x: number; y: number; w: nu
     stroke: ink.stroke,
     strokeWidth: ink.strokeWidth,
     roughness: ink.roughness,
+    ...(ink.fillRoughness !== undefined ? { fillRoughness: ink.fillRoughness } : {}),
     seed: ink.seed,
   };
 }
