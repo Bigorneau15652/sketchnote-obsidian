@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0
+
+English
+
+Copy to other programs. Ctrl+C on a selection (a shape, a free shape, a circle, a picture of the library...) now also puts a PNG picture of it in the clipboard of the computer, two times the size of the drawing and with a transparent background, so that it can be pasted in Excalidraw, a note of Obsidian, PowerPoint, Affinity or any program that takes a picture. Inside the plugin nothing changes: the copied elements are still pasted as elements that can be changed, because the plugin knows again the picture that it put in the clipboard (by a fingerprint of its bytes); any other picture (a screenshot, a picture from a web page) is still added to the drawing as a picture. The menu of the right click has a new entry Copy as SVG (text), which puts the SVG text of the selection in the clipboard, for the programs that read a drawing as text.
+
+Français
+
+Copie vers les autres programmes. Ctrl+C sur une sélection (une forme, une forme libre, un rond, une image de la bibliothèque...) place maintenant aussi une image PNG de la sélection dans le presse-papiers de l'ordinateur, au double de la taille du dessin et sur fond transparent, pour pouvoir la coller dans Excalidraw, une note d'Obsidian, PowerPoint, Affinity ou tout programme qui accepte une image. À l'intérieur du plugin rien ne change : les éléments copiés se collent toujours comme des éléments modifiables, car le plugin reconnaît l'image qu'il a mise dans le presse-papiers (par l'empreinte de ses octets) ; toute autre image (une capture d'écran, une image d'une page web) est toujours ajoutée au dessin comme image. Le menu du clic droit a une nouvelle entrée Copier en SVG (texte), qui place le texte SVG de la sélection dans le presse-papiers, pour les programmes qui lisent un dessin sous forme de texte.
+
 ## 1.3.2
 
 English

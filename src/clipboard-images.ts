@@ -19,3 +19,24 @@ export function picturesOf(files: ArrayLike<File> | null | undefined, items: Arr
   }
   return out;
 }
+
+// The picture that the plugin put in the clipboard of the computer at the last copy (the fingerprint of its bytes). A paste that finds this very picture is a paste of what was copied in the
+// plugin, so it pastes the elements, which can still be changed, and not a flat picture. It is kept in memory only.
+let ownPicture: string | null = null;
+
+// Remembers the fingerprint of the picture that was just copied.
+export function setOwnPicture(print: string | null): void {
+  ownPicture = print;
+}
+
+// Tells whether a fingerprint is the one of the picture that the plugin copied last.
+export function isOwnPicture(print: string): boolean {
+  return ownPicture !== null && ownPicture === print;
+}
+
+// Returns the fingerprint of some bytes (SHA-256, in hexadecimal).
+export async function fingerprint(bytes: ArrayBuffer | Uint8Array): Promise<string> {
+  const data = bytes instanceof Uint8Array ? bytes.slice().buffer : bytes;
+  const hash = new Uint8Array(await crypto.subtle.digest(`SHA-256`, data));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, `0`)).join(``);
+}

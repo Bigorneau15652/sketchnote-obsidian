@@ -1,6 +1,6 @@
 // The engine shared by the view of a page and the view of a drawing: zoom and pan, selection, move, resize, rotate, creation of elements with the tools,
 // undo and redo, keyboard shortcuts, and the bottom bar. A subclass says what the document is, how its surface is drawn and which tools it offers.
-import { Menu, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
+import { Menu, Notice, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
 import { newId, SketchElement } from "./elements";
 import { blockBox, Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox } from "./geometry";
 import { contextEntries } from "./context-menu";
@@ -20,6 +20,8 @@ import { cloneElements, moveElements, reorder, reorderStep, removeElements } fro
 import { ExportModal } from "./export-modal";
 import { ExportBackground, ExportScope, elementsBox, isHexColor } from "./export-plan";
 import type { ExportSource } from "./export-render";
+import { canvasToPng, finishSvg, svgToCanvas } from "./export-render";
+import { fingerprint, setOwnPicture } from "./clipboard-images";
 import type { ExportServices } from "./export-service";
 import { svgEl } from "./svg";
 import { snapBox } from "./snap";
@@ -870,6 +872,7 @@ export abstract class CanvasView<D> extends TextFileView {
     });
     const names: Record<ContextAction, { title: string; icon: string; run: () => void }> = {
       copy: { title: t(`Copier`), icon: `copy`, run: () => this.copySelection() },
+      copySvg: { title: t(`Copier en SVG (texte)`), icon: `file-code`, run: () => void this.copySelectionAsSvg() },
       duplicate: { title: t(`Dupliquer`), icon: `copy-plus`, run: () => void this.duplicateSelection() },
       paste: { title: t(`Coller`), icon: `clipboard-paste`, run: () => void this.pasteWithoutEvent() },
       delete: { title: t(`Supprimer`), icon: `trash-2`, run: () => this.deleteSelection() },
@@ -911,6 +914,43 @@ export abstract class CanvasView<D> extends TextFileView {
     if (source.length === 0) return;
     clipboard = source;
     pasteCount = 0;
+    // The selection also goes to the clipboard of the computer, as a picture with a transparent background, so that it can be pasted in another program.
+    void this.copySelectionAsPicture();
+  }
+
+  // Puts the selection in the clipboard of the computer as a PNG picture (two times the size of the drawing, transparent background). The picture is made while the clipboard is written
+  // (the browser takes a promise), so that the key that asked for the copy is still valid. A clipboard that cannot be written leaves the copy inside the plugin, which is not an error.
+  private async copySelectionAsPicture(): Promise<void> {
+    try {
+      if (typeof ClipboardItem === `undefined` || !navigator.clipboard) return;
+      const blob = this.selectionPicture();
+      await navigator.clipboard.write([new ClipboardItem({ [`image/png`]: blob })]);
+    } catch {
+      // The clipboard of the computer is not available now.
+    }
+  }
+
+  // Makes the PNG picture of the selection and remembers its fingerprint, to know it again at the next paste.
+  private async selectionPicture(): Promise<Blob> {
+    const source = this.buildExport(`selection`, `transparent`);
+    if (source === null) throw new Error(`empty`);
+    const done = await finishSvg(source, 2, this.exportServices());
+    const bytes = await canvasToPng(await svgToCanvas(done.text, done.width, done.height));
+    setOwnPicture(await fingerprint(bytes));
+    return new Blob([bytes.slice().buffer], { type: `image/png` });
+  }
+
+  // Puts the SVG text of the selection in the clipboard of the computer (for the programs that read a drawing as text, as Excalidraw or Affinity do). Public for the menu of the right click.
+  async copySelectionAsSvg(): Promise<void> {
+    try {
+      const source = this.buildExport(`selection`, `transparent`);
+      if (source === null) return;
+      const done = await finishSvg(source, 1, this.exportServices());
+      await navigator.clipboard.writeText(done.text);
+      new Notice(t(`Sélection copiée en SVG (texte) : collez-la dans le programme voulu.`));
+    } catch {
+      new Notice(t(`La copie en SVG n'a pas pu être faite.`));
+    }
   }
 
   // Pastes the copied elements, each time a little further.
