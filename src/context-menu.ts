@@ -3,6 +3,7 @@
 
 export type ContextAction =
   | `copy`
+  | `copySvg`
   | `duplicate`
   | `paste`
   | `delete`
@@ -40,12 +41,12 @@ export function contextEntries(s: ContextState): ContextEntry[] {
     return out;
   }
   if (s.allLocked) {
-    out.push(`copy`, s.lock === `unlock` ? `unlock` : `lock`, `sep`, `paste`, `selectAll`);
+    out.push(`copy`, `copySvg`, s.lock === `unlock` ? `unlock` : `lock`, `sep`, `paste`, `selectAll`);
     return tidy(out);
   }
   for (const id of s.extras) out.push(id as ContextEntry);
   if (s.extras.length > 0) out.push(`sep`);
-  out.push(`copy`, `duplicate`, `paste`, `delete`, `sep`, `front`, `up`, `down`, `back`, `sep`);
+  out.push(`copy`, `copySvg`, `duplicate`, `paste`, `delete`, `sep`, `front`, `up`, `down`, `back`, `sep`);
   if (s.group !== null) out.push(s.group);
   if (s.lock !== null) out.push(s.lock);
   out.push(`flipX`, `flipY`, `sep`, `selectAll`);

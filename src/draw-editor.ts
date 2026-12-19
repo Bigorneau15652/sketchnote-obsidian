@@ -53,7 +53,7 @@ import { PortraitWindow } from "./portrait-window";
 import { FigureWindow } from "./figure-window";
 import { canDeform, DeformableShape, isDeformed, restoreShape, setRounded } from "./deform";
 import { changeSolidView, isSolid, isWarped, straightenSolid } from "./solid-edit";
-import { picturesOf } from "./clipboard-images";
+import { fingerprint, isOwnPicture, picturesOf } from "./clipboard-images";
 import { outlinesFromLines } from "./join-lines";
 import { cleanSolid, DEFAULT_SOLID, SOLID_CHOICES, SOLID_LIMITS, SolidData, SolidKind, solidElement, solidName, withSolid } from "./solids";
 import { DEFAULT_BUILD, DEFAULT_FACE, DEFAULT_FIGURE_SIZE, DEFAULT_LOOK, FigureData, figureElementOf, PoseId, figureOf, withFigure } from "./figure";
@@ -477,13 +477,27 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         if (type) files.push(new File([await item.getType(type)], `image.png`, { type }));
       }
       if (files.length > 0) {
-        await this.takePictures(files);
+        await this.pastePictures(files);
         return;
       }
     } catch {
       // The clipboard cannot be read (no permission): the copied elements are pasted.
     }
     await this.pasteClipboard();
+  }
+
+  // A paste that holds pictures: when the first one is the very picture that the plugin put in the clipboard at its last copy, the copied elements are pasted (they can still be changed);
+  // any other picture (a screenshot, a picture from a web page) is added to the drawing as a picture.
+  protected async pastePictures(files: File[]): Promise<void> {
+    try {
+      if (isOwnPicture(await fingerprint(await files[0].arrayBuffer()))) {
+        await this.pasteClipboard();
+        return;
+      }
+    } catch {
+      // The fingerprint cannot be made: the pictures are added.
+    }
+    await this.takePictures(files);
   }
 
   // Copies pictures dropped or pasted into the images folder, then puts them in the drawing.
@@ -1017,7 +1031,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       this.pasteSeen = true;
       const pictures = picturesOf(e.clipboardData?.files, e.clipboardData?.items);
       e.preventDefault();
-      if (pictures.length > 0) void this.takePictures(pictures);
+      if (pictures.length > 0) void this.pastePictures(pictures);
       else void this.pasteClipboard();
     }, true);
     // The floating menu of the brushes goes away as soon as a stroke is started on the drawing, so that it never hides what is drawn.

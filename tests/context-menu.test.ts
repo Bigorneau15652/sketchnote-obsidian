@@ -11,7 +11,7 @@ test(`sur la surface vide : coller et tout selectionner`, () => {
 
 test(`sur un element : copier, ordre, verrou et retournement, sans separation en double`, () => {
   const entries = contextEntries(base);
-  assert.deepEqual(entries, [`copy`, `duplicate`, `paste`, `delete`, `sep`, `front`, `up`, `down`, `back`, `sep`, `lock`, `flipX`, `flipY`, `sep`, `selectAll`]);
+  assert.deepEqual(entries, [`copy`, `copySvg`, `duplicate`, `paste`, `delete`, `sep`, `front`, `up`, `down`, `back`, `sep`, `lock`, `flipX`, `flipY`, `sep`, `selectAll`]);
   for (let i = 1; i < entries.length; i++) assert.ok(!(entries[i] === `sep` && entries[i - 1] === `sep`));
 });
 
