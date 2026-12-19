@@ -227,7 +227,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.writeBesideImage).onChange((value) => void this.plugin.changeSettings({ writeBesideImage: value })));
     new Setting(containerEl)
       .setName(t(`Afficher les sketchnotes dans les notes`))
-      .setDesc(t(`Remplace le lien d'un sketchnote écrit seul sur sa ligne (![[page.sketchnote|Nom]]) par son dessin, dans l'aperçu en direct et en lecture. Un clic ouvre la page à droite de la note. Les coins de droite changent la largeur, qui s'écrit dans le lien (![[page.sketchnote|Nom|400]]). Il faut que l'image à côté de la page soit activée.`))
+      .setDesc(t(`Remplace le lien d'un sketchnote écrit seul sur sa ligne (![[page.sketchnote|Nom]]) par son dessin, dans l'aperçu en direct et en lecture. Un double clic ouvre la page à droite de la note. Les coins de droite changent la largeur, qui s'écrit dans le lien (![[page.sketchnote|Nom|400]]). Il faut que l'image à côté de la page soit activée.`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.showInNote).onChange((value) => void this.plugin.changeSettings({ showInNote: value })));
     new Setting(containerEl)
       .setName(t(`Réglages de la page à la création`))

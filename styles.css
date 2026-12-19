@@ -1955,8 +1955,12 @@ body.sketchnote-zen .workspace-tab-header-container {
   border-radius: 4px;
   background: #ffffff;
 }
-.sketchnote-embed-frame:hover {
+.sketchnote-embed-frame:hover,
+.sketchnote-embed-frame:focus {
   border-color: var(--interactive-accent);
+}
+.sketchnote-embed-frame:focus {
+  outline: none;
 }
 .sketchnote-embed-image {
   display: block;
@@ -2004,6 +2008,8 @@ body.sketchnote-zen .workspace-tab-header-container {
 .sketchnote-embed-handle-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
 .sketchnote-embed-frame:hover .sketchnote-embed-button,
 .sketchnote-embed-frame:hover .sketchnote-embed-handle,
+.sketchnote-embed-frame:focus .sketchnote-embed-button,
+.sketchnote-embed-frame:focus .sketchnote-embed-handle,
 .sketchnote-embed.is-resizing .sketchnote-embed-handle {
   opacity: 1;
 }

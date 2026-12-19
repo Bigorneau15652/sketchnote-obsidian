@@ -3,7 +3,11 @@ import { App, Modal } from "obsidian";
 import { t } from "./i18n";
 
 export class NameModal extends Modal {
-  constructor(app: App, private title: string, private label: string, private proposed: string, private onName: (name: string) => void) {
+  // True once the name was given: a second press cannot give it again.
+  private submitted = false;
+
+  // The optional last function is called when the window is closed, whether a name was given or not.
+  constructor(app: App, private title: string, private label: string, private proposed: string, private onName: (name: string) => void, private onClosed?: () => void) {
     super(app);
   }
 
@@ -19,13 +23,22 @@ export class NameModal extends Modal {
     const save = row.createEl(`button`, { cls: `mod-cta`, text: t(`Enregistrer`) });
     const cancel = row.createEl(`button`, { text: t(`Annuler`) });
     const done = (): void => {
+      if (this.submitted) return;
+      this.submitted = true;
+      const name = input.value;
       this.close();
-      this.onName(input.value);
+      // The name is used after the key press is over (see the key handler below).
+      window.setTimeout(() => this.onName(name), 0);
     };
     save.addEventListener(`click`, done);
     cancel.addEventListener(`click`, () => this.close());
     input.addEventListener(`keydown`, (e) => {
-      if (e.key === `Enter`) done();
+      if (e.key !== `Enter`) return;
+      // The key press ends here. When the window closes, the focus goes back to the button that opened it (the button of the panel of Bigorneau), and the same press would click
+      // that button again: the window opened a second time, and a second sketchnote was made for each press.
+      e.preventDefault();
+      e.stopPropagation();
+      done();
     });
     window.setTimeout(() => {
       input.focus();
@@ -35,5 +48,6 @@ export class NameModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
+    this.onClosed?.();
   }
 }
