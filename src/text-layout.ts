@@ -8,9 +8,25 @@ export const LINE_HEIGHT = 1.25;
 // Smallest width of the box of a text, as a multiple of the font size (an empty line still has a box).
 const MIN_WIDTH_EM = 0.5;
 
-// Splits a text into its lines. A final line break gives a final empty line, which is kept.
+// The width of a tab character (the Tab key of the writing), in spaces.
+export const TAB_WIDTH = 3;
+
+// Splits a text into its lines. A final line break gives a final empty line, which is kept. Every tab character is turned into TAB_WIDTH spaces, so that the lines are measured, cut
+// and drawn the same way everywhere (the text itself keeps its tab characters: one key press deletes one tab).
 export function textLines(text: string): string[] {
-  return text.replace(/\r\n?/g, `\n`).split(`\n`);
+  return text.replace(/\r\n?/g, `\n`).replace(/\t/g, ` `.repeat(TAB_WIDTH)).split(`\n`);
+}
+
+// Returns a line ready to be drawn in an SVG text: the spaces at its start and the ones that follow another space become non-breaking spaces, which no engine ever collapses (the
+// property that keeps spaces is not honoured by every version of the engine of the application), so that an indentation stays what was typed.
+export function keepSpaces(line: string): string {
+  let out = ``;
+  let before = ` `;
+  for (const ch of line) {
+    out += ch === ` ` && before === ` ` ? `\u00A0` : ch;
+    before = ch;
+  }
+  return out;
 }
 
 // Returns the size of the box that holds a text at a font size.

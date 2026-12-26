@@ -5,6 +5,7 @@ import { newId, SketchElement } from "./elements";
 import { blockBox, Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox } from "./geometry";
 import { contextEntries } from "./context-menu";
 import { escapeStep } from "./escape-step";
+import { resizeCursor } from "./cursors";
 import type { ContextAction } from "./context-menu";
 import { canUngroup, expandToGroups, groupAction, groupElements, topGroupId, ungroupElements } from "./groups";
 import { flipElements } from "./flip";
@@ -521,7 +522,6 @@ export abstract class CanvasView<D> extends TextFileView {
 
   // Returns the cursor for a point of the surface (an empty string for the usual one).
   private cursorAt(p: Point): string {
-    const corner = (c: number): string => (c === 0 || c === 2 ? `nwse-resize` : `nesw-resize`);
     if (anyLocked(this.elementsOf(this.doc), this.selected)) {
       // A locked element cannot be grabbed: the usual cursor over it.
       const over = this.hitAt(p, false);
@@ -534,12 +534,13 @@ export abstract class CanvasView<D> extends TextFileView {
         if (pointIndexAt(el.points, p, radius) >= 0 || midpointIndexAt(el.points, p, radius) >= 0) return `crosshair`;
       } else if (el) {
         const handle = hitHandle(el, p, this.zoom, 10);
-        if (handle) return handle.kind === `rotate` ? `grab` : handle.kind === `side` ? (handle.side === 0 || handle.side === 2 ? `ns-resize` : `ew-resize`) : corner(handle.corner);
+        // The arrows of the cursor follow the turn of the element: a text turned a quarter of a turn is made wider by the handles of its top and its bottom, which then pull left and right.
+        if (handle) return handle.kind === `rotate` ? `grab` : handle.kind === `side` ? resizeCursor(`side`, handle.side, boxOf(el).angle) : resizeCursor(`corner`, handle.corner, boxOf(el).angle);
       }
     } else if (this.selected.size >= 2) {
       const frame = blockBox(this.selectedElements(), this.zoom);
       const handle = frame ? hitBoxHandle(frame, 0, p, this.zoom, 10) : null;
-      if (handle && handle.kind !== `side`) return handle.kind === `rotate` ? `grab` : corner(handle.corner);
+      if (handle && handle.kind !== `side`) return handle.kind === `rotate` ? `grab` : resizeCursor(`corner`, handle.corner, 0);
     }
     const over = this.hitAt(p, false);
     return over && !isLocked(over) ? `grab` : ``;

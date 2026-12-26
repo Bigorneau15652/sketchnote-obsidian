@@ -52,3 +52,13 @@ export function penCursor(diameter: number): string {
   const image = penCursorImage(diameter);
   return `url(${Q}data:image/svg+xml,${encodeURIComponent(image.svg)}${Q}) ${r1(image.centre)} ${r1(image.centre)}, crosshair`;
 }
+
+// The resize cursor of a handle of a frame that is turned: the double arrow follows the direction in which the handle pulls on the screen. In the frame of the element the handles of the
+// top and the bottom pull up and down, the ones of the sides pull left and right, the corners pull along a diagonal; the angle (in degrees, clockwise) of the element turns all of them.
+// `kind` is `side` (0 top, 1 right, 2 bottom, 3 left) or `corner` (0 top left, 1 top right, 2 bottom right, 3 bottom left).
+export function resizeCursor(kind: `side` | `corner`, index: number, angle: number): string {
+  const axis = kind === `side` ? (index % 2 === 0 ? 90 : 0) : index % 2 === 0 ? 45 : 135;
+  const turn = Number.isFinite(angle) ? angle : 0;
+  const total = (((axis + turn) % 180) + 180) % 180;
+  return [`ew-resize`, `nwse-resize`, `ns-resize`, `nesw-resize`][Math.round(total / 45) % 4];
+}

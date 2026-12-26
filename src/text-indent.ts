@@ -1,8 +1,10 @@
-// The Tab key in the writing of a text: it makes a few spaces (it does not leave the text area), and Shift+Tab takes them away. With several lines selected, every one of them is moved.
+// The Tab key in the writing of a text: it adds a tab character (it does not leave the text area), which is as wide as a few spaces on the page but is one character, so that one press of
+// Delete or Backspace takes it away (as in a word processor). Shift+Tab takes it away from the start of the lines. With several lines selected, every one of them is moved.
 // Pure module: no page, no application.
+import { TAB_WIDTH } from "./text-layout";
 
-// What one press of Tab adds: four spaces (spaces, not a tab character, so that the width of a line is measured and wrapped like any other text).
-export const INDENT = `    `;
+// What one press of Tab adds: one tab character.
+export const INDENT = `\t`;
 
 export interface IndentResult {
   value: string;
@@ -27,7 +29,8 @@ export function indentText(value: string, start: number, end: number, back: bool
   const blockEnd = stop === -1 ? value.length : stop;
   const lines = value.slice(firstStart, blockEnd).split(`\n`);
   // How many spaces each line loses (Shift+Tab) or gains (Tab).
-  const change = lines.map((line) => (back ? -Math.min(INDENT.length, /^ */.exec(line)?.[0].length ?? 0) : INDENT.length));
+  // (A tab character at the start of a line goes first; the spaces of a text written with spaces go by groups of the width of a tab.)
+  const change = lines.map((line) => (back ? -(line.startsWith(INDENT) ? INDENT.length : Math.min(TAB_WIDTH, /^ */.exec(line)?.[0].length ?? 0)) : INDENT.length));
   const moved = lines.map((line, i) => (back ? line.slice(-change[i]) : INDENT + line));
   const total = change.reduce((sum, c) => sum + c, 0);
   // A point of the text goes where its line goes: it keeps its place in the line, and never goes before the start of the line.

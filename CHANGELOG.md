@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.7.3
+
+English
+
+The Tab key makes a real tab. Tab now writes one tab character, which is as wide as three spaces on the page and in the text area, so that one press of Delete or Backspace takes it away, as in a word processor (it used to write four spaces, which needed four presses). Shift+Tab takes one tab away from the start of the lines (or up to three spaces for a text written with spaces). The width of a tab is the same everywhere the text is measured, cut and drawn. A text written with the four spaces of the version 1.7.0 or 1.7.1 is left as it is.
+
+Français
+
+La touche Tab fait une vraie tabulation. Tab écrit maintenant une tabulation, aussi large que trois espaces sur la page et dans la zone de texte, si bien qu'un seul appui sur Suppr ou Retour arrière la retire, comme dans un traitement de texte (elle écrivait quatre espaces, qu'il fallait effacer en quatre appuis). Maj+Tab retire une tabulation au début des lignes (ou jusqu'à trois espaces pour un texte écrit avec des espaces). La largeur d'une tabulation est la même partout où le texte est mesuré, coupé et dessiné. Un texte écrit avec les quatre espaces de la version 1.7.0 ou 1.7.1 reste tel quel.
+
+## 1.7.2
+
+English
+
+Resize cursors that follow the rotation. When an element is turned, the arrows of the cursor over its handles now follow the direction in which the handle pulls on the screen. A text turned a quarter of a turn shows left and right arrows on the handles that make it taller on the screen, and up and down arrows on the ones that make it wider, as the frame shows it (the cursor used to keep the arrows of the element before it was turned). It works for any angle, by steps of an eighth of a turn.
+
+Français
+
+Curseurs de redimensionnement qui suivent la rotation. Quand un élément est tourné, les flèches du curseur sur ses poignées suivent maintenant la direction dans laquelle la poignée tire à l'écran. Un texte tourné d'un quart de tour montre des flèches gauche et droite sur les poignées qui le rendent plus haut à l'écran, et des flèches haut et bas sur celles qui le rendent plus large, comme le cadre le montre (le curseur gardait les flèches de l'élément avant sa rotation). Cela marche pour tout angle, par pas d'un huitième de tour.
+
+## 1.7.1
+
+English
+
+Spaces at the start of a line are drawn. A text written with the Text tool kept its spaces when it was opened again but lost them on the page, because the drawing relied on a property of the engine of the application that is not honoured by every version of it. The spaces at the start of a line and the double spaces are now drawn as non-breaking spaces, which no engine collapses, in texts, in the text of shapes and in the text of lines (and so in the exports).
+
+Français
+
+Les espaces au début d'une ligne sont dessinés. Un texte écrit avec l'outil Texte gardait ses espaces à la réouverture mais les perdait sur la page, parce que le dessin comptait sur une propriété du moteur de l'application que toutes ses versions ne respectent pas. Les espaces du début de ligne et les espaces doubles sont maintenant dessinés comme des espaces insécables, qu'aucun moteur ne réduit, dans les textes, dans le texte des formes et dans le texte des traits (donc aussi dans les exports).
+
 ## 1.7.0
 
 English

@@ -10,7 +10,7 @@ import { boxOf, elementBounds } from "./geometry";
 import { fontStack } from "./fonts";
 import { labelColor, labelLayout, LabeledShape, lineLabelLayout } from "./labels";
 import { measureLine } from "./measure";
-import { lineMiddle, textLines, wrapLines } from "./text-layout";
+import { keepSpaces, lineMiddle, textLines, wrapLines } from "./text-layout";
 import { contentBox, fitInFrame, SketchdrawDoc } from "./drawing-file";
 import { slotStyle } from "./page-background";
 import { elementPaths } from "./shape-paths";
@@ -136,7 +136,7 @@ function drawLineLabel(el: LineElement | ArrowElement, parent: Element): void {
   const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: el.stroke, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre` }, parent);
   layout.lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
-    row.textContent = line === `` ? ` ` : line;
+    row.textContent = line === `` ? ` ` : keepSpaces(line);
   });
 }
 
@@ -149,7 +149,7 @@ function drawLabel(el: LabeledShape, parent: Element, ink: string): void {
   const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre` }, parent);
   layout.lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
-    row.textContent = line === `` ? ` ` : line;
+    row.textContent = line === `` ? ` ` : keepSpaces(line);
   });
 }
 
@@ -188,7 +188,7 @@ function drawTextOnce(el: TextElement, parent: Element, colour: string, cls: str
   const lines = el.zone === true ? wrapLines(el.text, el.width, (line) => measureLine(line, el.font, el.size)) : textLines(el.text);
   lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x, y: el.y + lineMiddle(i, el.size) }, group);
-    row.textContent = line === `` ? ` ` : line;
+    row.textContent = line === `` ? ` ` : keepSpaces(line);
   });
 }
 

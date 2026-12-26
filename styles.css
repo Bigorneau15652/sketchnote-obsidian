@@ -590,6 +590,7 @@ textarea.sketchnote-text-editor {
   overflow: hidden;
   white-space: pre;
   min-width: 1ch;
+  tab-size: 3;
 }
 
 /* The text of a line: it has the colour of the page behind it, since the line is cut under the text. */

@@ -75,3 +75,29 @@ test(`la valeur du curseur est une adresse de donnees sans guillemet ni caracter
   const size = penCursorImage(40).size;
   assert.ok(css.includes(`) ${size / 2} ${size / 2}, crosshair`));
 });
+
+test(`les fleches du curseur de redimensionnement suivent la rotation de l'element`, async () => {
+  const { resizeCursor } = await import(`../src/cursors`);
+  // Not turned: the top and the bottom pull up and down, the sides left and right, the corners along the diagonals.
+  assert.equal(resizeCursor(`side`, 0, 0), `ns-resize`);
+  assert.equal(resizeCursor(`side`, 2, 0), `ns-resize`);
+  assert.equal(resizeCursor(`side`, 1, 0), `ew-resize`);
+  assert.equal(resizeCursor(`side`, 3, 0), `ew-resize`);
+  assert.equal(resizeCursor(`corner`, 0, 0), `nwse-resize`);
+  assert.equal(resizeCursor(`corner`, 2, 0), `nwse-resize`);
+  assert.equal(resizeCursor(`corner`, 1, 0), `nesw-resize`);
+  assert.equal(resizeCursor(`corner`, 3, 0), `nesw-resize`);
+  // A quarter of a turn, in either direction: the arrows are exchanged.
+  for (const angle of [90, 270, -90, -270, 450]) {
+    assert.equal(resizeCursor(`side`, 0, angle), `ew-resize`, `${angle}`);
+    assert.equal(resizeCursor(`side`, 1, angle), `ns-resize`, `${angle}`);
+    assert.equal(resizeCursor(`corner`, 0, angle), `nesw-resize`, `${angle}`);
+    assert.equal(resizeCursor(`corner`, 1, angle), `nwse-resize`, `${angle}`);
+  }
+  // Half a turn changes nothing; an eighth of a turn makes a side pull along a diagonal.
+  assert.equal(resizeCursor(`side`, 0, 180), `ns-resize`);
+  assert.equal(resizeCursor(`side`, 0, 45), `nesw-resize`);
+  assert.equal(resizeCursor(`side`, 1, 45), `nwse-resize`);
+  assert.equal(resizeCursor(`corner`, 0, 45), `ns-resize`);
+  assert.equal(resizeCursor(`side`, 0, Number.NaN), `ns-resize`);
+});
