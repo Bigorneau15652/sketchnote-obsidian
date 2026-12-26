@@ -2,6 +2,7 @@
 // area holds plain text only. Enter makes a new line; Escape, Ctrl+Enter (Cmd+Enter) or a click elsewhere ends the writing. No dependency on Obsidian.
 import type { TextAlign } from "./elements";
 import { LINE_HEIGHT, textLines } from "./text-layout";
+import { indentText } from "./text-indent";
 
 export interface TextEditorOptions {
   // Where the text area goes, in pixels of the window (the top left corner of the text), and the zoom of the surface.
@@ -75,15 +76,33 @@ export function openTextEditor(doc: Document, o: TextEditorOptions): () => void 
     if (done) return;
     done = true;
     doc.removeEventListener(`pointerdown`, outside, true);
+    doc.defaultView?.removeEventListener(`focus`, comeBack);
     const text = area.value;
     area.remove();
     o.onDone(text);
   };
+  // The window gets the focus back (after the emoji panel of the system, or another application): the writing goes on where it was.
+  const comeBack = (): void => {
+    if (!done) area.focus();
+  };
   area.addEventListener(`input`, fit);
-  area.addEventListener(`blur`, finish);
+  // The text area loses the focus when another part of the application is used (the writing ends) but not when the whole window does (the emoji panel of the system, Alt+Tab).
+  area.addEventListener(`blur`, () => {
+    if (doc.hasFocus()) finish();
+  });
+  doc.defaultView?.addEventListener(`focus`, comeBack);
   area.addEventListener(`keydown`, (e) => {
     // The keys typed here are for the text, not for the shortcuts of the drawing.
     e.stopPropagation();
+    // Tab makes a few spaces (Shift+Tab takes them away): it does not leave the text area.
+    if (e.key === `Tab` && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      const moved = indentText(area.value, area.selectionStart, area.selectionEnd, e.shiftKey);
+      area.value = moved.value;
+      area.setSelectionRange(moved.start, moved.end);
+      fit();
+      return;
+    }
     if (e.key === `Escape` || (e.key === `Enter` && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       finish();

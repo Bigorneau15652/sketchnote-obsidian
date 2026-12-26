@@ -569,6 +569,7 @@ export abstract class CanvasView<D> extends TextFileView {
       // The tool that selects comes back and the shape that was just drawn stays selected (it can be moved or deformed at once); the tool is brought back by its command.
       if (this.tool !== `select` && this.tool !== `hand`) this.lastDrawTool = this.tool;
       this.cancelGesture();
+      this.pointEdit = null;
       this.tool = `select`;
     } else if (step === `selection`) {
       this.selected.clear();
@@ -1021,6 +1022,19 @@ export abstract class CanvasView<D> extends TextFileView {
       }
     });
     this.registerDomEvent(host, `keydown`, (e: KeyboardEvent) => this.onKeyDown(e));
+    // Escape is also taken when the focus is not inside the drawing (on the page, a button...) while this view is the one in use, so that a press never does nothing because the focus went
+    // elsewhere. It is left alone in a field, a window or a menu. It is handled here and nowhere else, so that one press does one step.
+    this.registerDomEvent(activeDocument, `keydown`, (e: KeyboardEvent) => {
+      if (e.key !== `Escape` || e.defaultPrevented) return;
+      const target = e.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return;
+      const inside = target instanceof Node && host.contains(target);
+      if (!inside && this.app.workspace.getActiveViewOfType(TextFileView) !== this) return;
+      if (activeDocument.querySelector(`.modal-container, .menu, .suggestion-container`)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.onEscape();
+    }, true);
   }
 
   // Handles one key press. Returns without doing anything when the key is typed in a field or is not a shortcut of the view.

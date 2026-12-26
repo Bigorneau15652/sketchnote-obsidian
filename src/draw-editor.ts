@@ -5,6 +5,10 @@ import { CanvasView, Tool } from "./canvas-view";
 import { ColorChoice, ColorModal } from "./color-modal";
 import { ConfirmModal } from "./confirm-modal";
 import { ImageModal } from "./image-modal";
+import { EmojiModal } from "./emoji-modal";
+import { emojiClusters } from "./emoji";
+import { emojiFile } from "./emoji-picture";
+import { showSystemEmojiPanel } from "./emoji-panel";
 import { imageUrl } from "./image-registry";
 import { importImages } from "./image-import";
 import { IconModal, warningText } from "./icon-modal";
@@ -58,6 +62,9 @@ import { outlinesFromLines } from "./join-lines";
 import { cleanSolid, DEFAULT_SOLID, SOLID_CHOICES, SOLID_LIMITS, SolidData, SolidKind, solidElement, solidName, withSolid } from "./solids";
 import { DEFAULT_BUILD, DEFAULT_FACE, DEFAULT_FIGURE_SIZE, DEFAULT_LOOK, FigureData, figureElementOf, PoseId, figureOf, withFigure } from "./figure";
 import { BUBBLE_FORMS, BubbleForm, FESTOON_FORMS, FestoonForm, ShapeForm } from "./shape-forms";
+
+// The longest side of the picture of an emoji when it is put on a drawing (it can be enlarged afterwards).
+const EMOJI_SIDE = 72;
 
 // Returns the name of a distortion of the texts in the language of the user.
 function warpName(kind: WarpKind | `none`): string {
@@ -467,6 +474,84 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     new ImageModal(this.app, () => this.api.settings().imagesFolder, (path) => void this.insertImages([path])).open();
   }
 
+  // Opens the window of the emojis: the ones chosen in the panel of the computer are put on the drawing as pictures.
+  protected openEmoji(): void {
+    // On a computer the panel of the system works at once: a hidden field that has the focus receives the emoji chosen in it, which becomes a picture. Elsewhere the window is used.
+    if (!Platform.isDesktopApp) {
+      new EmojiModal(this.app, (text) => void this.insertEmojis(text)).open();
+      return;
+    }
+    const field = this.emojiCapture();
+    this.emojiStep = 0;
+    field.focus();
+    const opened = showSystemEmojiPanel();
+    new Notice(opened ? t(`Choisissez un émoji dans le panneau : il arrive sur la page.`) : t(`Appuyez sur Windows et point (Mac : Ctrl + Cmd + espace), puis choisissez un émoji : il arrive sur la page.`), 6000);
+  }
+
+  // The number of emojis put since the panel was asked for: each one is a little aside from the one before, so that they do not hide each other.
+  private emojiStep = 0;
+  private emojiField: HTMLInputElement | null = null;
+
+  // Returns the hidden field that receives the emojis of the panel of the system, made the first time it is needed. Whatever it receives is turned into pictures when it is made of emojis only,
+  // and is thrown away otherwise; it is emptied each time, so that it never keeps anything. Escape gives the focus back to the drawing.
+  private emojiCapture(): HTMLInputElement {
+    if (this.emojiField && this.emojiField.isConnected) return this.emojiField;
+    const field = this.contentEl.createEl(`input`, { cls: `sketchnote-emoji-capture`, type: `text` });
+    field.setAttribute(`aria-hidden`, `true`);
+    field.tabIndex = -1;
+    field.autocomplete = `off`;
+    // What the field holds is taken a moment after the last change: the panel of Windows can write by a composition (several events, the first ones flagged as composing), so that a check
+    // made at each event would miss the emoji. An emoji is put on the drawing as a picture; anything else is thrown away.
+    let timer = 0;
+    const take = (text: string): void => {
+      field.value = ``;
+      if (emojiClusters(text) === null) return;
+      void this.insertEmojis(text, 28 * (this.emojiStep % 8)).then(() => {
+        this.emojiStep += 1;
+        // The next emoji of the panel needs the field to keep the focus.
+        field.focus();
+      });
+    };
+    const soon = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => take(field.value), 60);
+    };
+    this.registerDomEvent(field, `input`, soon);
+    this.registerDomEvent(field, `compositionend`, soon);
+    this.registerDomEvent(field, `change`, soon);
+    // An emoji that the system sends as a paste.
+    this.registerDomEvent(field, `paste`, (e: ClipboardEvent) => {
+      e.preventDefault();
+      take(e.clipboardData?.getData(`text/plain`) ?? ``);
+    });
+    this.registerDomEvent(field, `keydown`, (e: KeyboardEvent) => {
+      if (e.key !== `Escape`) return;
+      e.preventDefault();
+      e.stopPropagation();
+      field.blur();
+      this.contentEl.focus({ preventScroll: true });
+    });
+    this.emojiField = field;
+    return field;
+  }
+
+  // Draws each emoji of a text as a picture (with the emoji font of the computer), keeps it in the images folder and puts it on the drawing, small, in the middle of what is shown.
+  // Returns false when the text is not made of emojis only.
+  protected async insertEmojis(text: string, shift = 0): Promise<boolean> {
+    const clusters = emojiClusters(text);
+    if (clusters === null) return false;
+    const files: File[] = [];
+    for (const cluster of clusters) {
+      const file = await emojiFile(cluster);
+      if (file) files.push(file);
+    }
+    if (files.length < clusters.length) new Notice(t(`Un émoji n'a pas pu être dessiné par votre ordinateur.`));
+    if (files.length === 0) return true;
+    const report = await importImages(this.app, this.api.settings().imagesFolder, files);
+    if (report.paths.length > 0) await this.insertImages(report.paths, EMOJI_SIDE, shift);
+    return true;
+  }
+
   // Ctrl+V without a paste event: the picture of the clipboard of the system when there is one, otherwise the copied elements.
   protected async pasteWithoutEvent(): Promise<void> {
     try {
@@ -480,6 +565,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         await this.pastePictures(files);
         return;
       }
+      // Emojis copied as text (the panel of the computer): they become pictures.
+      if (await this.insertEmojis(await navigator.clipboard.readText())) return;
     } catch {
       // The clipboard cannot be read (no permission): the copied elements are pasted.
     }
@@ -542,19 +629,19 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     return [cx, cy];
   }
 
-  // Puts pictures of the vault in the middle of what is shown, as one change that can be undone: each one keeps its proportions (the longest side is at most 360), has no border
+  // Puts pictures of the vault in the middle of what is shown, as one change that can be undone: each one keeps its proportions (the longest side is at most 360, or what is asked), has no border
   // and the standard look, and is selected. Several pictures are placed one after the other, a little apart.
-  protected async insertImages(paths: string[]): Promise<void> {
+  protected async insertImages(paths: string[], longestSide = 360, startShift = 0): Promise<void> {
     if (!this.style) return;
     const made: SketchElement[] = [];
     const [cx, cy] = this.viewCentre();
     for (const path of paths) {
       const size = await this.measurePicture(path);
       const [nw, nh] = size ?? [4, 3];
-      const k = Math.min(1, 360 / Math.max(nw, nh));
+      const k = Math.min(1, longestSide / Math.max(nw, nh));
       const width = Math.max(24, Math.round(nw * k * (size ? 1 : 60)));
       const height = Math.max(24, Math.round(nh * k * (size ? 1 : 60)));
-      const shift = made.length * 24;
+      const shift = startShift + made.length * 24;
       made.push({ id: newId([...this.elementsOf(this.doc), ...made]), type: `image`, x: Math.round(cx - width / 2 + shift), y: Math.round(cy - height / 2 + shift), width, height, path, stroke: this.style.stroke, strokeWidth: this.style.strokeWidth, roughness: this.style.roughness, seed: Math.floor(Math.random() * 1000000) + 1 });
     }
     if (made.length === 0) return;
@@ -1031,7 +1118,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       this.pasteSeen = true;
       const pictures = picturesOf(e.clipboardData?.files, e.clipboardData?.items);
       e.preventDefault();
+      const copied = e.clipboardData?.getData(`text/plain`) ?? ``;
       if (pictures.length > 0) void this.pastePictures(pictures);
+      else if (emojiClusters(copied) !== null) void this.insertEmojis(copied);
       else void this.pasteClipboard();
     }, true);
     // The floating menu of the brushes goes away as soon as a stroke is started on the drawing, so that it never hides what is drawn.
@@ -1425,7 +1514,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     else if (fn.opens === `images`) void this.openImages();
     else if (fn.opens === `library`) this.openLibrary();
     else if (fn.opens === `export`) this.openExport();
-    this.contentEl.focus({ preventScroll: true });
+    // The emojis keep the focus in their hidden field (it receives what the panel of the system gives); every other function gives it back to the drawing.
+    if (fn.opens === `emoji`) this.openEmoji();
+    else this.contentEl.focus({ preventScroll: true });
   }
 
   // Builds the properties panel. It is made of sections, each one shown only for the elements it concerns (the edges for lines and arrows, the heads for arrows, the font for

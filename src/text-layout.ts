@@ -54,7 +54,11 @@ export function wrapLines(text: string, maxWidth: number, measure: (line: string
   const room = Math.max(1, maxWidth);
   for (const paragraph of textLines(text)) {
     let line = ``;
-    for (const word of paragraph.split(` `)) {
+    // The spaces at the start of a line (an indentation) belong to its first word, so that they are kept.
+    const lead = /^ */.exec(paragraph)?.[0] ?? ``;
+    const words = paragraph.slice(lead.length).split(` `);
+    words[0] = lead + words[0];
+    for (const word of words) {
       const candidate = line === `` ? word : `${line} ${word}`;
       if (measure(candidate) <= room) {
         line = candidate;

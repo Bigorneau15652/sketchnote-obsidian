@@ -4,7 +4,7 @@
 import { t } from "./i18n";
 import type { PanelSection } from "./panel-kinds";
 
-export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `point` | `figure` | `portrait` | `eraser` | `text` | `icons` | `images` | `library` | `display` | `export`;
+export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `point` | `figure` | `portrait` | `eraser` | `text` | `icons` | `images` | `emoji` | `library` | `display` | `export`;
 
 export interface DrawFunction {
   id: DrawFunctionId;
@@ -18,7 +18,7 @@ export interface DrawFunction {
   // The parts of the properties that its menu shows (the ones that do not concern the selection or the tool are left out).
   sections: PanelSection[];
   // A function that opens a window when it is clicked instead of showing a menu.
-  opens?: `icons` | `images` | `library` | `export` | `portrait` | `figure`;
+  opens?: `icons` | `images` | `emoji` | `library` | `export` | `portrait` | `figure`;
 }
 
 const CONTENT: PanelSection[] = [`colour`, `fill`, `transparency`, `brush`, `width`, `dash`, `look`, `regularity`, `border`, `corners`, `bubbleform`, `festoonform`, `solid`, `edges`, `taper`, `heads`, `text`, `warp`, `icon`, `image`, `deform`, `outline`, `smooth`, `effects`];
@@ -217,6 +217,18 @@ export function drawFunctions(): DrawFunction[] {
       opens: `images`,
     },
     {
+      id: `emoji`,
+      icon: `smile`,
+      name: () => t(`Émojis`),
+      help: () => [
+        t(`Ouvre le panneau des émojis de l'ordinateur : chaque émoji choisi arrive sur le dessin, l'un après l'autre. Si le panneau ne s'ouvre pas tout seul, appuyez sur Windows et point (Mac : Ctrl + Cmd + espace). Vous pouvez aussi coller un émoji copié (Ctrl + V).`),
+        t(`Un émoji est une image en couleur, dessinée avec la police d'émojis de votre ordinateur et rangée dans le dossier des images. Elle se déplace, s'agrandit, pivote et reçoit une ombre, mais ne se remplit pas et ne se transforme pas en traits.`),
+      ],
+      tools: [],
+      sections: [`image`, `border`, `corners`, `colour`, `width`, `dash`, `look`],
+      opens: `emoji`,
+    },
+    {
       id: `library`,
       icon: `library`,
       name: () => t(`Dessins`),
@@ -265,7 +277,10 @@ export const isSeparator = (id: string): boolean => /^sep:\d+$/.test(id);
 
 // The usual order: the tools (each one its own button), then the windows, then what acts on the drawing. The colours, the line and the effects have no button: they are in the menu of
 // the tool, or of the selected element.
-export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `library`, `sep:4`, `display`, `export`];
+export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
+
+// The usual order of the versions before the emojis: they take the new button at its place.
+const BEFORE_EMOJI: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `library`, `sep:4`, `display`, `export`];
 
 // The usual order of the versions before the free shape: it takes the new button at its place.
 const BEFORE_FREEFORM: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `library`, `sep:4`, `display`, `export`];
@@ -286,7 +301,7 @@ export function isOrderEntry(value: unknown, known: string[]): value is string {
 export function readOrder(value: unknown, known: string[]): string[] {
   if (!Array.isArray(value)) return [...DEFAULT_ORDER];
   // The usual order of the versions before the bubbles and the festoons: it takes the new buttons at their place.
-  if (value.join(`,`) === BEFORE_BUBBLES.join(`,`) || value.join(`,`) === BEFORE_ERASER.join(`,`) || value.join(`,`) === BEFORE_LIBRARY.join(`,`) || value.join(`,`) === BEFORE_FIGURE.join(`,`) || value.join(`,`) === BEFORE_PORTRAIT.join(`,`) || value.join(`,`) === BEFORE_SOLID.join(`,`) || value.join(`,`) === BEFORE_FREEFORM.join(`,`)) return [...DEFAULT_ORDER];
+  if (value.join(`,`) === BEFORE_BUBBLES.join(`,`) || value.join(`,`) === BEFORE_ERASER.join(`,`) || value.join(`,`) === BEFORE_LIBRARY.join(`,`) || value.join(`,`) === BEFORE_FIGURE.join(`,`) || value.join(`,`) === BEFORE_PORTRAIT.join(`,`) || value.join(`,`) === BEFORE_SOLID.join(`,`) || value.join(`,`) === BEFORE_FREEFORM.join(`,`) || value.join(`,`) === BEFORE_EMOJI.join(`,`)) return [...DEFAULT_ORDER];
   // An order saved when the tools were grouped (Draw, Shapes, Lines and arrows) has nothing to keep: each tool has its own button now, so the usual order is used.
   if (value.some((id) => id === `draw` || id === `shapes` || id === `lines` || id === `organise`)) return [...DEFAULT_ORDER];
   const out: string[] = [];

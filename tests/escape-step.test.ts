@@ -27,3 +27,26 @@ test(`l'edition des points se termine avant le reste`, () => {
 test(`un groupe en edition est quitte comme une selection`, () => {
   assert.equal(escapeStep({ ...idle, editingGroup: true }), `selection`);
 });
+
+test(`un outil actif revient toujours a la selection en un appui, quoi qu'il se passe d'autre`, () => {
+  const tools = [`pen`, `line`, `arrow`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `point`, `figure`, `portrait`, `eraser`, `text`, `hand`];
+  for (const tool of tools) {
+    for (const pointEdit of [false, true]) {
+      for (const gesture of [false, true]) {
+        for (const selected of [0, 1, 3]) {
+          for (const editingGroup of [false, true]) {
+            const step = escapeStep({ multi: false, pointEdit, gesture, tool, selected, editingGroup });
+            assert.equal(step, `tool`, `${tool} ${pointEdit} ${gesture} ${selected} ${editingGroup}`);
+          }
+        }
+      }
+    }
+    // A line made point by point ends and the tool that selects comes back too.
+    assert.equal(escapeStep({ ...idle, multi: true, tool }), `multi`);
+  }
+});
+
+test(`l'edition des points d'une forme passe apres un outil actif`, () => {
+  assert.equal(escapeStep({ ...idle, pointEdit: true, selected: 1, tool: `pen` }), `tool`);
+  assert.equal(escapeStep({ ...idle, pointEdit: true, selected: 1 }), `point-edit`);
+});

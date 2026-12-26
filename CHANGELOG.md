@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.7.0
+
+English
+
+Writing texts. The Tab key now makes four spaces in the text area instead of leaving it (with several lines selected every line is moved), and Shift+Tab takes them away. The spaces at the start of a line are kept when a text zone or the text of a shape wraps its lines (they were dropped when the writing ended, so that every line was set flush left). The emoji panel of the system (Windows key and dot, Ctrl + Cmd + space on a Mac) can be used while a text is written: the text area no longer ends the writing when the whole window loses the focus, and takes it back when the window gets it again, so that the emoji chosen in the panel goes into the text.
+
+Français
+
+Écriture des textes. La touche Tab fait maintenant quatre espaces dans la zone de texte au lieu de la quitter (avec plusieurs lignes sélectionnées, chaque ligne est décalée), et Maj+Tab les retire. Les espaces au début d'une ligne sont conservés quand une zone de texte ou le texte d'une forme coupe ses lignes (ils étaient perdus à la fin de l'écriture, si bien que toutes les lignes se calaient à gauche). Le panneau d'émojis du système (touche Windows et point, Ctrl + Cmd + espace sur un Mac) peut être utilisé pendant l'écriture d'un texte : la zone de texte ne termine plus l'écriture quand toute la fenêtre perd le focus, et le reprend quand la fenêtre le retrouve, pour que l'émoji choisi dans le panneau aille dans le texte.
+
+## 1.6.2
+
+English
+
+Fixes. The emojis of the system panel are taken a moment after the last change of the hidden field and also on its composition and paste events, because the panel of Windows can write by a composition (a check made at each event missed the emoji). The Escape key is now also taken when the focus is not inside the drawing (on the page, on a button) while the view is the one in use, so that a press never does nothing; it is left alone in a field, a window or a menu. A tool that is active always goes back to the tool that selects in one press, whatever else is going on (the edition of the points of a free shape ends with it). A test goes through every tool and every state.
+
+Français
+
+Corrections. Les émojis du panneau du système sont pris un instant après la dernière modification du champ caché, et aussi aux événements de composition et de collage, parce que le panneau de Windows peut écrire par une composition (une vérification faite à chaque événement manquait l'émoji). La touche Échap est maintenant aussi prise quand le focus n'est pas dans le dessin (sur la page, sur un bouton) tant que la vue est celle en cours d'usage, pour qu'un appui ne soit jamais sans effet ; elle est laissée tranquille dans un champ, une fenêtre ou un menu. Un outil actif revient toujours à l'outil de sélection en un appui, quoi qu'il se passe d'autre (l'édition des points d'une forme libre se termine avec lui). Un test passe en revue tous les outils et tous les états.
+
+## 1.6.1
+
+English
+
+Emojis in one gesture. The Emojis button now opens the emoji panel of the computer when the application allows it (otherwise Windows key and dot, or Ctrl + Cmd + space on a Mac, in the same way): a hidden field that has the focus receives each emoji chosen, which becomes a picture on the page at once, a little aside from the one before. The panel can stay open to choose several. Escape gives the focus back to the drawing. The window with a field stays for the mobile versions. The README says that an animated GIF keeps its animation when it is dragged from a folder or chosen in the vault, and that a GIF pasted from the clipboard is a still picture (the clipboard of the system gives a still image).
+
+Français
+
+Les émojis en un seul geste. Le bouton Émojis ouvre maintenant le panneau des émojis de l'ordinateur quand l'application le permet (sinon touche Windows et point, ou Ctrl + Cmd + espace sur un Mac, de la même façon) : un champ caché qui a le focus reçoit chaque émoji choisi, qui devient aussitôt une image sur la page, un peu à côté du précédent. Le panneau peut rester ouvert pour en choisir plusieurs. Échap rend le focus au dessin. La fenêtre avec un champ reste pour les versions mobiles. Le README précise qu'un GIF animé garde son animation quand il est glissé depuis un dossier ou choisi dans le coffre, et qu'un GIF collé depuis le presse-papiers est une image fixe (le presse-papiers du système donne une image fixe).
+
+## 1.6.0
+
+English
+
+Emojis. A new button, Emojis, after Images, opens a window with a field: the emoji panel of the computer (Windows key and dot, Mac: Ctrl + Cmd + space) is used there, then Insert puts the chosen emojis on the drawing. An emoji copied from anywhere (a site, the panel) is also placed by Ctrl+V. Each emoji is drawn with the colour emoji font of the computer as a PNG picture with a transparent background, kept in the images folder under a name made of its characters, so it looks the same on any computer. It arrives small (72 pixels on its longest side) and can be moved, enlarged, turned and given a shadow. It cannot be filled or turned into strokes. Up to 12 emojis at once. The icon library is unchanged.
+
+Français
+
+Émojis. Un nouveau bouton, Émojis, après Images, ouvre une fenêtre avec un champ : le panneau des émojis de l'ordinateur (touche Windows et point, Mac : Ctrl + Cmd + espace) s'y utilise, puis Insérer place les émojis choisis sur le dessin. Un émoji copié n'importe où (un site, le panneau) se place aussi par Ctrl+V. Chaque émoji est dessiné avec la police d'émojis en couleur de l'ordinateur sous forme d'une image PNG à fond transparent, rangée dans le dossier des images sous un nom fait de ses caractères, pour qu'elle soit identique sur tout ordinateur. Elle arrive petite (72 pixels sur son plus grand côté) et se déplace, s'agrandit, pivote et reçoit une ombre. Elle ne se remplit pas et ne se transforme pas en traits. Jusqu'à 12 émojis à la fois. La bibliothèque d'icônes ne change pas.
+
 ## 1.5.1
 
 English

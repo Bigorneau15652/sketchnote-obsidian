@@ -2019,3 +2019,28 @@ body.sketchnote-zen .workspace-tab-header-container {
     opacity: 1;
   }
 }
+
+/* The window of the emojis: a wide field with big letters, and the message when the field holds something else. */
+.sketchnote-emoji-input {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 1.6em;
+}
+
+.sketchnote-emoji-message {
+  min-height: 1.4em;
+  color: var(--text-error);
+}
+
+/* The hidden field that receives the emojis of the panel of the system: it has no size and no look, but it can have the focus. */
+.sketchnote-emoji-capture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
