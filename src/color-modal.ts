@@ -144,7 +144,7 @@ export class ColorModal extends Modal {
   // Adds the row of the fill: the four patterns and the button that takes the colour away.
   private buildFillRow(parent: HTMLElement): void {
     const row = parent.createDiv({ cls: `sketchnote-color-row sketchnote-color-patterns` });
-    const names: Record<FillStyle, string> = { solid: t(`Remplissage uni`), hachure: t(`Hachures`), dots: t(`Points`), grid: t(`Quadrillage`) };
+    const names: Record<FillStyle, string> = { solid: t(`Remplissage uni`), hachure: t(`Hachures au crayon`), [`hachure-wide`]: t(`Hachures au feutre`), dots: t(`Points`), grid: t(`Quadrillage`) };
     for (const style of FILL_STYLES) {
       const b = row.createEl(`button`, { cls: `sketchdraw-chip` });
       setIcon(b, `sketchnote-fill-${style}`);

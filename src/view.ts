@@ -316,10 +316,10 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     return this.drawZone !== null;
   }
 
-  // In the structure mode the menu holds the actions on the selection only (group, lock, duplicate, mirror, levels, delete), and, when only lines or arrows of the structure are
-  // selected, the settings of a line (heads, thickness, colour, regularity...).
-  protected sectionAllowed(name: PanelSection): boolean {
-    if (this.drawZone !== null || name === `organise`) return true;
+  // In the structure mode the menu has settings only when lines or arrows of the structure alone are selected: the settings of a line (heads, thickness, colour, regularity...). The
+  // actions on the selection are in the bottom bar.
+  protected sectionAllowed(_name: PanelSection): boolean {
+    if (this.drawZone !== null) return true;
     const picked = this.selectedElements();
     return picked.length > 0 && picked.every((e) => e.group === `structure` && (e.type === `line` || e.type === `arrow`));
   }
@@ -434,6 +434,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     this.toolButton(structure, `hand`, `hand`, t(`Main : déplacer la page`));
     this.button(structure, `download`, t(`Exporter`), () => this.openExport());
     const draw = bar.createDiv({ cls: `sketchnote-draw-buttons` });
+    this.paletteButton = this.button(draw, `palette`, t(`Fenêtre des réglages : l'ouvrir ou la fermer`), () => this.togglePanel());
     this.button(draw, `arrow-left`, t(`Retour à la structure`), () => this.leaveZone());
     this.wholeButton = this.button(draw, `scan`, t(`Voir toute la page`), () => this.toggleWhole());
   }

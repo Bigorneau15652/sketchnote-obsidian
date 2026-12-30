@@ -102,9 +102,14 @@ test(`les bordures et les coins changent le dessin d'une forme`, () => {
   assert.ok(filled.length > 0 && filled.every((p) => p.outline !== true));
   // Rounded corners make a path of curves.
   const round = elementPaths({ ...base, radius: 20 } as StrokedElement).pieces;
-  assert.ok(round.length > 0 && round.some((p) => p.d.includes(`C`)));
+  // Rounded: the line never reaches the corner of the box, and has more points than a sharp one.
+  const sharp = elementPaths({ ...base, radius: 0 } as StrokedElement).pieces.filter((p) => p.outline === true)[0].d;
+  const curved = round.filter((p) => p.outline === true)[0].d;
+  const corner = /[ML]0,0(?=[LZ])/;
+  assert.ok(corner.test(sharp) && !corner.test(curved), `the corner is cut`);
+  assert.ok(curved.split(`L`).length > sharp.split(`L`).length);
   // A dashed line gets a dash pattern on its outline only; a dotted one gets dots.
-  const dashed = elementPaths({ ...base, lineStyle: `dashed`, fill: `#ff0000`, fillStyle: `hachure` } as StrokedElement).pieces;
+  const dashed = elementPaths({ ...base, lineStyle: `dashed`, fill: `#ff0000`, fillStyle: `hachure-wide` } as StrokedElement).pieces;
   assert.ok(dashed.filter((p) => p.outline === true).every((p) => typeof p.dash === `string`));
   assert.ok(dashed.filter((p) => p.outline !== true).every((p) => p.dash === undefined));
   const dotted = elementPaths({ ...base, lineStyle: `dotted` } as StrokedElement).pieces;

@@ -16,8 +16,12 @@ import { DEFAULT_SOLID_COLOR, readSolid, SOLID_VB, SolidData, solidShapes } from
 
 export type Point = [number, number];
 // How a fill is drawn: solid, with hatching lines, with dots or with a grid (crossed hatching).
-export type FillStyle = `solid` | `hachure` | `dots` | `grid`;
-export const FILL_STYLES: FillStyle[] = [`solid`, `hachure`, `dots`, `grid`];
+export type FillStyle = `solid` | `hachure` | `hachure-wide` | `dots` | `grid`;
+// The limits of the spacing of the strokes of a pattern (1 is the usual one).
+export const MIN_FILL_SPACING = 0.5;
+export const MAX_FILL_SPACING = 2.5;
+
+export const FILL_STYLES: FillStyle[] = [`solid`, `hachure`, `hachure-wide`, `dots`, `grid`];
 // The shape at an end of an arrow: nothing, an open arrow head, a filled triangle, a dot, a bar, a diamond or the feathers of the tail of an arrow.
 export type Head = `none` | `arrow` | `triangle` | `dot` | `bar` | `diamond` | `feather`;
 export const HEADS: Head[] = [`none`, `arrow`, `triangle`, `dot`, `bar`, `diamond`, `feather`];
@@ -106,6 +110,8 @@ interface Fills {
   fillOpacity?: number;
   // The imperfection of the colouring of a solid fill, from 0 to MAX_ROUGHNESS (the line keeps its own `roughness`). Missing in older drawings: the `roughness` of the shape is used then.
   fillRoughness?: number;
+  // The distance between the strokes of a pattern, as a part of the usual one (1 when absent).
+  fillSpacing?: number;
 }
 
 export interface LineElement extends BaseElement, Strokes, Fills {
@@ -462,8 +468,12 @@ function readGroups(value: unknown): string[] | undefined | null {
 }
 
 // Reads the optional fill fields. Returns null when a field is present and wrong.
-function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number } | null {
-  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number } = {};
+function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number } | null {
+  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number } = {};
+  if (value.fillSpacing !== undefined) {
+    if (typeof value.fillSpacing !== `number` || !Number.isFinite(value.fillSpacing) || value.fillSpacing < MIN_FILL_SPACING || value.fillSpacing > MAX_FILL_SPACING) return null;
+    out.fillSpacing = value.fillSpacing;
+  }
   if (value.fillRoughness !== undefined) {
     if (typeof value.fillRoughness !== `number` || !Number.isFinite(value.fillRoughness) || value.fillRoughness < 0 || value.fillRoughness > MAX_ROUGHNESS) return null;
     out.fillRoughness = value.fillRoughness;

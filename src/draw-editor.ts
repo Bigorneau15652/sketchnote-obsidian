@@ -21,7 +21,7 @@ import { DrawFunction, drawFunctions, DrawFunctionId, functionOfTool, railItems 
 import { swatchBackground } from "./swatches";
 import { toHex6 } from "./page-background";
 import { BORDER_KINDS, BorderKind, CORNER_RADII, effectFields, SHADOW_MAX_BLUR, SHADOW_MAX_DISTANCE } from "./effects";
-import { ArrowElement, IconElement, ImageElement, MAX_ROUGHNESS, Head, HEADS, LineElement, Point, SketchElement, TextElement } from "./elements";
+import { ArrowElement, IconElement, ImageElement, MAX_ROUGHNESS, Head, HEADS, LineElement, Point, SketchElement, TextElement, FILL_STYLES, FillStyle } from "./elements";
 import { fontStack } from "./fonts";
 import { openTextEditor } from "./text-editor";
 import { refitText, wrapLines } from "./text-layout";
@@ -35,12 +35,16 @@ import { allLocked, isLocked } from "./lock";
 import { MAX_REGULARITY } from "./tidy";
 import { WARP_KINDS, WarpKind } from "./text-warp";
 import { PluginApi } from "./plugin-api";
-import { FIELD_KINDS, presetValues } from "./field-values";
-import { valueField } from "./value-field";
+import { FIELD_KINDS } from "./field-values";
+import { PanelState, PanelWindow, sliderRow } from "./panel-window";
+import { brushName } from "./brush-names";
+import { defaultsPatch, ToolMemory } from "./tool-memory";
+import { PanelKind, panelTitle } from "./panel-title";
 import { firstFreePath } from "./free-path";
 import { LibraryModal, SaveDrawingModal } from "./library-modal";
 import { drawingFromSelection, libraryElements, libraryName, libraryPath, PLACE_SHARE, placeDrawing } from "./library-file";
 import { serializeSketchdraw, SketchdrawDoc } from "./drawing-file";
+import { isSafeColor } from "./color";
 import { svgEl } from "./svg";
 import { lightAt, lightPointOf } from "./light-pad";
 import { applyStyleToIds, brushDefaultsPatch, cleanPatch, defaultStyle, MAX_WIDTH, MIN_WIDTH, StylePatch, styleOf, TEXT_SIZES, ToolStyle } from "./style";
@@ -66,6 +70,9 @@ import { BUBBLE_FORMS, BubbleForm, FESTOON_FORMS, FestoonForm, ShapeForm } from 
 // The longest side of the picture of an emoji when it is put on a drawing (it can be enlarged afterwards).
 const EMOJI_SIDE = 72;
 
+// The widths of line that have a button in the window of the properties (the others are set with the slider).
+const WIDTH_CHOICES = [1, 3, 5, 9, 16];
+
 // Returns the name of a distortion of the texts in the language of the user.
 function warpName(kind: WarpKind | `none`): string {
   const names: Record<WarpKind | `none`, string> = { none: t(`Sans déformation`), arc: t(`Arc`), wave: t(`Vague`), slant: t(`Inclinaison`), perspective: t(`Perspective`), bulge: t(`Bombé`) };
@@ -74,30 +81,6 @@ function warpName(kind: WarpKind | `none`): string {
 
 // A number that makes the identifiers of the filters of the pictograms different.
 let previewCount = 0;
-
-// Returns the name of a brush in the language of the user.
-function brushName(brush: BrushKind): string {
-  const names: Record<BrushKind, string> = {
-    round: t(`Pinceau rond`),
-    soft: t(`Pinceau rond souple`),
-    pencil: t(`Crayon à grain`),
-    felt: t(`Feutre`),
-    square: t(`Marqueur carré`),
-    ink: t(`Stylo encre BD`),
-    nib: t(`Plume de calligraphie`),
-    lino: t(`Pointe de linogravure`),
-    airbrush: t(`Aérographe`),
-    aerosol: t(`Aérosol`),
-    watercolor: t(`Aquarelle`),
-    gouache: t(`Gouache`),
-    oil: t(`Huile`),
-    drybrush: t(`Brosse sèche`),
-    chalk: t(`Craie`),
-    pastel: t(`Pastel`),
-    charcoal: t(`Fusain`),
-  };
-  return names[brush];
-}
 
 // The settings that the panel offers for the brushes: their name, their help, the range and the step of their slider (in percent, or in degrees for the rotation).
 const BRUSH_SLIDERS: { param: BrushParam; field: `flow` | `hardness` | `spacing` | `form` | `brushAngle` | `grain` | `dynamics`; min: number; max: number; step: number; scale: number }[] = [
@@ -385,7 +368,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected editLabel(shape: LabeledShape): void {
     if (!this.svg) return;
     this.finishEditor?.();
-    const base = this.style ?? this.currentStyle();
+    const base = this.toolStyleFor(`text`);
     const label = shape.label;
     const font = label ? label.font : base.font;
     const size = label ? label.size : base.fontSize;
@@ -416,7 +399,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected editLineLabel(line: LineElement | ArrowElement): void {
     if (!this.svg) return;
     this.finishEditor?.();
-    const base = this.style ?? this.currentStyle();
+    const base = this.toolStyleFor(`text`);
     const label = line.label;
     const font = label ? label.font : base.font;
     const size = label ? label.size : base.fontSize;
@@ -748,7 +731,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   // Adds a field of the solid (the light, the contrast, the depth): a number with its pictogram, for the selected solid or for the next one.
   private solidField(parent: HTMLElement, icon: string, help: string, key: `contrast` | `depth`, step: number, unit: string): void {
     const limits = SOLID_LIMITS[key];
-    const field = valueField({ parent, icon, tooltip: help, min: limits.min, max: limits.max, step, unit, presets: presetValues(limits.min, limits.max, step), stepButtons: true, onChange: (v) => this.changeSolids({ [key]: v }) });
+    const field = sliderRow({ parent, label: key === `contrast` ? t(`Contraste`) : t(`Profondeur`), help, min: limits.min, max: limits.max, step, unit, onDone: () => this.contentEl.focus({ preventScroll: true }), onChange: (v) => this.changeSolids({ [key]: v }) });
+    void icon;
     this.sliders.push({ wrap: field.el, set: (v) => field.set(v), read: () => this.currentSolid()[key] });
   }
 
@@ -890,7 +874,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.portraitWindow?.close();
     if (!this.style) return;
     const seed = edit?.seed ?? this.newSeed();
-    const ink = edit?.stroke ?? this.style.stroke;
+    const ink = edit?.stroke ?? this.toolStyleFor(``).stroke;
     const window = new PortraitWindow({
       parent: this.contentEl,
       initial: edit?.portrait ?? DrawEditor.lastPortrait,
@@ -926,7 +910,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom;
       cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom;
     }
-    const made = portraitElement(data, [cx, cy], DEFAULT_PORTRAIT_SIZE, { stroke: this.style.stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
+    const made = portraitElement(data, [cx, cy], DEFAULT_PORTRAIT_SIZE, { stroke: this.toolStyleFor(``).stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
     this.selected = new Set([made.id]);
     this.tool = `select`;
     this.commitElements([...elements, made]);
@@ -949,7 +933,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.portraitWindow?.close();
     if (!this.style) return;
     const seed = edit?.seed ?? this.newSeed();
-    const ink = edit?.stroke ?? this.style.stroke;
+    const ink = edit?.stroke ?? this.toolStyleFor(``).stroke;
     const window = new FigureWindow({
       parent: this.contentEl,
       initial: edit?.figure ?? DrawEditor.lastFigure,
@@ -985,7 +969,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom;
       cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom;
     }
-    const made = figureElementOf(data, pose, [cx, cy], DEFAULT_FIGURE_SIZE, { stroke: this.style.stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
+    const made = figureElementOf(data, pose, [cx, cy], DEFAULT_FIGURE_SIZE, { stroke: this.toolStyleFor(``).stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
     this.selected = new Set([made.id]);
     this.tool = `select`;
     this.commitElements([...elements, made]);
@@ -1089,10 +1073,6 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected lastTool: Tool = `select`;
   protected unsubscribeSettings: (() => void) | null = null;
 
-  protected selectionActionsInBar(): boolean {
-    return false;
-  }
-
   protected exportInBar(): boolean {
     return false;
   }
@@ -1123,54 +1103,73 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       else if (emojiClusters(copied) !== null) void this.insertEmojis(copied);
       else void this.pasteClipboard();
     }, true);
-    // The floating menu of the brushes goes away as soon as a stroke is started on the drawing, so that it never hides what is drawn.
-    this.registerDomEvent(this.contentEl, `pointerdown`, (e: PointerEvent) => {
-      const target = e.target;
-      if (this.tool !== `pen` || !this.flyout || !(target instanceof Node) || this.flyout.contains(target) || !(this.svg?.contains(target) ?? false)) return;
-      this.flyoutHidden = true;
-      this.syncFlyout();
-    }, true);
     this.contentEl.addClass(`sketchdraw-has-flyout`);
     this.rail = main.createDiv({ cls: `sketchdraw-rail` });
-    // The bottom row: the menu on the left (it scrolls sideways like a ribbon when the window is narrow) and the bar of the undo and the zoom on the right, which never moves. When the
-    // row is too narrow the bar goes under the menu. With the setting of the top, the menu is above the drawing and the row holds the bar only.
+    // The bottom row holds the bar of the undo and the zoom; the properties are in a window that floats over the drawing and can be moved, folded or closed.
     const footer = createDiv({ cls: `sketchdraw-footer` });
     this.footer = footer;
     main.after(footer);
     this.mainEl = main;
-    const context = createDiv({ cls: `sketchdraw-context` });
-    this.context = context;
-    this.placeContext(main);
-    // The wheel moves the menu sideways (a menu that is wider than the window).
-    this.registerDomEvent(context, `wheel`, (e: WheelEvent) => {
-      if (context.scrollWidth <= context.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      context.scrollLeft += e.deltaY;
+    this.panel = new PanelWindow(main, {
+      state: () => this.panelState(),
+      save: (patch) => this.savePanel(patch),
+      foldLabel: () => t(`Replier ou déplier la fenêtre des réglages`),
+      closeLabel: () => t(`Fermer la fenêtre des réglages (le bouton palette la rouvre)`),
+      dragLabel: () => t(`Fenêtre des réglages : tirez ce bandeau pour la déplacer`),
+      pinLabel: () => t(`Accrocher la fenêtre en bas à gauche, ou la détacher`),
     });
+    this.context = this.panel.body;
     this.buildContext();
     this.renderRail();
     this.unsubscribeFonts = this.api.fonts.onChange(() => this.refreshFontList());
-    // A change of the settings of the buttons draws the column again and moves the menu.
+    // A change of the settings draws the column again and puts the window of the properties back at its place.
     this.unsubscribeSettings = this.api.onSettings(() => {
       if (this.rail && this.context) {
-        this.placeContext(this.mainEl ?? main);
         this.renderRail();
         this.syncPanel();
+        this.panel?.apply();
       }
     });
   }
 
-  // Puts the menu above or under the drawing, as the settings say.
-  protected placeContext(main: HTMLElement): void {
-    const context = this.context;
-    const footer = this.footer;
-    if (!context || !footer) return;
-    const top = this.api.settings().contextPosition === `top`;
-    if (top) main.parentElement?.insertBefore(context, main);
-    else footer.insertBefore(context, footer.firstChild);
-    context.toggleClass(`is-top`, top);
+  // The place and the state of the window of the properties, as the settings keep them.
+  private panelState(): PanelState {
+    const s = this.api.settings();
+    return { left: s.panelLeft, top: s.panelTop, closed: s.panelClosed, folded: s.panelFolded, docked: s.panelDocked };
   }
 
+  private savePanel(patch: Partial<PanelState>): void {
+    void this.api.updateSettings({
+      ...(patch.left !== undefined ? { panelLeft: patch.left } : {}),
+      ...(patch.top !== undefined ? { panelTop: patch.top } : {}),
+      ...(patch.closed !== undefined ? { panelClosed: patch.closed } : {}),
+      ...(patch.folded !== undefined ? { panelFolded: patch.folded } : {}),
+      ...(patch.docked !== undefined ? { panelDocked: patch.docked } : {}),
+    });
+  }
+
+  // The palette button of the bar: closes the window of the properties, or opens it again.
+  protected togglePanel(): void {
+    const closed = this.api.settings().panelClosed;
+    this.savePanel({ closed: !closed });
+    this.panel?.apply();
+    this.syncPaletteButton();
+    if (closed && this.panel && !this.panel.isOpen()) new Notice(t(`Choisissez un outil ou un objet : la fenêtre des réglages apparaît.`));
+  }
+
+  protected paletteButton: HTMLElement | null = null;
+
+  private syncPaletteButton(): void {
+    this.paletteButton?.toggleClass(`is-active`, this.api.settings().panelClosed !== true);
+  }
+
+  // The window stays inside the view when the view changes size.
+  onResize(): void {
+    super.onResize();
+    this.panel?.place();
+  }
+
+  protected panel: PanelWindow | null = null;
   protected footer: HTMLElement | null = null;
   // The opacity of the effects: it is hidden while the brush is shown, which has its own.
   protected opacityBox: HTMLElement | null = null;
@@ -1237,7 +1236,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       button.toggleClass(`is-active`, this.activeFn === fn.id);
       button.addEventListener(`click`, () => {
         // A second click on the active button of a function that has forms closes or opens its floating menu.
-        if ((variants || fn.id === `pen`) && this.activeFn === fn.id && this.tool === fn.tools[0]) {
+        if (variants && this.activeFn === fn.id && this.tool === fn.tools[0]) {
           this.flyoutHidden = !this.flyoutHidden;
           this.syncFlyout();
           this.contentEl.focus({ preventScroll: true });
@@ -1298,7 +1297,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
 
   // The style of the tool itself (the one of the next elements), not the one of the selection.
   protected toolStyle(): ToolStyle {
-    return this.style ?? defaultStyle(`#000000`);
+    return this.toolStyleFor(this.tool);
   }
 
   // The forms that a function offers in its floating menu (bubble, festoon, point and eraser), or null for a function that has none.
@@ -1345,10 +1344,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     }
     this.flyout?.remove();
     this.flyout = null;
-    if (this.activeFn === `pen`) {
-      this.syncBrushFlyout();
-      return;
-    }
+    this.syncBrushWindow();
+    if (this.activeFn === `pen`) return;
     const variants = this.variantsOf(this.activeFn);
     const fn = drawFunctions().find((f) => f.id === this.activeFn);
     const rail = this.rail;
@@ -1381,18 +1378,33 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.dragFlyout(handle, box);
   }
 
-  // Shows the floating menu of the brushes while the pen is the tool: each brush as a stroke drawn with it, in the colour that is chosen, with its name; the brush in use is lit. It can be
-  // moved by its top bar, and a second click on the button of the pen closes it.
-  protected syncBrushFlyout(): void {
-    const fn = drawFunctions().find((f) => f.id === `pen`);
-    const rail = this.rail;
-    if (!fn || this.flyoutHidden || !rail || this.tool !== `pen`) return;
-    const anchor = Array.from(rail.querySelectorAll<HTMLElement>(`.sketchdraw-rail-button`)).find((b) => b.dataset.fn === `pen`);
-    if (!anchor || anchor.offsetParent === null) return;
+  // The list of the brushes is a window of its own, opened and closed by the button of the brush in the window of the settings: each brush as a stroke drawn with it, in the colour that
+  // is chosen, with its name; the brush in use is lit. It opens at the right of the window of the settings and can be moved. A click takes a brush, a double click takes it and closes
+  // the list, like its cross.
+  private static brushOpen = false;
+  private brushBox: HTMLElement | null = null;
+  private brushPos: { left: number; top: number } | null = null;
+
+  protected syncBrushWindow(): void {
+    const wanted = DrawEditor.brushOpen && this.tool === `pen`;
+    if (!wanted) {
+      this.brushBox?.remove();
+      this.brushBox = null;
+      return;
+    }
+    if (this.brushBox?.isConnected) {
+      this.refreshBrushFlyout();
+      return;
+    }
     const box = this.contentEl.createDiv({ cls: `sketchdraw-flyout sketchdraw-brush-flyout` });
-    this.flyout = box;
-    const handle = box.createDiv({ cls: `sketchdraw-flyout-handle` });
-    handle.setAttribute(`aria-label`, t(`Pinceau`));
+    this.brushBox = box;
+    const handle = box.createDiv({ cls: `sketchdraw-brush-head` });
+    handle.createSpan({ text: t(`Pinceaux`) });
+    const close = handle.createEl(`button`, { cls: `sketchdraw-window-button` });
+    setIcon(close, `x`);
+    close.setAttribute(`aria-label`, t(`Fermer la liste des pinceaux`));
+    close.addEventListener(`pointerdown`, (e) => e.stopPropagation());
+    close.addEventListener(`click`, () => this.closeBrushes());
     const list = box.createDiv({ cls: `sketchdraw-brush-flyout-list` });
     for (const brush of BRUSH_KINDS) {
       const row = list.createEl(`button`, { cls: `sketchdraw-brush-row` });
@@ -1402,25 +1414,33 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       row.setAttribute(`aria-label`, brushName(brush));
       row.addEventListener(`click`, () => {
         this.change({ brush });
-        // The menu of the brushes closes once a brush is chosen, so that it does not hide the drawing: the button of the pen or the one of the menu of the bottom opens it again.
-        this.flyoutHidden = true;
-        this.syncFlyout();
         this.contentEl.focus({ preventScroll: true });
       });
+      row.addEventListener(`dblclick`, () => this.closeBrushes());
     }
     this.refreshBrushFlyout();
     const host = this.contentEl.getBoundingClientRect();
-    const a = anchor.getBoundingClientRect();
-    const pos = this.flyoutPos ?? { left: rail.getBoundingClientRect().left - host.left - box.offsetWidth - 4, top: a.top - host.top - 4 };
+    const panel = this.panel?.isOpen() ? this.panel.el.getBoundingClientRect() : null;
+    // At the right of the window of the settings, their bottom edges level.
+    const usual = panel ? { left: panel.right - host.left + 8, top: panel.bottom - host.top - box.offsetHeight } : { left: 10, top: host.height - box.offsetHeight - 60 };
+    const pos = this.brushPos ?? usual;
     this.placeFlyout(box, pos.left, pos.top);
-    this.dragFlyout(handle, box);
+    this.dragFlyout(handle, box, (left, top) => {
+      this.brushPos = { left, top };
+    });
   }
 
-  // Lights the brush in use in the floating menu of the brushes, and gives the strokes the colour that is chosen.
+  private closeBrushes(): void {
+    DrawEditor.brushOpen = false;
+    this.syncFlyout();
+    this.contentEl.focus({ preventScroll: true });
+  }
+
+  // Lights the brush in use in the list of the brushes, and gives the strokes the colour that is chosen.
   protected refreshBrushFlyout(): void {
-    if (!this.flyout || !this.flyout.classList.contains(`sketchdraw-brush-flyout`)) return;
+    if (!this.brushBox) return;
     const s = this.currentStyle();
-    for (const row of Array.from(this.flyout.querySelectorAll<HTMLElement>(`.sketchdraw-brush-row`))) {
+    for (const row of Array.from(this.brushBox.querySelectorAll<HTMLElement>(`.sketchdraw-brush-row`))) {
       row.toggleClass(`is-active`, row.dataset.brush === s.brush);
       row.style.color = s.stroke;
     }
@@ -1524,8 +1544,6 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected buildProps(props: HTMLElement): void {
     this.panelButtons.length = 0;
     this.sections.length = 0;
-    this.compartments.length = 0;
-
     // The Point tool and the eraser: only the sizes are here, the shape of the point and the tip of the eraser are chosen in the floating menu of their button.
     const stampSec = this.section(props, `stamp`);
     this.sectionIcon(stampSec, `sketchnote-stamp-star`, t(`Forme du point`));
@@ -1537,101 +1555,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.slider(eraserSec, t(`Taille`), t(`Taille de la gomme`), MIN_ERASE_SIZE, 120, 1, (st) => st.eraseSize, (v) => ({ eraseSize: v }));
     this.slider(eraserSec, t(`Densité`), t(`Densité : de un effacement léger à un effacement complet`), 10, 100, 5, (st) => Math.round(st.eraseDensity * 100), (v) => ({ eraseDensity: v / 100 }));
 
-    // The compartment of the colours: on its first row the round swatch of the border, the one of the fill and the three types of line (a click on the type that is on takes the border
-    // away from a shape); under it, one thin slider of transparency. Each swatch opens the window of the colours.
-    const compartment = props.createDiv({ cls: `sketchdraw-compartment` });
-    this.compartments.push({ el: compartment, names: [`colour`, `fill`, `dash`, `transparency`] });
-    const topRow = compartment.createDiv({ cls: `sketchdraw-compartment-row` });
-    const colour = this.section(topRow, `colour`);
-    this.sectionIcon(colour, `pencil-line`, t(`Couleur de la bordure`));
-    this.strokePastille = this.pastille(colour, t(`Couleur de la bordure`), () => this.openStrokeColor());
-
-    const fillSec = this.section(topRow, `fill`);
-    this.sectionIcon(fillSec, `paint-bucket`, t(`Remplissage`));
-    this.fillPastille = this.pastille(fillSec, t(`Couleur du remplissage`), () => this.openFillColor());
-
-    const transparencySec = this.section(topRow, `transparency`);
-    this.sectionIcon(transparencySec, `sketchnote-opacity`, t(`Transparence`));
-    // 0 is opaque. For a shape it is the transparency of the fill (the border stays sharp), for anything else the transparency of the whole element.
-    this.thinSlider(transparencySec, t(`Transparence`), 0, 100, 5, (s) => Math.round((s.transparency * 100) / 5) * 5, (v) => ({ transparency: v / 100 }));
-
-    const dashSec = this.section(topRow, `dash`);
-    this.sectionIcon(dashSec, `sketchnote-line-dashed`, t(`Type de trait`));
-    const dashes = dashSec.createDiv({ cls: `sketchdraw-row` });
-    this.panelButton(dashes, `sketchnote-line-solid`, t(`Trait continu`), (s) => s.border !== `none` && s.lineStyle === `solid`, () => this.chooseLine(`solid`));
-    this.panelButton(dashes, `sketchnote-line-dashed`, t(`Tirets`), (s) => s.border !== `none` && s.lineStyle === `dashed`, () => this.chooseLine(`dashed`));
-    this.panelButton(dashes, `sketchnote-line-dotted`, t(`Pointillés`), (s) => s.border !== `none` && s.lineStyle === `dotted`, () => this.chooseLine(`dotted`));
-
-    // The brush of the pen: one menu, then how much paint it puts and, for the nib, its angle. The thickness is the one of every line.
-    const brushSec = this.section(props, `brush`);
-    this.sectionIcon(brushSec, `paintbrush`, t(`Pinceau`));
-    // Opens or closes the floating menu of the brushes, to change brush without going back to the button of the pen.
-    this.panelButton(brushSec, `palette`, t(`Choisir un autre pinceau : ouvre ou ferme la liste des pinceaux`), () => this.flyout !== null, () => {
-      this.flyoutHidden = !this.flyoutHidden;
-      this.syncFlyout();
-    });
-    for (const def of BRUSH_SLIDERS) {
-      this.slider(brushSec, brushSliderShort(def.param), brushSliderLabel(def.param), def.min, def.max, def.step, (s) => Math.round(s[def.field] * def.scale), (v) => ({ [def.field]: v / def.scale }), (s) => BRUSH_DEFS[s.brush].params.includes(def.param));
-    }
-    // Everything that makes the brush is in this one group: the thickness, the regularity and the opacity are here too, in the same order as the other sliders (the groups of the thickness,
-    // of the regularity and of the opacity are left out while the brush is shown).
-    this.slider(brushSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }));
-    this.slider(brushSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }));
-    this.slider(brushSec, t(`Opacité`), t(`Opacité de l'élément`), 5, 100, 5, (s) => Math.round(s.opacity * 100), (v) => ({ opacity: v / 100 }));
-
-    const widthSec = this.section(props, `width`);
-    this.sectionIcon(widthSec, `sketchnote-width-medium`, t(`Épaisseur`));
-    this.slider(widthSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }));
-
-    const lookSec = this.section(props, `look`);
-    this.sectionIcon(lookSec, `brush`, t(`Style à main levée`));
-    // From 0 (a clean line) to the most imperfect: the more it is, the less straight the lines are.
-    this.slider(lookSec, t(`Imperfection`), t(`Imperfection du tracé : 0 pour un trait net`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.roughness * 10), (v) => ({ roughness: v / 10 }));
-    // The colouring of a solid fill has its own imperfection: flat up to 3, then more and more white between the strokes.
-    this.slider(lookSec, t(`Coloriage`), t(`Imperfection du coloriage : plein de 0 à 3, puis de plus en plus de blanc entre les traits`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.fillRoughness * 10), (v) => ({ fillRoughness: v / 10 }), (s) => s.fill !== null && s.fillStyle === `solid`);
-
-    // The pen: from a stroke as drawn (0) to the clean shape it was meant to be (a line, a circle, a rectangle, a triangle). It is the only choice made before drawing that is kept.
-    const regularSec = this.section(props, `regularity`);
-    this.sectionIcon(regularSec, `pencil-ruler`, t(`Régularité du tracé`));
-    this.slider(regularSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }));
-
-    // The border of the shapes: one drop-down menu, then the corners of a rectangle.
-    const borderSec = this.section(props, `border`);
-    this.sectionIcon(borderSec, `sketchnote-border-double`, t(`Bordure`));
-    const borderRow = borderSec.createDiv({ cls: `sketchdraw-row` });
-    this.dropdown(borderRow, t(`Bordure`), BORDER_KINDS, (v) => `sketchnote-border-${v}`, borderName, (s) => s.border, (v) => ({ border: v }), true);
-    const cornerSec = this.section(props, `corners`);
-    this.sectionIcon(cornerSec, `sketchnote-corner-round`, t(`Coins`));
-    const corners = cornerSec.createDiv({ cls: `sketchdraw-row` });
-    this.panelButton(corners, `sketchnote-corner-square`, t(`Coins carrés`), (s) => s.radius === 0, () => this.change({ radius: CORNER_RADII.square }));
-    this.panelButton(corners, `sketchnote-corner-slight`, t(`Coins légèrement arrondis`), (s) => s.radius > 0 && s.radius <= 20, () => this.change({ radius: CORNER_RADII.slight }));
-    this.panelButton(corners, `sketchnote-corner-round`, t(`Coins arrondis`), (s) => s.radius > 20 && s.radius <= 100, () => this.change({ radius: CORNER_RADII.round }));
-    this.panelButton(corners, `sketchnote-corner-pill`, t(`Coins très arrondis`), (s) => s.radius > 100, () => this.change({ radius: CORNER_RADII.pill }));
-
-    // Sections shown only for lines and arrows: the edges, then the head at each end of an arrow.
-    const edgeSec = this.section(props, `edges`);
-    this.sectionIcon(edgeSec, `sketchnote-edge-round`, t(`Bords`));
-    const edges = edgeSec.createDiv({ cls: `sketchdraw-row` });
-    this.panelButton(edges, `sketchnote-edge-sharp`, t(`Bords droits`), (s) => !s.rounded, () => this.change({ rounded: false }));
-    this.panelButton(edges, `sketchnote-edge-round`, t(`Bords arrondis`), (s) => s.rounded, () => this.change({ rounded: true }));
-    // The heads: one drop-down menu for each end, each one showing the head that is chosen and listing the six shapes.
-    // The taper of lines and arrows: from a line of constant width to one that is as wide as set at its start and ends in a point (the tip of an arrow).
-    const taperSec = this.section(props, `taper`);
-    this.sectionIcon(taperSec, `sketchnote-taper`, t(`Fuselage`));
-    this.slider(taperSec, t(`Fuselage`), t(`Fuselage : de pas fuselé à fin au bout de la flèche`), 0, 100, 1, (s) => Math.round(s.taper * 100), (v) => ({ taper: v / 100 }));
-    const headSec = this.section(props, `heads`);
-    this.sectionIcon(headSec, `sketchnote-head-arrow`, t(`Pointes`));
-    const headRow = headSec.createDiv({ cls: `sketchdraw-row` });
-    this.dropdown(headRow, t(`Pointe au début`), HEADS, (v) => headIcon(`start`, v), headName, (s) => s.startHead, (v) => ({ startHead: v }));
-    this.dropdown(headRow, t(`Pointe à la fin`), HEADS, (v) => headIcon(`end`, v), headName, (s) => s.endHead, (v) => ({ endHead: v }));
-    // How the heads that have an inside are drawn: outline only, filled with no border, or filled with a border (the fill is the colour of the fill of the arrow).
-    this.panelButton(headRow, `sketchnote-head-look-outline`, t(`Pointe en contour seul`), (s) => s.headLook === `outline`, () => this.change({ headLook: `outline` }));
-    this.panelButton(headRow, `sketchnote-head-look-solid`, t(`Pointe pleine, sans bordure`), (s) => s.headLook === `solid`, () => this.change({ headLook: `solid` }));
-    this.panelButton(headRow, `sketchnote-head-look-bordered`, t(`Pointe pleine avec bordure`), (s) => s.headLook === `bordered`, () => this.change({ headLook: `bordered` }));
-
     // The section of the texts: the font (a list, each name written in its own font), the size and the alignment.
     const textSec = this.section(props, `text`);
-    this.sectionIcon(textSec, `type`, t(`Police`));
+    this.sectionIcon(textSec, `type`, t(`Police, taille et alignement`));
     const select = textSec.createEl(`select`, { cls: `dropdown sketchdraw-font` });
     select.setAttribute(`aria-label`, t(`Police`));
     select.addEventListener(`change`, () => this.change({ font: select.value }));
@@ -1653,33 +1579,6 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.iconName = iconSec.createDiv({ cls: `sketchdraw-slider-label` });
     // A button that turns the icon into strokes: it opens the warning first, and does nothing when the user cancels.
     this.panelButton(iconSec, `pen-line`, t(`Transformer en traits`), () => false, () => this.strokesFromIcons(() => undefined));
-
-    // A solid (a cube, a sphere...): where the light comes from, how different the faces are and how deep the solid is.
-    const solidSec = this.section(props, `solid`);
-    this.sectionIcon(solidSec, `box`, t(`Solide`));
-    this.lightPad(solidSec, t(`Éclairage : déplacez la croix pour choisir d'où vient la lumière : au centre elle vient de face (Maj pour des pas de 15 degrés)`), () => [this.currentSolid().light, this.currentSolid().lightReach]);
-    this.solidField(solidSec, `sun-moon`, t(`Contraste entre les faces, de 0 (toutes pareilles) à 100`), `contrast`, 5, ` %`);
-    this.solidField(solidSec, `layers`, t(`Profondeur du solide`), `depth`, 5, ` %`);
-
-    // A shape that was deformed with Ctrl: a button puts it back as it was (the same box, the usual outline).
-    const deformSec = this.section(props, `deform`);
-    this.sectionIcon(deformSec, `shapes`, t(`Forme déformée`));
-    this.panelButton(deformSec, `rotate-ccw`, t(`Rétablir la forme d'origine`), () => false, () => this.restoreShapes());
-
-    // A free shape: its corners can be angular or rounded, all together or some points only (the points are chosen in the edition of the points).
-    const smoothSec = this.section(props, `smooth`);
-    this.sectionIcon(smoothSec, `spline`, t(`Angles`));
-    const smoothRow = smoothSec.createDiv({ cls: `sketchdraw-row` });
-    this.panelButton(smoothRow, `spline`, t(`Tout arrondir : tous les points de la forme deviennent des courbes`), () => false, () => this.roundShapes(true, false));
-    this.panelButton(smoothRow, `square`, t(`Tout rendre anguleux : tous les points de la forme redeviennent des angles`), () => false, () => this.roundShapes(false, false));
-    const pointRow = smoothSec.createDiv({ cls: `sketchdraw-row` });
-    this.panelButton(pointRow, `circle-dot`, t(`Arrondir le point choisi : double-cliquez sur la forme, cliquez sur un point (Maj pour plusieurs) puis sur ce bouton`), () => false, () => this.roundShapes(true, true));
-    this.panelButton(pointRow, `diamond`, t(`Rendre le point choisi anguleux`), () => false, () => this.roundShapes(false, true));
-
-    // Lines that are the strokes of an outline (for instance a picture turned into lines): a button joins the ones that touch and closes them into a free shape that can be filled.
-    const outlineSec = this.section(props, `outline`);
-    this.sectionIcon(outlineSec, `sketchnote-freeshape`, t(`Contour`));
-    this.panelButton(outlineSec, `sketchnote-freeshape`, t(`Fermer en forme libre : relie les traits sélectionnés qui se touchent et ferme le contour, pour pouvoir le remplir`), () => false, () => this.closeOutlines());
 
     // A picture: its file name, the crop mode (the handles cut the sides instead of stretching), the crop to undo and another file for the same picture.
     const imageSec = this.section(props, `image`);
@@ -1703,38 +1602,208 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     });
     other.addClass(`sketchdraw-chip`);
 
+    // A solid (a cube, a sphere...): where the light comes from, how different the faces are and how deep the solid is.
+    const solidSec = this.section(props, `solid`);
+    this.sectionIcon(solidSec, `box`, t(`Solide`));
+    this.lightPad(solidSec, t(`Éclairage : déplacez la croix pour choisir d'où vient la lumière : au centre elle vient de face (Maj pour des pas de 15 degrés)`), () => [this.currentSolid().light, this.currentSolid().lightReach]);
+    this.solidField(solidSec, `sun-moon`, t(`Contraste entre les faces, de 0 (toutes pareilles) à 100`), `contrast`, 5, ` %`);
+    this.solidField(solidSec, `layers`, t(`Profondeur du solide`), `depth`, 5, ` %`);
+
+    // The colours: a row for the line and a row for the fill, each with the colours of the palette of the page and the colour of the object (that opens the window of the colours).
+    const colour = this.section(props, `colour`);
+    const colourLabel = this.sectionIcon(colour, `pencil-line`, t(`Couleur`));
+    const outlineTitle = this.heading(colour, t(`Contour`));
+    this.colourRow(colour, `stroke`);
+    this.syncers.push(() => {
+      const kinds = panelKinds(this.tool, this.selectedElements());
+      const textOnly = kinds.size > 0 && [...kinds].every((k) => k === `text` || k === `free-text`);
+      colourLabel?.setText(textOnly ? t(`Couleur du texte`) : t(`Couleur`));
+      outlineTitle.toggleClass(`sketchdraw-hidden`, textOnly);
+    });
+
+    // The brush of the pen: one menu, then how much paint it puts and, for the nib, its angle. The thickness is the one of every line.
+    const brushSec = this.section(props, `brush`);
+    this.sectionIcon(brushSec, `paintbrush`, t(`Pinceau`));
+    // Opens or closes the floating menu of the brushes, to change brush without going back to the button of the pen.
+    const brushChoice = brushSec.createEl(`button`, { cls: `sketchdraw-choice` });
+    brushChoice.setAttribute(`aria-label`, t(`Choisir un autre pinceau : ouvre ou ferme la liste des pinceaux`));
+    const brushSample = brushChoice.createSpan({ cls: `sketchdraw-choice-sample` });
+    const brushText = brushChoice.createSpan({ cls: `sketchdraw-choice-name` });
+    setIcon(brushChoice.createSpan(), `chevron-right`);
+    brushChoice.addEventListener(`click`, () => {
+      DrawEditor.brushOpen = !DrawEditor.brushOpen;
+      this.syncFlyout();
+      this.contentEl.focus({ preventScroll: true });
+    });
+    let drawnBrush = ``;
+    this.syncers.push((s) => {
+      // The button shows the stroke that the chosen brush draws, in the colour of the line.
+      brushSample.style.color = s.stroke;
+      if (s.brush === drawnBrush) return;
+      drawnBrush = s.brush;
+      brushSample.empty();
+      this.brushPreview(brushSample, s.brush);
+      brushText.setText(brushName(s.brush));
+    });
+    for (const def of BRUSH_SLIDERS) {
+      this.slider(brushSec, brushSliderShort(def.param), brushSliderLabel(def.param), def.min, def.max, def.step, (s) => Math.round(s[def.field] * def.scale), (v) => ({ [def.field]: v / def.scale }), (s) => BRUSH_DEFS[s.brush].params.includes(def.param));
+    }
+    // Everything that makes the brush is in this one group: the thickness, the regularity and the opacity are here too, in the same order as the other sliders (the groups of the thickness,
+    // of the regularity and of the opacity are left out while the brush is shown).
+    this.slider(brushSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }));
+    this.slider(brushSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }));
+    this.slider(brushSec, t(`Opacité`), t(`Opacité de l'élément`), 5, 100, 5, (s) => Math.round(s.opacity * 100), (v) => ({ opacity: v / 100 }));
+
+    const widthSec = this.section(props, `width`);
+    this.sectionIcon(widthSec, `sketchnote-width-medium`, t(`Épaisseur`));
+    const widths = widthSec.createDiv({ cls: `sketchdraw-row` });
+    for (const w of WIDTH_CHOICES) {
+      const b = widths.createEl(`button`, { cls: `sketchdraw-chip sketchdraw-width-choice` });
+      b.setAttribute(`aria-label`, `${t(`Épaisseur`)} ${w} px`);
+      const line = b.createSpan({ cls: `sketchdraw-width-line` });
+      line.style.height = `${Math.min(10, Math.max(1, Math.round(w * 0.65)))}px`;
+      b.addEventListener(`click`, () => {
+        this.change({ strokeWidth: w });
+        this.contentEl.focus({ preventScroll: true });
+      });
+      this.panelButtons.push({ el: b, test: (s) => Math.round(s.strokeWidth) === w });
+    }
+    this.slider(widthSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }));
+    widthSec.parentElement?.addClass(`is-named-above`);
+
+    const dashSec = this.section(props, `dash`);
+    this.sectionIcon(dashSec, `sketchnote-line-dashed`, t(`Style du trait`));
+    const dashes = dashSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(dashes, `sketchnote-line-solid`, t(`Trait continu`), (s) => s.border !== `none` && s.lineStyle === `solid`, () => this.chooseLine(`solid`));
+    this.panelButton(dashes, `sketchnote-line-dashed`, t(`Tirets`), (s) => s.border !== `none` && s.lineStyle === `dashed`, () => this.chooseLine(`dashed`));
+    this.panelButton(dashes, `sketchnote-line-dotted`, t(`Pointillés`), (s) => s.border !== `none` && s.lineStyle === `dotted`, () => this.chooseLine(`dotted`));
+
+    // Sections shown only for lines and arrows: the edges, then the head at each end of an arrow.
+    const edgeSec = this.section(props, `edges`);
+    this.sectionIcon(edgeSec, `sketchnote-edge-round`, t(`Bords`));
+    const edges = edgeSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(edges, `sketchnote-edge-sharp`, t(`Bords droits`), (s) => !s.rounded, () => this.change({ rounded: false }));
+    this.panelButton(edges, `sketchnote-edge-round`, t(`Bords arrondis`), (s) => s.rounded, () => this.change({ rounded: true }));
+    // The heads: one drop-down menu for each end, each one showing the head that is chosen and listing the six shapes.
+    // The taper of lines and arrows: from a line of constant width to one that is as wide as set at its start and ends in a point (the tip of an arrow).
+    const taperSec = this.section(props, `taper`);
+    this.sectionIcon(taperSec, `sketchnote-taper`, t(`Fuselage`), false);
+    this.slider(taperSec, t(`Fuselage`), t(`Fuselage : de pas fuselé à fin au bout de la flèche`), 0, 100, 1, (s) => Math.round(s.taper * 100), (v) => ({ taper: v / 100 }));
+    const headSec = this.section(props, `heads`);
+    this.sectionIcon(headSec, `sketchnote-head-arrow`, t(`Pointes`));
+    const headRow = headSec.createDiv({ cls: `sketchdraw-row` });
+    this.dropdown(headRow, t(`Pointe au début`), HEADS, (v) => headIcon(`start`, v), headName, (s) => s.startHead, (v) => ({ startHead: v }));
+    this.dropdown(headRow, t(`Pointe à la fin`), HEADS, (v) => headIcon(`end`, v), headName, (s) => s.endHead, (v) => ({ endHead: v }));
+    // How the heads that have an inside are drawn: outline only, filled with no border, or filled with a border (the fill is the colour of the fill of the arrow).
+    this.panelButton(headRow, `sketchnote-head-look-outline`, t(`Pointe en contour seul`), (s) => s.headLook === `outline`, () => this.change({ headLook: `outline` }));
+    this.panelButton(headRow, `sketchnote-head-look-solid`, t(`Pointe pleine, sans bordure`), (s) => s.headLook === `solid`, () => this.change({ headLook: `solid` }));
+    this.panelButton(headRow, `sketchnote-head-look-bordered`, t(`Pointe pleine avec bordure`), (s) => s.headLook === `bordered`, () => this.change({ headLook: `bordered` }));
+
+    const lookSec = this.section(props, `look`);
+    this.sectionIcon(lookSec, `brush`, t(`Style à main levée`), false);
+    // From 0 (a clean line) to the most imperfect: the more it is, the less straight the lines are.
+    this.slider(lookSec, t(`Imperfection du trait`), t(`Imperfection du tracé : 0 pour un trait net`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.roughness * 10), (v) => ({ roughness: v / 10 }));
+
+    // The pen: from a stroke as drawn (0) to the clean shape it was meant to be (a line, a circle, a rectangle, a triangle). It is the only choice made before drawing that is kept.
+    const regularSec = this.section(props, `regularity`);
+    this.sectionIcon(regularSec, `pencil-ruler`, t(`Régularité du tracé`), false);
+    this.slider(regularSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }));
+
+    // The border of the shapes: one drop-down menu, then the corners of a rectangle.
+    const cornerSec = this.section(props, `corners`);
+    cornerSec.parentElement?.addClass(`is-inline`);
+    this.sectionIcon(cornerSec, `sketchnote-corner-round`, t(`Angles`));
+    const corners = cornerSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(corners, `sketchnote-corner-square`, t(`Coins carrés`), (s) => s.radius === 0, () => this.change({ radius: CORNER_RADII.square }));
+    this.panelButton(corners, `sketchnote-corner-slight`, t(`Coins légèrement arrondis`), (s) => s.radius > 0 && s.radius <= 20, () => this.change({ radius: CORNER_RADII.slight }));
+    this.panelButton(corners, `sketchnote-corner-round`, t(`Coins arrondis`), (s) => s.radius > 20 && s.radius <= 100, () => this.change({ radius: CORNER_RADII.round }));
+    this.panelButton(corners, `sketchnote-corner-pill`, t(`Coins très arrondis`), (s) => s.radius > 100, () => this.change({ radius: CORNER_RADII.pill }));
+    const borderSec = this.section(props, `border`);
+    borderSec.parentElement?.addClass(`is-inline`);
+    this.sectionIcon(borderSec, `sketchnote-border-double`, t(`Bordure`));
+    const borderRow = borderSec.createDiv({ cls: `sketchdraw-row` });
+    this.dropdown(borderRow, t(`Bordure`), BORDER_KINDS, (v) => `sketchnote-border-${v}`, borderName, (s) => s.border, (v) => ({ border: v }), true);
+    const fillSec = this.section(props, `fill`);
+    this.sectionIcon(fillSec, `paint-bucket`, t(`Couleur`));
+    this.heading(fillSec, t(`Remplissage`));
+    this.colourRow(fillSec, `fill`);
+    const pattern = fillSec.createEl(`select`, { cls: `dropdown sketchdraw-pattern` });
+    pattern.setAttribute(`aria-label`, t(`Motif du remplissage`));
+    const patternNames: Record<FillStyle, string> = { solid: t(`Remplissage uni`), hachure: t(`Hachures au crayon`), [`hachure-wide`]: t(`Hachures au feutre`), dots: t(`Points`), grid: t(`Quadrillage`) };
+    for (const style of FILL_STYLES) {
+      const option = pattern.createEl(`option`, { text: patternNames[style] });
+      option.value = style;
+    }
+    pattern.addEventListener(`change`, () => {
+      const value = pattern.value as FillStyle;
+      if (FILL_STYLES.includes(value)) this.change({ fillStyle: value });
+      this.contentEl.focus({ preventScroll: true });
+    });
+    this.syncers.push((s) => {
+      pattern.value = s.fillStyle;
+      pattern.toggleClass(`sketchdraw-hidden`, s.fill === null);
+    });
+    // How close the strokes of a pattern are, whatever their regularity.
+    this.slider(fillSec, t(`Espacement des hachures`), t(`Espacement des hachures, en pourcentage de l'espacement habituel : plus petit, les traits sont plus serrés`), 50, 250, 10, (s) => Math.round(s.fillSpacing * 100), (v) => ({ fillSpacing: v / 100 }), (s) => s.fill !== null && s.fillStyle !== `solid`);
+    // The imperfection of the fill, apart from the one of the line: a solid fill is coloured with strokes, the other patterns are drawn less regularly.
+    this.slider(fillSec, t(`Imperfection du remplissage`), t(`Imperfection du remplissage : un remplissage uni est plein de 0 à 3, puis de plus en plus de blanc apparaît entre les traits`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.fillRoughness * 10), (v) => ({ fillRoughness: v / 10 }), (s) => s.fill !== null);
+
     // The distortion of a text and its vertical writing: one menu, a slider for the strength (only with a distortion) and a box to check.
-    const warpSec = this.section(props, `warp`);
-    this.sectionIcon(warpSec, `sketchnote-warp-arc`, t(`Déformation du texte`));
+    const warpGroup = this.section(props, `warp`);
+    const warpSec = this.collapsible(warpGroup, t(`Déformation et relief 3D`), `warp`);
     const warpRow = warpSec.createDiv({ cls: `sketchdraw-row` });
     this.dropdown(warpRow, t(`Déformation du texte`), [`none`, ...WARP_KINDS] as (WarpKind | `none`)[], (v) => `sketchnote-warp-${v}`, warpName, (s) => s.warp, (v) => ({ warp: v }), true);
     this.slider(warpSec, t(`Intensité`), t(`Intensité de la déformation : d'un sens à l'autre, 0 pour aucune`), -100, 100, 5, (s) => Math.round(s.warpAmount * 100), (v) => ({ warpAmount: v / 100 }), (s) => s.warp !== `none`);
-    this.checkbox(warpSec, `align-vertical-space-around`, t(`Texte vertical`), (s) => s.vertical, (on) => ({ vertical: on }));
+    this.checkbox(warpSec, `align-vertical-space-around`, t(`Texte vertical`), (s) => s.vertical, (on) => ({ vertical: on }), true);
     // The relief (3D) of the text: its thickness, where the light comes from (the relief goes the other way) and how the colour of the sides is moved from its automatic shade.
     this.slider(warpSec, t(`Épaisseur 3D`), t(`Épaisseur du relief des lettres, en pixels (0 pour aucun)`), 0, 30, 1, (s) => s.relief, (v) => ({ relief: v }));
     this.lightPad(warpSec, t(`Éclairage du relief : déplacez la croix pour choisir d'où vient la lumière : au centre elle vient de face (Maj pour des pas de 15 degrés)`), (st) => [st.reliefLight, st.reliefReach], (st) => st.relief > 0);
     this.slider(warpSec, t(`Couleur des côtés`), t(`Couleur des côtés du relief : 0 pour la teinte automatique, vers la gauche plus sombre, vers la droite plus claire`), -100, 100, 5, (s) => s.reliefTone, (v) => ({ reliefTone: v }), (s) => s.relief > 0);
 
+    // 0 is opaque. For a shape it is the transparency of the fill (the border stays sharp), for anything else the transparency of the whole element.
+    const transparencySec = this.section(props, `transparency`);
+    this.sectionIcon(transparencySec, `sketchnote-opacity`, t(`Transparence`), false);
+    this.slider(transparencySec, t(`Transparence`), t(`Transparence`), 0, 100, 5, (s) => Math.round((s.transparency * 100) / 5) * 5, (v) => ({ transparency: v / 100 }));
+
     // The effects of every element: the opacity, then the shadow and the reflection, which are checked to be used and then unfold their settings.
     const effectSec = this.section(props, `effects`);
-    effectSec.addClass(`is-split`);
-    const opacityBox = effectSec.createDiv({ cls: `sketchdraw-subgroup` });
+    const effectBody = this.collapsible(effectSec, t(`Effets : ombre, reflet`), `effects`);
+    const opacityBox = effectBody.createDiv({ cls: `sketchdraw-subgroup` });
     this.opacityBox = opacityBox;
-    const shadowBox = effectSec.createDiv({ cls: `sketchdraw-subgroup` });
-    const reflectBox = effectSec.createDiv({ cls: `sketchdraw-subgroup` });
-    this.sectionIcon(effectSec, `sparkles`, t(`Effets`));
+    const shadowBox = effectBody.createDiv({ cls: `sketchdraw-subgroup` });
+    const reflectBox = effectBody.createDiv({ cls: `sketchdraw-subgroup` });
     this.slider(opacityBox, t(`Opacité de l'élément`), t(`Opacité de l'élément`), 5, 100, 5, (s) => Math.round(s.opacity * 100), (v) => ({ opacity: v / 100 }));
-    this.checkbox(shadowBox, `sketchnote-shadow-soft`, t(`Ombre`), (s) => s.shadow, (on) => ({ shadow: on }));
+    this.checkbox(shadowBox, `sketchnote-shadow-soft`, t(`Ombre`), (s) => s.shadow, (on) => ({ shadow: on }), true);
     const shadowOn = (s: ToolStyle): boolean => s.shadow;
     this.slider(shadowBox, t(`Éloignement de l'ombre`), t(`Éloignement de l'ombre`), 0, SHADOW_MAX_DISTANCE, 1, (s) => s.shadowDistance, (v) => ({ shadowDistance: v }), shadowOn);
     this.slider(shadowBox, t(`Flou de l'ombre`), t(`Flou de l'ombre`), 0, SHADOW_MAX_BLUR, 1, (s) => s.shadowBlur, (v) => ({ shadowBlur: v }), shadowOn);
     this.slider(shadowBox, t(`Densité de l'ombre`), t(`Densité de l'ombre : plus ou moins sombre`), 5, 100, 5, (s) => Math.round(s.shadowOpacity * 100), (v) => ({ shadowOpacity: v / 100 }), shadowOn);
     this.shadowColorButton(shadowBox, shadowOn);
-    this.checkbox(reflectBox, `sketchnote-reflection`, t(`Reflet`), (s) => s.reflection, (on) => ({ reflection: on }));
+    this.checkbox(reflectBox, `sketchnote-reflection`, t(`Reflet`), (s) => s.reflection, (on) => ({ reflection: on }), true);
     const reflectOn = (s: ToolStyle): boolean => s.reflection;
     this.slider(reflectBox, t(`Profondeur du reflet`), t(`Profondeur du reflet : la part de l'élément reflétée`), 10, 100, 5, (s) => Math.round(s.reflectionDepth * 100), (v) => ({ reflectionDepth: v / 100 }), reflectOn);
     this.slider(reflectBox, t(`Dégradé du reflet`), t(`Dégradé du reflet : de pas de dégradé à un reflet qui disparaît`), 0, 100, 5, (s) => Math.round(s.reflectionFade * 100), (v) => ({ reflectionFade: v / 100 }), reflectOn);
     this.slider(reflectBox, t(`Éloignement du reflet`), t(`Éloignement du reflet : de bord à bord à un reflet éloigné`), 0, 100, 5, (s) => Math.round(s.reflectionGap * 100), (v) => ({ reflectionGap: v / 100 }), reflectOn);
+
+    // A shape that was deformed with Ctrl: a button puts it back as it was (the same box, the usual outline).
+    const deformSec = this.section(props, `deform`);
+    this.sectionIcon(deformSec, `shapes`, t(`Forme déformée`));
+    this.panelButton(deformSec, `rotate-ccw`, t(`Rétablir la forme d'origine`), () => false, () => this.restoreShapes());
+
+    // A free shape: its corners can be angular or rounded, all together or some points only (the points are chosen in the edition of the points).
+    const smoothSec = this.section(props, `smooth`);
+    this.sectionIcon(smoothSec, `spline`, t(`Angles`));
+    const smoothRow = smoothSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(smoothRow, `spline`, t(`Tout arrondir : tous les points de la forme deviennent des courbes`), () => false, () => this.roundShapes(true, false));
+    this.panelButton(smoothRow, `square`, t(`Tout rendre anguleux : tous les points de la forme redeviennent des angles`), () => false, () => this.roundShapes(false, false));
+    const pointRow = smoothSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(pointRow, `circle-dot`, t(`Arrondir le point choisi : double-cliquez sur la forme, cliquez sur un point (Maj pour plusieurs) puis sur ce bouton`), () => false, () => this.roundShapes(true, true));
+    this.panelButton(pointRow, `diamond`, t(`Rendre le point choisi anguleux`), () => false, () => this.roundShapes(false, true));
+
+    // Lines that are the strokes of an outline (for instance a picture turned into lines): a button joins the ones that touch and closes them into a free shape that can be filled.
+    const outlineSec = this.section(props, `outline`);
+    this.sectionIcon(outlineSec, `sketchnote-freeshape`, t(`Contour`));
+    this.panelButton(outlineSec, `sketchnote-freeshape`, t(`Fermer en forme libre : relie les traits sélectionnés qui se touchent et ferme le contour, pour pouvoir le remplir`), () => false, () => this.closeOutlines());
 
     // The display of the drawing, then what acts on the selection (group, lock, duplicate, mirror, levels, delete): the last group of the ribbon, shown with every button as soon as
     // something is selected.
@@ -1753,14 +1822,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       this.contentEl.focus({ preventScroll: true });
     });
     this.shortcutsToggle = keysButton;
-    const organise = this.section(props, `organise`);
-    this.sectionIcon(organise, `layers`, t(`Organiser`));
-    this.buildSelectionActions(organise).addClass(`sketchdraw-organise`);
     this.refreshPastilles();
   }
-
-  // The compartments of the menu: a box that holds several sections and is hidden when none of them is shown.
-  protected readonly compartments: { el: HTMLElement; names: PanelSection[] }[] = [];
 
   // Tells whether the menu is about shapes (a rectangle, an ellipse, a bubble, a picture...), whose border can be taken away.
   protected shapeContext(): boolean {
@@ -1801,8 +1864,12 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected shadowSwatch: HTMLElement | null = null;
 
   // Adds a button that is switched on and off (the shadow, the reflection): a pictogram, lit when it is on; its name is the tooltip.
-  protected checkbox(parent: HTMLElement, icon: string, label: string, read: (s: ToolStyle) => boolean, write: (on: boolean) => StylePatch): void {
+  protected checkbox(parent: HTMLElement, icon: string, label: string, read: (s: ToolStyle) => boolean, write: (on: boolean) => StylePatch, named = false): void {
     this.panelButton(parent, icon, label, read, () => this.change(write(!read(this.currentStyle()))));
+    if (!named) return;
+    const added = this.panelButtons[this.panelButtons.length - 1].el;
+    added.addClass(`is-named`);
+    added.createSpan({ cls: `sketchdraw-chip-word`, text: label });
   }
 
   // Adds the colour of the shadow: a round swatch that shows it. A double click opens the colour window to change it.
@@ -1827,30 +1894,11 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   // The fields and sliders of the panel. Each one reads its value from the style that the panel shows, and changes the style when it is changed; it can be hidden when it does not apply.
   protected readonly sliders: { wrap: HTMLElement; set: (v: number) => void; read: (s: ToolStyle) => number; visible?: (s: ToolStyle) => boolean }[] = [];
 
-  // Adds a field, like those of the bar of Affinity: a pictogram, the value with its unit, a list of usual values and the possibility to type a value (double click). `label` tells which
-  // pictogram and which unit the field has; `help` is its tooltip, the only text of the field.
+  // Adds a setting with a slider: its name, its value (that can be typed) and the slider. `help` is the longer explanation, shown as the tooltip.
   protected slider(parent: HTMLElement, label: string, help: string, min: number, max: number, step: number, read: (s: ToolStyle) => number, write: (v: number) => StylePatch, visible?: (s: ToolStyle) => boolean): void {
-    const kind = FIELD_KINDS[label] ?? { icon: `sliders-horizontal`, unit: `` };
-    const field = valueField({ parent, icon: kind.icon, tooltip: help, min, max, step, unit: kind.unit, presets: presetValues(min, max, step), stepButtons: true, onChange: (v) => this.change(write(v)) });
-    this.sliders.push({ wrap: field.el, set: (v) => field.set(v), read, visible });
-  }
-
-  // Adds a thin slider (the transparency, under the two colours): the value is also its tooltip.
-  protected thinSlider(parent: HTMLElement, help: string, min: number, max: number, step: number, read: (s: ToolStyle) => number, write: (v: number) => StylePatch): void {
-    const wrap = parent.createDiv({ cls: `sketchdraw-thin` });
-    const input = wrap.createEl(`input`, { cls: `sketchdraw-range`, type: `range` });
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
-    input.setAttribute(`aria-label`, help);
-    input.addEventListener(`input`, () => {
-      input.setAttribute(`aria-label`, `${help} : ${input.value} %`);
-      this.change(write(Number(input.value)));
-    });
-    this.sliders.push({ wrap, set: (v) => {
-      input.value = String(v);
-      input.setAttribute(`aria-label`, `${help} : ${v} %`);
-    }, read });
+    const unit = FIELD_KINDS[label]?.unit ?? ``;
+    const row = sliderRow({ parent, label, help, min, max, step, unit, onChange: (v) => this.change(write(v)), onDone: () => this.contentEl.focus({ preventScroll: true }) });
+    this.sliders.push({ wrap: row.el, set: (v) => row.set(v), read, visible });
   }
 
   // Draws a stroke made with a brush in a small picture, in the colour of the text. The pictograms are drawn with the same code as the brushes themselves, so that they look
@@ -1936,32 +1984,122 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.opacityBox?.toggleClass(`sketchdraw-hidden`, brushShown);
     for (const sec of this.sections) {
       // A section is shown when the active function has it and it concerns what is selected (or the tool).
-      let shown = sec.name === `organise` ? this.selected.size > 0 : allowed.has(sec.name) && sectionShown(sec.name, kinds) && this.sectionAllowed(sec.name);
+      let shown = allowed.has(sec.name) && sectionShown(sec.name, kinds) && this.sectionAllowed(sec.name);
       // The group of the brush holds the thickness and the regularity: their own groups are left out while it is shown.
       if (brushShown && (sec.name === `width` || sec.name === `regularity`)) shown = false;
       sec.el.toggleClass(`sketchdraw-hidden`, !shown);
       if (shown) any = true;
-      // With nothing selected the choices of the menu have nothing to apply to (a new shape is always standard): they are dimmed, except the settings of a text.
-      sec.el.toggleClass(`sketchdraw-idle`, (this.selected.size === 0 && !this.usableBeforeDrawing(sec.name)) || (sec.name !== `display` && allLocked(this.elementsOf(this.doc), this.selected)));
+      // The settings of a locked selection cannot be changed.
+      sec.el.toggleClass(`sketchdraw-idle`, sec.name !== `display` && this.selected.size > 0 && allLocked(this.elementsOf(this.doc), this.selected));
     }
-    for (const c of this.compartments) c.el.toggleClass(`sketchdraw-hidden`, !this.sections.some((sec) => c.names.includes(sec.name) && !sec.el.classList.contains(`sketchdraw-hidden`)));
-    this.context?.toggleClass(`is-empty`, !any);
+    this.syncWindow(any);
   }
 
-  // Tells whether a section of the panel can be used before anything is drawn: the settings of a text, and the settings of the pen (its brush and its regularity, and with the pen
-  // tool its colour and its thickness too), which are kept for the next strokes.
-  protected usableBeforeDrawing(name: PanelSection): boolean {
-    if (name === `text` || name === `regularity` || name === `brush` || name === `display` || name === `shortcuts` || name === `bubbleform` || name === `festoonform` || name === `eraser` || name === `stamp` || name === `figure` || name === `figuresize`) return true;
-    return this.tool === `pen` && (name === `colour` || name === `width`);
+  // Names the window after what is worked on, and shows it only when there is something to set.
+  private syncWindow(any: boolean): void {
+    const panel = this.panel;
+    if (!panel) return;
+    const nothing = (this.tool === `select` || this.tool === `hand`) && this.selected.size === 0 && this.activeFn !== `display`;
+    const title = panelTitle(this.tool, this.selectedElements());
+    const naming = this.windowNaming(title.kind, title.count);
+    panel.setTitle(naming.icon, naming.text);
+    panel.setShown(any && !nothing);
+    this.syncPaletteButton();
   }
 
-  // Adds a small pictogram that heads a section of the panel. Its name is the tooltip.
-  protected sectionIcon(parent: HTMLElement, icon: string, label: string): HTMLElement {
-    // The menu has no text: the name of a group is only the tooltip of the group.
+  // The pictogram and the name that the header of the window shows.
+  private windowNaming(kind: PanelKind, count: number): { icon: string; text: string } {
+    const fn = (id: DrawFunctionId): { icon: string; text: string } => {
+      const f = drawFunctions().find((x) => x.id === id);
+      return { icon: f?.icon ?? `sliders-horizontal`, text: f?.name() ?? `` };
+    };
+    if (kind === `several`) return { icon: `group`, text: t(`{0} éléments`, count) };
+    if (kind === `picto`) return { icon: `shapes`, text: t(`Picto`) };
+    if (kind === `image`) return { icon: `image`, text: t(`Image`) };
+    if (kind === `element` || kind === `none`) return fn(this.activeFn);
+    return fn(kind);
+  }
+
+  // Names a section of the panel: the name is written above its settings (unless `written` is false, when the settings name themselves). Returns the written name.
+  protected sectionIcon(parent: HTMLElement, icon: string, label: string, written = true): HTMLElement | null {
     void icon;
     const group = parent.classList.contains(`sketchdraw-group-body`) && parent.parentElement ? parent.parentElement : parent;
     group.setAttribute(`aria-label`, label);
-    return group;
+    if (!written) return null;
+    const name = group.createDiv({ cls: `sketchdraw-lab`, text: label });
+    group.insertBefore(name, group.firstChild);
+    return name;
+  }
+
+  // The title of a group of settings (the line, the fill), written above its first section.
+  private heading(body: HTMLElement, label: string): HTMLElement {
+    const section = body.parentElement ?? body;
+    const title = section.createDiv({ cls: `sketchdraw-heading`, text: label });
+    section.insertBefore(title, section.firstChild);
+    return title;
+  }
+
+  // Settings that are seen less often are folded under their name; the choice is kept while the application runs.
+  private static readonly unfolded = new Set<string>();
+
+  protected collapsible(parent: HTMLElement, label: string, key: string): HTMLElement {
+    const toggle = parent.createEl(`button`, { cls: `sketchdraw-collapse` });
+    toggle.createSpan({ text: label });
+    const chevron = toggle.createSpan();
+    const body = parent.createDiv({ cls: `sketchdraw-collapse-body` });
+    const show = (): void => {
+      const open = DrawEditor.unfolded.has(key);
+      body.toggleClass(`sketchdraw-hidden`, !open);
+      chevron.empty();
+      setIcon(chevron, open ? `chevron-down` : `chevron-right`);
+    };
+    toggle.addEventListener(`click`, () => {
+      if (!DrawEditor.unfolded.delete(key)) DrawEditor.unfolded.add(key);
+      show();
+      this.panel?.place();
+      this.contentEl.focus({ preventScroll: true });
+    });
+    show();
+    return body;
+  }
+
+  // The row of the colours of the line or of the fill: (for the fill) no colour, then the first colours of the palette of the page, then the colour of the object, which opens the
+  // window of the colours. The colour in use is outlined.
+  protected colourRow(parent: HTMLElement, what: `stroke` | `fill`): void {
+    const row = parent.createDiv({ cls: `sketchdraw-swatches` });
+    const quick = row.createDiv({ cls: `sketchdraw-swatches-quick` });
+    row.createSpan({ cls: `sketchdraw-swatch-divider` });
+    const current = this.pastille(row, what === `stroke` ? t(`Autre couleur du trait`) : t(`Autre couleur du remplissage`), () => (what === `stroke` ? this.openStrokeColor() : this.openFillColor()));
+    if (what === `stroke`) this.strokePastille = current;
+    else this.fillPastille = current;
+    let drawn = ``;
+    const buttons: { el: HTMLElement; color: string | null }[] = [];
+    this.syncers.push((s) => {
+      const palette = this.paletteOf().filter((c) => isSafeColor(c)).slice(0, what === `stroke` ? 5 : 4);
+      const key = palette.join(`,`);
+      if (key !== drawn) {
+        drawn = key;
+        quick.empty();
+        buttons.length = 0;
+        for (const color of what === `stroke` ? palette : [null, ...palette]) {
+          const b = quick.createEl(`button`, { cls: `sketchdraw-swatch sketchdraw-quick` });
+          if (color === null) b.addClass(`is-clear`);
+          else b.style.background = color;
+          b.setAttribute(`aria-label`, color === null ? t(`Aucun remplissage`) : color);
+          b.addEventListener(`click`, () => {
+            const style = this.currentStyle();
+            if (what === `stroke`) this.change({ stroke: color ?? style.stroke, ...(this.shapeContext() && style.border === `none` ? { border: `simple` as const } : {}) });
+            else this.change(color === null ? { fill: null } : { fill: color, fillStyle: style.fillStyle });
+            this.contentEl.focus({ preventScroll: true });
+          });
+          buttons.push({ el: b, color });
+        }
+      }
+      for (const b of buttons) {
+        const active = what === `stroke` ? s.border !== `none` && b.color !== null && toHex6(s.stroke) === toHex6(b.color) : b.color === null ? s.fill === null : s.fill !== null && toHex6(s.fill) === toHex6(b.color);
+        b.el.toggleClass(`is-active`, active);
+      }
+    });
   }
 
   // Adds a pictogram button of the panel that shows as active when its test is true for the current style.
@@ -2028,12 +2166,17 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   }
 
 
-  // The colour and the thickness that the pen keeps from one stroke to the next (the other tools always start from the standard look).
-  protected penLook: { stroke?: string; strokeWidth?: number } = {};
+  // The settings chosen for each tool, kept while the application runs.
+  private static readonly memory = new ToolMemory();
 
-  // The style a new element is made with: the pen adds its own colour and thickness to the standard style.
+  // The style that a new object of a tool starts from: the usual one, then the settings of the plugin, then what was chosen for the tool since the application started.
+  private toolStyleFor(tool: string): ToolStyle {
+    return { ...(this.style ?? defaultStyle(`#000000`)), ...defaultsPatch(this.api.settings().toolDefaults), ...DrawEditor.memory.get(tool) };
+  }
+
+  // The style a new element is made with.
   protected styleFor(tool: CreationTool): ToolStyle | null {
-    return this.style && tool === `pen` ? { ...this.style, ...this.penLook } : this.style;
+    return this.style ? this.toolStyleFor(tool) : null;
   }
 
   protected eraserTip(): { size: number; square: boolean } | null {
@@ -2052,19 +2195,19 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   }
 
   // The style shown in the panel: the one of the first selected element that has one (several elements can be selected: a change then applies to all of them), otherwise the
-  // standard style, which is the one of every new element.
+  // one that the next object of the tool will have.
   protected currentStyle(): ToolStyle {
-    const base = this.style ?? defaultStyle(`#000000`);
+    const base = this.toolStyleFor(this.tool);
     for (const el of this.selectedElements()) {
       const s = styleOf(el);
       // The settings of the eraser belong to the tool, not to the element that is selected.
       if (s) return { ...s, eraseShape: base.eraseShape, eraseSize: base.eraseSize, eraseDensity: base.eraseDensity, stamp: base.stamp, stampSize: base.stampSize, figure: base.figure, figureSize: base.figureSize };
     }
-    return this.tool === `pen` ? { ...base, ...this.penLook } : base;
+    return base;
   }
 
-  // Applies a change of style to the selected elements (one change that can be undone). It never changes the look of the next elements: every new element starts from the
-  // standard look (a black line, no fill, a normal border, no effect). Only the settings of a text (font, size, alignment) are kept for the next texts.
+  // Applies a change of style to the selected elements (one change that can be undone). A change made while a tool is active (nothing drawn yet, or the object just drawn) is kept for
+  // the next objects of that tool; a change made to an object chosen with the Select tool only changes that object.
   protected change(patch: StylePatch): void {
     const clean = cleanPatch(patch);
     // A new brush starts from its own usual settings.
@@ -2074,11 +2217,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean.font !== undefined) keep.font = clean.font;
       if (clean.fontSize !== undefined) keep.fontSize = clean.fontSize;
       if (clean.align !== undefined) keep.align = clean.align;
-      // With the pen, the colour and the thickness are kept for the next strokes (and the cursor follows the thickness).
-      if (this.tool === `pen`) {
-        if (clean.stroke !== undefined) this.penLook.stroke = clean.stroke;
-        if (clean.strokeWidth !== undefined) this.penLook.strokeWidth = clean.strokeWidth;
-      }
+      if (this.tool !== `select` && this.tool !== `hand`) DrawEditor.memory.remember(this.tool, clean);
       if (clean.stamp !== undefined) keep.stamp = clean.stamp;
       if (clean.stampSize !== undefined) keep.stampSize = clean.stampSize;
       if (clean.figure !== undefined) keep.figure = clean.figure;
@@ -2119,13 +2258,14 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     }
     this.refreshShortcuts();
     this.syncPanel();
+    this.syncBrushWindow();
   }
 
   // Shows in the panel which choices are active. Does nothing when nothing changed since the last time.
   protected syncPanel(): void {
     const s = this.currentStyle();
     this.syncSections();
-    const key = JSON.stringify(s) + this.panelExtraKey();
+    const key = JSON.stringify(s) + this.panelExtraKey() + this.paletteOf().join(`,`);
     if (key === this.lastPanel) return;
     this.lastPanel = key;
     for (const b of this.panelButtons) b.el.toggleClass(`is-active`, b.test(s));

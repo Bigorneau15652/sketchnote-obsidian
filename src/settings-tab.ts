@@ -8,6 +8,10 @@ import { renderDrawButtonList } from "./draw-buttons-list";
 import { importImages } from "./image-import";
 import { importFonts } from "./font-import";
 import { DEFAULT_SETTINGS, normalizeFolder } from "./settings";
+import { BRUSH_KINDS } from "./brushes";
+import { brushName } from "./brush-names";
+import { DEFAULT_TOOL_DEFAULTS, ToolDefaults } from "./tool-memory";
+import { TEXT_SIZES } from "./style";
 import { currentLang } from "./i18n";
 import { effectiveToolKeys } from "./tool-keys";
 
@@ -97,6 +101,51 @@ export class SketchnoteSettingTab extends PluginSettingTab {
   }
 
   // Draws the settings page.
+  // The settings that a new object starts from, for every tool: what is chosen while drawing is kept only until the application is closed, then these come back.
+  private addToolDefaults(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName(t(`Réglages de départ des outils`)).setDesc(t(`Ce que prend un nouvel objet. Les réglages choisis en dessinant restent jusqu'à la fermeture d'Obsidian, puis ceux-ci reviennent.`));
+    const save = (patch: Partial<ToolDefaults>): void => void this.plugin.changeSettings({ toolDefaults: { ...this.plugin.settingsData.toolDefaults, ...patch } });
+    const now = (): ToolDefaults => this.plugin.settingsData.toolDefaults;
+    // A colour with a button that goes back to no choice (the ink of the page for the line, no fill).
+    const colour = (name: string, desc: string, key: `stroke` | `fill`, reset: string): void => {
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addColorPicker((picker) => picker.setValue(now()[key] === `` ? `#000000` : now()[key]).onChange((value) => save({ [key]: value })))
+        .addExtraButton((button) =>
+          button.setIcon(`rotate-ccw`).setTooltip(reset).onClick(() => {
+            save({ [key]: `` });
+            this.display();
+          }),
+        );
+    };
+    colour(t(`Couleur du trait`), now().stroke === `` ? t(`Encre de la page (aucune couleur choisie).`) : t(`Couleur choisie.`), `stroke`, t(`Revenir à l'encre de la page`));
+    colour(t(`Couleur du remplissage`), now().fill === `` ? t(`Aucun remplissage.`) : t(`Couleur choisie.`), `fill`, t(`Revenir à aucun remplissage`));
+    const list = <T extends string | number>(name: string, values: { value: T; label: string }[], current: T, write: (v: T) => void): void => {
+      new Setting(containerEl).setName(name).addDropdown((d) => {
+        for (const o of values) d.addOption(String(o.value), o.label);
+        d.setValue(String(current)).onChange((text) => {
+          const found = values.find((o) => String(o.value) === text);
+          if (found) write(found.value);
+        });
+      });
+    };
+    list(t(`Épaisseur du trait`), [1, 2, 3, 5, 9, 16, 24].map((v) => ({ value: v, label: `${v} px` })), now().strokeWidth, (v) => save({ strokeWidth: v }));
+    list(t(`Style du trait`), [{ value: `solid`, label: t(`Trait continu`) }, { value: `dashed`, label: t(`Tirets`) }, { value: `dotted`, label: t(`Pointillés`) }] as { value: ToolDefaults[`lineStyle`]; label: string }[], now().lineStyle, (v) => save({ lineStyle: v }));
+    const levels = [0, 3, 5, 10, 15, 20, 30, 40, 50].map((v) => ({ value: v / 10, label: String(v) }));
+    list(t(`Imperfection du trait`), levels, now().roughness, (v) => save({ roughness: v }));
+    list(t(`Imperfection du remplissage`), levels, now().fillRoughness, (v) => save({ fillRoughness: v }));
+    list(t(`Pinceau`), BRUSH_KINDS.map((v) => ({ value: v, label: brushName(v) })), now().brush, (v) => save({ brush: v }));
+    list(t(`Police des textes`), [{ value: ``, label: t(`Police habituelle`) }, ...this.plugin.fonts.entries().map((f) => ({ value: f.id, label: f.name }))], now().font, (v) => save({ font: v }));
+    list(t(`Taille des textes`), [{ value: 0, label: t(`Taille habituelle`) }, { value: TEXT_SIZES.small, label: t(`Texte petit`) }, { value: TEXT_SIZES.medium, label: t(`Texte moyen`) }, { value: TEXT_SIZES.large, label: t(`Texte grand`) }, { value: TEXT_SIZES.huge, label: t(`Texte très grand`) }], now().fontSize, (v) => save({ fontSize: v }));
+    new Setting(containerEl).addButton((b) =>
+      b.setButtonText(t(`Revenir aux réglages de départ d'origine`)).onClick(() => {
+        save({ ...DEFAULT_TOOL_DEFAULTS });
+        this.display();
+      }),
+    );
+  }
+
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
@@ -241,16 +290,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.zenFullscreen).onChange((value) => void this.plugin.changeSettings({ zenFullscreen: value })));
 
     new Setting(containerEl).setName(t(`Dessinateur`)).setHeading();
-    new Setting(containerEl)
-      .setName(t(`Position du menu`))
-      .setDesc(t(`Le menu du bouton choisi à droite du dessin se place au-dessus ou en dessous du dessin.`))
-      .addDropdown((d) =>
-        d
-          .addOption(`bottom`, t(`En bas`))
-          .addOption(`top`, t(`En haut`))
-          .setValue(this.plugin.settingsData.contextPosition)
-          .onChange((value) => void this.plugin.changeSettings({ contextPosition: value === `top` ? `top` : `bottom` })),
-      );
+    this.addToolDefaults(containerEl);
     new Setting(containerEl).setName(t(`Boutons à droite du dessin`)).setDesc(t(`Cochez les boutons à afficher, glissez la poignée d'une ligne pour changer l'ordre, ajoutez des séparations entre les groupes et tapez une lettre dans le champ d'un outil pour changer sa touche au clavier (le raccourci des autres fonctions se choisit dans les réglages d'Obsidian, Raccourcis clavier, en cherchant Dessinateur). Le même réglage est dans la fenêtre du premier bouton de la colonne.`));
     renderDrawButtonList(containerEl, {
       app: this.app,

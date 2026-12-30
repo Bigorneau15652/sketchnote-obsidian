@@ -3,6 +3,7 @@ import { DEFAULT_ORDER, drawFunctions, readHidden, readOrder } from "./draw-func
 import { DEFAULT_TOOL_KEYS, readToolKeys, ToolKeys } from "./tool-keys";
 import { PaletteStore, readPaletteStore } from "./palettes";
 import { hasControlChar, stripControlChars } from "./text-safety";
+import { DEFAULT_TOOL_DEFAULTS, readToolDefaults, ToolDefaults } from "./tool-memory";
 
 export interface SketchnoteSettings {
   // Folder of the vault where the fonts imported by the user are kept (.ttf and .otf files).
@@ -19,6 +20,15 @@ export interface SketchnoteSettings {
   drawButtonsOrder: string[];
   drawButtonsHidden: string[];
   contextPosition: `top` | `bottom`;
+  // The window of the properties: its place in the drawing area (-1 for the usual place), whether it was closed by its cross, and whether only its header is shown.
+  panelLeft: number;
+  panelTop: number;
+  panelClosed: boolean;
+  panelFolded: boolean;
+  // The window is docked at the bottom left corner of the drawing; once dragged away it keeps its own place.
+  panelDocked: boolean;
+  // What a new object starts from, for every tool (colour, width, imperfection, brush...).
+  toolDefaults: ToolDefaults;
   // The key that chooses each tool.
   toolKeys: ToolKeys;
   // Zen mode: whether the window also goes full screen.
@@ -35,7 +45,7 @@ export interface SketchnoteSettings {
   paletteStore: PaletteStore;
 }
 
-export const DEFAULT_SETTINGS: SketchnoteSettings = { fontsFolder: `Sketchnote polices`, iconsFolder: `Sketchnote icônes`, imagesFolder: `Sketchnote images`, exportsFolder: `Sketchnote exports`, libraryFolder: `Sketchnote bibliothèque`, drawButtonsOrder: [...DEFAULT_ORDER], drawButtonsHidden: [], contextPosition: `bottom`, toolKeys: { ...DEFAULT_TOOL_KEYS }, zenFullscreen: false, pageSettingsOnCreate: true, writeBesideImage: true, showInNote: true, pagesFolder: `Sketchnote pages`, paletteStore: { custom: [], edits: {} } };
+export const DEFAULT_SETTINGS: SketchnoteSettings = { fontsFolder: `Sketchnote polices`, iconsFolder: `Sketchnote icônes`, imagesFolder: `Sketchnote images`, exportsFolder: `Sketchnote exports`, libraryFolder: `Sketchnote bibliothèque`, drawButtonsOrder: [...DEFAULT_ORDER], drawButtonsHidden: [], contextPosition: `bottom`, panelLeft: -1, panelTop: -1, panelClosed: false, panelFolded: false, panelDocked: true, toolDefaults: { ...DEFAULT_TOOL_DEFAULTS }, toolKeys: { ...DEFAULT_TOOL_KEYS }, zenFullscreen: false, pageSettingsOnCreate: true, writeBesideImage: true, showInNote: true, pagesFolder: `Sketchnote pages`, paletteStore: { custom: [], edits: {} } };
 
 // Returns a folder path of the vault in its clean form (slashes, no slash at the ends), or null when it is not acceptable: empty, with `..`, with a drive
 // letter, or with characters that a file name cannot hold. A leading slash (`/dessin`) is accepted and means the root of the vault.
@@ -49,6 +59,11 @@ export function normalizeFolder(value: unknown): string | null {
   return parts.join(`/`);
 }
 
+// Reads a saved place in pixels: a whole number from 0 to 20000, or -1 (the usual place) for anything else.
+function readPlace(value: unknown): number {
+  return typeof value === `number` && Number.isFinite(value) && value >= 0 && value <= 20000 ? Math.round(value) : -1;
+}
+
 // Reads the saved settings, keeping the default of anything that is missing or not acceptable.
 export function readSettings(raw: unknown): SketchnoteSettings {
   const r = typeof raw === `object` && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -57,6 +72,12 @@ export function readSettings(raw: unknown): SketchnoteSettings {
     drawButtonsOrder: readOrder(r.drawButtonsOrder, known),
     drawButtonsHidden: readHidden(r.drawButtonsHidden, known),
     contextPosition: r.contextPosition === `top` ? `top` : `bottom`,
+    panelLeft: readPlace(r.panelLeft),
+    panelTop: readPlace(r.panelTop),
+    panelClosed: r.panelClosed === true,
+    panelFolded: r.panelFolded === true,
+    panelDocked: r.panelDocked !== false,
+    toolDefaults: readToolDefaults(r.toolDefaults),
     toolKeys: readToolKeys(r.toolKeys),
     zenFullscreen: r.zenFullscreen === true,
     // Open by default: only an explicit false (or a value that is not true) turns it off.

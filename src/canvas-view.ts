@@ -328,7 +328,7 @@ export abstract class CanvasView<D> extends TextFileView {
     this.button(bar, `maximize`, t(`Ajuster à la fenêtre`), () => this.fitView());
     if (this.exportInBar()) this.button(bar, `download`, t(`Exporter`), () => this.openExport());
 
-    if (this.selectionActionsInBar()) this.buildSelectionActions(bar);
+    this.buildSelectionActions(bar);
     this.updateBar();
   }
 
@@ -337,31 +337,31 @@ export abstract class CanvasView<D> extends TextFileView {
     return host;
   }
 
-  // Tells whether the actions on the selection are in the bottom bar (the page) or built elsewhere by the view (the drawing puts them in its menu).
-  protected selectionActionsInBar(): boolean {
-    return true;
-  }
-
   // Tells whether the bottom bar has the Export button (the drawing has it among the buttons on its right).
   protected exportInBar(): boolean {
     return true;
   }
 
-  // Builds the buttons that act on the selection: group, lock, duplicate, mirror, levels and delete.
+  // Builds the buttons that act on the selection, shown only when something is selected: a block for the levels and a block for group, lock, duplicate, mirror, library and delete.
   protected buildSelectionActions(parent: HTMLElement): HTMLElement {
     const actions = parent.createDiv({ cls: `sketchnote-selection-actions` });
-    this.groupButton = this.button(actions, `group`, t(`Grouper`), () => this.toggleGroup());
-    this.lockSelectionButton = this.button(actions, `lock`, t(`Verrouiller`), () => this.toggleLock());
-    this.button(actions, `copy`, t(`Dupliquer`), () => void this.duplicateSelection());
-    this.button(actions, `flip-horizontal`, t(`Retourner horizontalement`), () => this.flipSelection(`x`));
-    this.button(actions, `flip-vertical`, t(`Retourner verticalement`), () => this.flipSelection(`y`));
-    this.button(actions, `bring-to-front`, t(`Mettre au premier plan`), () => this.reorderSelection(`front`));
-    this.button(actions, `arrow-up`, t(`Monter d'un niveau`), () => this.reorderSelection(`up`));
-    this.button(actions, `arrow-down`, t(`Descendre d'un niveau`), () => this.reorderSelection(`down`));
-    this.button(actions, `send-to-back`, t(`Mettre à l'arrière plan`), () => this.reorderSelection(`back`));
-    this.saveButton = this.button(actions, `library`, t(`Enregistrer dans la bibliothèque`), () => this.saveSelectionToLibrary());
-    this.restoreButton = this.button(actions, `eraser`, t(`Retirer les effacements`), () => this.restoreErased());
-    this.button(actions, `trash-2`, t(`Supprimer`), () => this.deleteSelection());
+    const levels = actions.createDiv({ cls: `sketchnote-bar-block` });
+    levels.setAttribute(`aria-label`, t(`Disposition`));
+    // The order goes from the back to the front, as the arrows point.
+    this.button(levels, `send-to-back`, t(`Mettre à l'arrière plan`), () => this.reorderSelection(`back`));
+    this.button(levels, `arrow-down`, t(`Descendre d'un niveau`), () => this.reorderSelection(`down`));
+    this.button(levels, `arrow-up`, t(`Monter d'un niveau`), () => this.reorderSelection(`up`));
+    this.button(levels, `bring-to-front`, t(`Mettre au premier plan`), () => this.reorderSelection(`front`));
+    const row = actions.createDiv({ cls: `sketchnote-bar-block` });
+    row.setAttribute(`aria-label`, t(`Actions`));
+    this.groupButton = this.button(row, `group`, t(`Grouper`), () => this.toggleGroup());
+    this.lockSelectionButton = this.button(row, `lock`, t(`Verrouiller`), () => this.toggleLock());
+    this.button(row, `copy`, t(`Dupliquer`), () => void this.duplicateSelection());
+    this.button(row, `flip-horizontal`, t(`Retourner horizontalement`), () => this.flipSelection(`x`));
+    this.button(row, `flip-vertical`, t(`Retourner verticalement`), () => this.flipSelection(`y`));
+    this.saveButton = this.button(row, `library`, t(`Enregistrer dans la bibliothèque`), () => this.saveSelectionToLibrary());
+    this.restoreButton = this.button(row, `eraser`, t(`Retirer les effacements`), () => this.restoreErased());
+    this.button(row, `trash-2`, t(`Supprimer`), () => this.deleteSelection());
     this.selectionActions = actions;
     return actions;
   }
@@ -619,6 +619,12 @@ export abstract class CanvasView<D> extends TextFileView {
     if (this.multi) this.finishMulti();
     // The last tool that makes something is remembered, so that a command can bring it back after Escape.
     if (tool !== `select` && tool !== `hand`) this.lastDrawTool = tool;
+    // Another tool that draws starts with nothing selected: what is set in the window then concerns the next object, never one that was left selected.
+    if (tool !== this.tool && tool !== `select` && tool !== `hand`) {
+      this.selected.clear();
+      this.editingGroup = null;
+      this.renderUi();
+    }
     this.tool = tool;
     this.updateBar();
   }
@@ -1449,7 +1455,7 @@ export abstract class CanvasView<D> extends TextFileView {
     if (!m || !this.style) return;
     const pts = cursor ? [...m.committed, cursor] : m.committed;
     const base = this.elementsOf(m.base);
-    const made = pts.length >= 2 ? this.multiElement(m, pts, true, this.style) : null;
+    const made = pts.length >= 2 ? this.multiElement(m, pts, true, this.styleFor(m.tool) ?? this.style) : null;
     this.doc = this.withElements(m.base, made ? [...base, made] : base);
     this.requestContent();
     this.renderUi();
@@ -1509,7 +1515,7 @@ export abstract class CanvasView<D> extends TextFileView {
     const m = this.multi;
     if (!m || !this.style) return;
     this.multi = null;
-    const made = m.committed.length >= 2 ? this.multiElement(m, m.committed, close, this.style) : null;
+    const made = m.committed.length >= 2 ? this.multiElement(m, m.committed, close, this.styleFor(m.tool) ?? this.style) : null;
     if (made) {
       this.doc = this.withElements(m.base, [...this.elementsOf(m.base), made]);
       this.history.push(m.base);

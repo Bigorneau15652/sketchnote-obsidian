@@ -1,5 +1,75 @@
 # Changelog
 
+## 1.10.0
+
+English
+
+The levels of the selection (back, down, up, front) and the actions on it (group, lock, duplicate, mirror, library, delete) leave the settings window for two blocks of the bottom bar, set apart from the zoom. They show only when something is selected. In a narrow window the bar goes to a second line.
+
+Français
+
+La disposition (arrière-plan, descendre, monter, premier plan) et les actions (grouper, verrouiller, dupliquer, retourner, bibliothèque, supprimer) quittent la fenêtre de réglages pour deux blocs de la barre du bas, séparés du zoom. Ils n'apparaissent que si quelque chose est sélectionné. Dans une fenêtre étroite, la barre passe à la ligne.
+
+## 1.9.0
+
+English
+
+A new slider, « Spacing of the hatching » (50 to 250 percent of the usual spacing), for the felt and pencil hatching, the dots and the grid. It is independent of the imperfection of the fill.
+
+Français
+
+Une nouvelle réglette, « Espacement des hachures » (50 à 250 % de l'espacement habituel), pour les hachures au feutre et au crayon, les points et le quadrillage. Elle est indépendante de l'imperfection du remplissage.
+
+## 1.8.4
+
+English
+
+Hatching without going back and forth: the strokes are apart and all go the same way. With the imperfection they become less regular, tremble and are more unevenly spaced.
+
+Français
+
+Hachures sans aller-retour : les traits sont séparés et vont tous dans le même sens. Avec l'imperfection, ils deviennent moins réguliers, tremblent et sont plus inégalement espacés.
+
+## 1.8.3
+
+English
+
+Hatching redrawn. Felt hatching and pencil hatching are two kinds of fill (the pencil draws each stroke as thin grainy lines of different darkness; grids are drawn with the pencil too). The strokes keep one direction over the whole shape. From an imperfection of 25 the pen is no longer lifted: each way back is on the edge of the shape and makes a sharp point.
+
+Français
+
+Hachures redessinées. Les hachures au feutre et les hachures au crayon sont deux remplissages (le crayon trace chaque trait en lignes fines et grenues d'intensités différentes ; le quadrillage est aussi au crayon). Les traits gardent le même sens sur toute la forme. À partir d'une imperfection de 25, la mine ne se lève plus : chaque retour se fait sur le bord de la forme, en pointe.
+
+## 1.8.2
+
+English
+
+A new hand drawn fill. For the closed shapes (ellipse, rectangle, diamond, triangle, free shape, bubble, festoon, closed line, closed pen stroke) the fill now follows the outline, whatever it is. With no imperfection the strokes are straight and even and stop on the line; with a strong one they are those of a young child: they change direction from one patch to another, bend, miss or pass the line and leave some white. The pen of the fill depends on the kind of fill only (solid: wide felt; fine hatching; new wide felt hatching; dots; grid), no longer on the width of the line. An imperfect line now trembles around the true shape, which keeps its proportions (a circle stays a circle); its width changes the line only. Existing drawings take this look when they are opened; 3D shapes and pictograms do not change.
+
+Français
+
+Un nouveau remplissage fait main. Pour les formes fermées (ellipse, rectangle, losange, triangle, forme libre, bulle, feston, trait fermé, tracé fermé au stylo), le remplissage suit maintenant le contour, quel qu'il soit. Sans imperfection, les traits sont droits, réguliers et s'arrêtent sur le trait de contour ; avec une forte imperfection, ce sont ceux d'un jeune enfant : ils changent de sens d'une zone à l'autre, se courbent, n'atteignent pas ou dépassent le contour et laissent un peu de blanc. La taille du feutre du remplissage ne dépend que du type de remplissage (uni : feutre large ; hachures fines ; nouvelles hachures au feutre large ; points ; quadrillage), plus de l'épaisseur du trait extérieur. Un trait imparfait tremble maintenant autour de la vraie forme, qui garde ses proportions (un rond reste un rond) ; son épaisseur ne change que le trait. Les dessins existants prennent ce rendu à l'ouverture ; les formes 3D et les pictos ne changent pas.
+
+## 1.8.1
+
+English
+
+The window of the settings, after a first try. It is docked at the bottom left corner; dragging its header frees it, and the pin of the header (or dropping it near the corner) docks it again. The settings can be chosen before drawing: each tool keeps its own until Obsidian is closed, and new settings of the plugin give what a new object starts from (colour of the line and of the fill, width, line style, imperfection of the line and of the fill, brush, font and size of the texts). A change made to an object chosen with the Select tool only changes that object. The settings are grouped: the line first (colour, width, style, imperfection, angles, border), then the fill (colour, pattern, imperfection), then the rest. The imperfection of the fill no longer depends on the one of the line, for every pattern. The list of the brushes is a small window of its own, with smaller cells, opened by the button of the brush (which shows the stroke of the chosen brush) at the right of the window of the settings; a double click on a brush or its cross closes it. Choosing another tool lets go of the selection. The sliders, invisible with some themes, show their track.
+
+Français
+
+La fenêtre des réglages, après un premier essai. Elle est accrochée en bas à gauche ; en tirant son bandeau on la détache, et l'épingle du bandeau (ou la déposer près du coin) la raccroche. Les réglages se choisissent avant de tracer : chaque outil garde les siens jusqu'à la fermeture d'Obsidian, et de nouveaux réglages du plugin donnent ce que prend un nouvel objet (couleur du trait et du remplissage, épaisseur, style du trait, imperfection du trait et du remplissage, pinceau, police et taille des textes). Modifier un objet choisi avec l'outil Sélectionner ne change que cet objet. Les réglages sont regroupés : le contour d'abord (couleur, épaisseur, style, imperfection, angles, bordure), puis le remplissage (couleur, motif, imperfection), puis le reste. L'imperfection du remplissage ne dépend plus de celle du trait, pour tous les motifs. La liste des pinceaux est une petite fenêtre à part, aux cases plus petites, ouverte par le bouton du pinceau (qui montre le trait du pinceau choisi) à droite de la fenêtre des réglages ; un double clic sur un pinceau ou sa croix la ferme. Choisir un autre outil lâche la sélection. Les curseurs, invisibles avec certains thèmes, montrent leur ligne.
+
+## 1.8.0
+
+English
+
+A floating window for the settings. The line of settings under the drawing is replaced by a window that floats over the drawing, in the manner of Excalidraw. Its header names what is worked on (the tool, the kind of the selected object, or the number of objects) and moves the window; it can be folded or closed, and the palette button of the bottom bar opens it again. Its place and its state are remembered. Each setting is written under its name: colours of the line and of the fill from the palette of the page (with a swatch that opens the colour window), fill pattern, outline width (five buttons and a slider), line style, line imperfection and colouring, angles, transparency, then the shadow and reflection, and the distortion and 3D relief of a text, folded. The order of the objects (back, down, up, front) and the actions (group, lock, duplicate, mirror, save to the library, restore erasures, delete) are at the bottom. The window appears when a tool is chosen or an object selected, and goes away when there is nothing to set. The setting of the position of the menu (above or below) is removed.
+
+Français
+
+Une fenêtre flottante pour les réglages. La ligne de réglages sous le dessin est remplacée par une fenêtre qui flotte sur le dessin, à la manière d'Excalidraw. Son bandeau nomme ce sur quoi vous travaillez (l'outil, la nature de l'objet sélectionné ou le nombre d'objets) et sert à la déplacer ; elle se replie ou se ferme et le bouton palette de la barre du bas la rouvre. Sa place et son état sont mémorisés. Chaque réglage est écrit sous son nom : couleurs du trait et du remplissage tirées de la palette de la page (avec une pastille qui ouvre la fenêtre des couleurs), motif du remplissage, largeur du contour (cinq boutons et un curseur), style du trait, imperfection du trait et coloriage, angles, transparence, puis, repliés, l'ombre et le reflet ainsi que la déformation et le relief 3D d'un texte. La disposition des objets (arrière-plan, descendre, monter, premier plan) et les actions (grouper, verrouiller, dupliquer, retourner, enregistrer dans la bibliothèque, retirer les effacements, supprimer) sont en bas. La fenêtre apparaît quand un outil est choisi ou un objet sélectionné et disparaît quand il n'y a rien à régler. Le réglage de la position du menu (au-dessus ou en dessous) est retiré.
+
 ## 1.7.3
 
 English

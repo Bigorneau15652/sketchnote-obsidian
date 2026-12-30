@@ -59,6 +59,8 @@ export function swatchBackground(entry: FillSwatch | null): string {
   switch (entry.style) {
     case `hachure`:
       return `repeating-linear-gradient(45deg, ${c} 0 2px, #ffffff 2px 6px)`;
+    case `hachure-wide`:
+      return `repeating-linear-gradient(45deg, ${c} 0 4px, #ffffff 4px 7px)`;
     case `dots`:
       return `radial-gradient(circle, ${c} 1.6px, transparent 2px) 0 0 / 6px 6px, #ffffff`;
     case `grid`:

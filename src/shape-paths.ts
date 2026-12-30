@@ -4,12 +4,13 @@ import { iconData } from "./icon-registry";
 import getStroke from "perfect-freehand";
 import { RoughGenerator } from "roughjs/bin/generator";
 import { drawnPoints } from "./curves";
-import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
+import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, FillStyle, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
 import { arrowHeadShapes, HeadShape } from "./linear";
 import { brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
 import { formPath } from "./shape-forms";
 import { isClosedStroke, tidyStroke } from "./tidy";
 import { absolutePoints, smoothPath } from "./shape-poly";
+import { closedPath, handFill, HAND_SCALE, wobbleOutline } from "./hand-fill";
 import { colouringPieces, flattenPath } from "./colouring";
 import type { ColouringLook } from "./colouring";
 
@@ -65,7 +66,7 @@ function roughOptions(el: StrokedElement): Record<string, unknown> {
   if (`fill` in el && el.fill !== undefined) {
     opts.fill = el.fill;
     // The grid is the crossed hatching of roughjs.
-    opts.fillStyle = el.fillStyle === `grid` ? `cross-hatch` : el.fillStyle ?? `solid`;
+    opts.fillStyle = el.fillStyle === `grid` ? `cross-hatch` : el.fillStyle === `hachure-wide` ? `hachure` : el.fillStyle ?? `solid`;
   }
   return opts;
 }
@@ -104,6 +105,21 @@ function colouringOf(el: { roughness?: number; fillRoughness?: number; strokeWid
   if (el.fillStyle !== undefined && el.fillStyle !== `solid`) return undefined;
   const level = Math.min(1, Math.max(0, (el.fillRoughness ?? el.roughness ?? 0) / MAX_ROUGHNESS));
   return level > 0 ? { level, width: Math.max(5, el.strokeWidth * 2.2), seed: el.seed ?? 1 } : undefined;
+}
+
+// Returns the options of the fill of a shape that has its own imperfection: the fill is drawn apart from the line, with this imperfection, so that neither setting changes the other.
+// The options given are those of the line; a shape without its own imperfection of the fill (an older drawing) gets null, and is drawn in one go as before.
+function fillOptionsOf(el: { fillRoughness?: number }, opts: Record<string, unknown>): Record<string, unknown> | null {
+  if (opts.fill === undefined || el.fillRoughness === undefined) return null;
+  return { ...opts, stroke: `none`, roughness: el.fillRoughness, disableMultiStroke: el.fillRoughness === 0 };
+}
+
+// Returns the options of the line alone, without the fill.
+function lineOptionsOf(opts: Record<string, unknown>): Record<string, unknown> {
+  const { fill: _f, fillStyle: _s, ...rest } = opts;
+  void _f;
+  void _s;
+  return rest;
 }
 
 // Turns the outline given by perfect-freehand into the data of a smooth closed path.
@@ -178,33 +194,36 @@ function roundedRectPath(x: number, y: number, w: number, h: number, radius: num
   return `M${r2(x + r)},${r2(y)} L${r2(x2 - r)},${r2(y)} Q${r2(x2)},${r2(y)} ${r2(x2)},${r2(y + r)} L${r2(x2)},${r2(y2 - r)} Q${r2(x2)},${r2(y2)} ${r2(x2 - r)},${r2(y2)} L${r2(x + r)},${r2(y2)} Q${r2(x)},${r2(y2)} ${r2(x)},${r2(y2 - r)} L${r2(x)},${r2(y + r)} Q${r2(x)},${r2(y)} ${r2(x + r)},${r2(y)} Z`;
 }
 
-// Returns the drawable of a shape grown (or shrunk) by a distance on every side, or null when nothing is left of it.
-function grownShape(el: RectElement | EllipseElement | DiamondElement | TriangleElement, grow: number, opts: Record<string, unknown>): ReturnType<RoughGenerator[`rectangle`]> | null {
+// Returns the exact outlines of a shape grown (or shrunk) by a distance on every side, as closed lists of points (a form can have several), or null when nothing is left of it.
+function exactOutline(el: RectElement | EllipseElement | DiamondElement | TriangleElement, grow: number): Point[][] | null {
   // A shape that was deformed: its outline is its points, grown or shrunk about their middle for the other lines of a border.
   if (el.poly !== undefined) {
     const box = el.type === `ellipse` ? { x: el.cx - el.rx, y: el.cy - el.ry, w: 2 * el.rx, h: 2 * el.ry } : { x: el.x, y: el.y, w: el.width, h: el.height };
-    const pts = absolutePoints(el.poly, box);
-    const smooth = el.smooth ?? [];
+    let points = absolutePoints(el.poly, box);
+    if (grow !== 0) {
+      const mid: Point = [box.x + box.w / 2, box.y + box.h / 2];
+      const radius = points.reduce((sum, p) => sum + Math.hypot(p[0] - mid[0], p[1] - mid[1]), 0) / points.length;
+      const k = radius > 0 ? (radius + grow) / radius : 0;
+      if (k <= 0.05) return null;
+      points = points.map((p): Point => [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k]);
+    }
     // The rounded points make the outline a path of curves; without any it is a polygon.
-    const outline = (list: Point[]): ReturnType<RoughGenerator[`polygon`]> => (smooth.length > 0 ? generator.path(smoothPath(list, smooth), opts) : generator.polygon(list, opts));
-    if (grow === 0) return outline(pts);
-    const mid: Point = [box.x + box.w / 2, box.y + box.h / 2];
-    const radius = pts.reduce((sum, p) => sum + Math.hypot(p[0] - mid[0], p[1] - mid[1]), 0) / pts.length;
-    const k = radius > 0 ? (radius + grow) / radius : 0;
-    if (k <= 0.05) return null;
-    return outline(pts.map((p): Point => [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k]));
+    const smooth = el.smooth ?? [];
+    return smooth.length > 0 ? flattenPath(smoothPath(points, smooth)) : [points];
   }
   if (el.type === `rect`) {
     const [x, y, w, h] = [el.x - grow, el.y - grow, el.width + 2 * grow, el.height + 2 * grow];
     if (w < 2 || h < 2) return null;
     // A bubble or a festoon: the path of its form (a bubble keeps its tail where it is).
-    if (el.form !== undefined) return generator.path(formPath(el.form, el.x, el.y, el.width, el.height, el.tail, grow), opts);
+    if (el.form !== undefined) return flattenPath(formPath(el.form, el.x, el.y, el.width, el.height, el.tail, grow));
     const radius = el.radius === undefined ? 0 : Math.max(0, el.radius + grow);
-    return radius > 0 ? generator.path(roundedRectPath(x, y, w, h, radius), opts) : generator.rectangle(x, y, w, h, opts);
+    return radius > 0 ? flattenPath(roundedRectPath(x, y, w, h, radius)) : [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]];
   }
   if (el.type === `ellipse`) {
     const [rx, ry] = [el.rx + grow, el.ry + grow];
-    return rx < 1 || ry < 1 ? null : generator.ellipse(el.cx, el.cy, 2 * rx, 2 * ry, opts);
+    if (rx < 1 || ry < 1) return null;
+    const n = Math.max(48, Math.min(240, Math.round((rx + ry) / 2)));
+    return [Array.from({ length: n }, (_, i): Point => [el.cx + rx * Math.cos((i / n) * Math.PI * 2), el.cy + ry * Math.sin((i / n) * Math.PI * 2)])];
   }
   if (el.type === `triangle`) {
     // An isosceles triangle: its sides are moved by the distance along their normal, which scales it about its centre (the middle of its inscribed circle).
@@ -216,7 +235,7 @@ function grownShape(el: RectElement | EllipseElement | DiamondElement | Triangle
     const k = (radius + grow) / radius;
     if (k <= 0.05) return null;
     const scale = (p: Point): Point => [centre[0] + (p[0] - centre[0]) * k, centre[1] + (p[1] - centre[1]) * k];
-    return generator.polygon([scale(apex), scale(right), scale(left)], opts);
+    return [[scale(apex), scale(right), scale(left)]];
   }
   // A diamond: its sides are moved by the distance along their normal, which grows both half diagonals by the same factor.
   const a = el.width / 2;
@@ -224,21 +243,53 @@ function grownShape(el: RectElement | EllipseElement | DiamondElement | Triangle
   const k = 1 + grow * Math.sqrt(1 / (a * a) + 1 / (b * b));
   if (k <= 0.05) return null;
   const [cx, cy] = [el.x + a, el.y + b];
-  const poly: Point[] = [[cx, cy - b * k], [cx + a * k, cy], [cx, cy + b * k], [cx - a * k, cy]];
-  return generator.polygon(poly, opts);
+  return [[[cx, cy - b * k], [cx + a * k, cy], [cx, cy + b * k], [cx - a * k, cy]]];
+}
+
+// The level of the sliders (0 to 50) of an imperfection (0 to MAX_ROUGHNESS).
+const handLevel = (roughness: number): number => Math.min(1, Math.max(0, roughness / MAX_ROUGHNESS)) * HAND_SCALE;
+
+// The pieces of the fill of outlines: the strokes of the felt pen that follow them, or the flat colour of a solid fill that is perfect.
+function handFillPieces(rings: Point[][], el: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; roughness?: number; seed?: number }): PathPiece[] {
+  if (el.fill === undefined) return [];
+  const opacity = el.fillOpacity ?? 1;
+  // A very small part (the little bubbles of a thought) has no room for strokes: it is filled flat.
+  const large = rings.filter((ring) => Math.max(extent(ring, 0), extent(ring, 1)) >= SMALL_RING);
+  const small = rings.filter((ring) => !large.includes(ring));
+  const flat = (list: Point[][]): PathPiece[] => (list.length === 0 ? [] : [{ d: list.map(closedPath).join(``), stroke: `none`, strokeWidth: 0, fill: el.fill as string, opacity }]);
+  const strokes = handFill(large, el.fillStyle ?? `solid`, handLevel(el.fillRoughness ?? el.roughness ?? 0), el.seed ?? 1, el.fillSpacing ?? 1);
+  if (strokes === null) return flat(rings);
+  const stroke = el.fill;
+  return [...strokes.map((s) => ({ d: s.d, stroke, strokeWidth: s.width, fill: `none`, opacity: opacity * (s.opacity ?? 1), ...(s.dash === undefined ? {} : { dash: s.dash }) })), ...flat(small)];
+}
+
+// Below this size (in page units) a part of a shape is filled flat.
+const SMALL_RING = 26;
+
+// The width (axis 0) or the height (axis 1) of a list of points.
+function extent(ring: Point[], axis: 0 | 1): number {
+  const values = ring.map((p) => p[axis]);
+  return Math.max(...values) - Math.min(...values);
+}
+
+// The pieces of the line of outlines: it trembles around the true shape; a strong imperfection goes over it a second time, more thinly.
+function handLinePieces(rings: Point[][], el: { stroke: string; roughness?: number; seed?: number }, width: number, style: LineStyle): PathPiece[] {
+  const level = handLevel(el.roughness ?? 0);
+  const seed = el.seed ?? 1;
+  const piece = (ring: Point[], w: number, salt: number): PathPiece => ({ d: closedPath(wobbleOutline(ring, level, seed + salt)), stroke: el.stroke, strokeWidth: w, fill: `none`, opacity: 1, outline: true, ...dashOf(style, w) });
+  return rings.flatMap((ring, i) => [piece(ring, width, i * 7), ...(level > 15 && style === `solid` ? [piece(ring, width * 0.6, i * 7 + 3)] : [])]);
 }
 
 // Computes the pieces of a rectangle, an ellipse or a diamond: the fill with the main line of its border, then the other lines of the border (none for a simple border).
-function shapePieces(el: RectElement | EllipseElement | DiamondElement | TriangleElement, opts: Record<string, unknown>): PathPiece[] {
+function shapePieces(el: RectElement | EllipseElement | DiamondElement | TriangleElement): PathPiece[] {
   const out: PathPiece[] = [];
   const style = el.lineStyle ?? `solid`;
   for (const ring of ringsOf(el.border, el.strokeWidth)) {
-    // The main line carries the fill. Without a border (width 0) only the fill is drawn.
-    const ringOpts: Record<string, unknown> = ring.main ? { ...opts, strokeWidth: Math.max(ring.width, 0.01) } : { ...opts, strokeWidth: ring.width, fill: undefined, seed: (opts.seed as number) + 31 };
-    const drawable = grownShape(el, ring.grow, ringOpts);
-    if (!drawable) continue;
-    const pieces = piecesOf(drawable, el.fillOpacity, style, ring.main && el.fill !== undefined ? colouringOf(el) : undefined);
-    out.push(...(ring.main && ring.width === 0 ? pieces.filter((p) => p.outline !== true) : pieces));
+    const outlines = exactOutline(el, ring.grow);
+    if (!outlines) continue;
+    // The main line carries the fill, which follows the line as it is drawn. Without a border (width 0) only the fill is drawn.
+    if (ring.main && el.fill !== undefined) out.push(...handFillPieces(outlines.map((o) => wobbleOutline(o, handLevel(el.roughness ?? 0), el.seed ?? 1)), el));
+    if (ring.width > 0) out.push(...handLinePieces(outlines, el, ring.width, style));
   }
   return out;
 }
@@ -365,7 +416,7 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
     } else if (el.fill !== undefined && shape.closed && !el.solid) {
       colourFill = true;
       shapeOpts.fill = el.fill;
-      shapeOpts.fillStyle = el.fillStyle === `grid` ? `cross-hatch` : el.fillStyle ?? `solid`;
+      shapeOpts.fillStyle = el.fillStyle === `grid` ? `cross-hatch` : el.fillStyle === `hachure-wide` ? `hachure` : el.fillStyle ?? `solid`;
     } else {
       delete shapeOpts.fill;
       delete shapeOpts.fillStyle;
@@ -374,20 +425,25 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
     if ((el.figure || el.portrait) && shape.fill && !shape.stroke) shapeOpts.roughness = 0;
     // The faces of a solid wobble a little and have a thin edge of their own colour that covers the gaps between them: at a low imperfection no gap shows, and the gaps grow with the setting.
     if (el.solid && shape.paint) {
-      shapeOpts.roughness = typeof opts.roughness === `number` ? opts.roughness * SOLID_FACE_ROUGHNESS : 0;
+      shapeOpts.roughness = (el.fillRoughness ?? (typeof opts.roughness === `number` ? opts.roughness : 0)) * SOLID_FACE_ROUGHNESS;
       shapeOpts.disableMultiStroke = true;
       shapeOpts.stroke = shape.paint;
       shapeOpts.strokeWidth = SOLID_FACE_EDGE;
       // The colouring of the faces (its own imperfection, set apart from the one of the lines): only for a solid that has it, the older ones keep their flat faces.
       colourFill = el.fillRoughness !== undefined && el.fillStyle !== `hachure`;
     }
+    // The spacing of the pattern of a pictogram.
+    if (colourFill && el.fillSpacing !== undefined && typeof shapeOpts.hachureGap === `number`) shapeOpts.hachureGap = shapeOpts.hachureGap * el.fillSpacing;
     // A shape with no line (a filled shape of a file) has only its fill.
     if (!shape.stroke && !(el.solid && shape.paint)) shapeOpts.stroke = `none`;
     let made: PathPiece[] = [];
     try {
       const look = colourFill ? colouringOf(el) : undefined;
       // The shapes of an icon are drawn in its own box, scaled afterwards: the width of the strokes is given in that box.
-      made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`, look && el.solid ? { ...look, width: look.width / k } : look);
+      // The fill of a drawn icon has its own imperfection too.
+      const fillOpts = !el.solid && colourFill ? fillOptionsOf(el, shapeOpts) : null;
+      if (fillOpts) made = [...piecesOf(generator.path(shape.d, fillOpts), el.fillOpacity, `solid`, look), ...piecesOf(generator.path(shape.d, lineOptionsOf(shapeOpts)), el.fillOpacity)];
+      else made = piecesOf(generator.path(shape.d, shapeOpts), el.fillOpacity, `solid`, look && el.solid ? { ...look, width: look.width / k } : look);
     } catch {
       made = [];
     }
@@ -409,18 +465,18 @@ function compute(el: StrokedElement): ElementPaths {
   // A picture: only its border is made here (the picture itself is drawn by the renderer), and only when it has one.
   if (el.type === `image`) {
     const rect: RectElement = { ...el, type: `rect` };
-    return { pieces: el.frame === true ? shapePieces(rect, opts) : [], transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
+    return { pieces: el.frame === true ? shapePieces(rect) : [], transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
   }
-  if (el.type === `rect`) return { pieces: shapePieces(el, opts), transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
-  if (el.type === `ellipse`) return { pieces: shapePieces(el, opts), transform: turn(el.angle, el.cx, el.cy) };
-  if (el.type === `diamond` || el.type === `triangle`) return { pieces: shapePieces(el, opts), transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
+  if (el.type === `rect`) return { pieces: shapePieces(el), transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
+  if (el.type === `ellipse`) return { pieces: shapePieces(el), transform: turn(el.angle, el.cx, el.cy) };
+  if (el.type === `diamond` || el.type === `triangle`) return { pieces: shapePieces(el), transform: turn(el.angle, el.x + el.width / 2, el.y + el.height / 2) };
   if (el.type === `freedraw`) {
     // The stroke as tidied by its regularity (as drawn when it is 0). A stroke that comes back to its start can have a fill, drawn under the line.
     const pts = tidyStroke(el.points, el.regularity ?? 0, el.strokeWidth);
     const pieces: PathPiece[] = [];
     if (el.fill !== undefined && isClosedStroke(el.points, el.strokeWidth) && pts.length >= 3) {
       const poly = resample(pts, 4);
-      pieces.push(...piecesOf(generator.polygon(poly, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`, colouringOf(el)).filter((p) => p.outline !== true));
+      pieces.push(...handFillPieces([poly], el));
     }
     const brush = brushPieces(el, pts);
     pieces.push(...brush.pieces);
@@ -438,7 +494,7 @@ function compute(el: StrokedElement): ElementPaths {
   // A closed line with a fill: the inside is filled first (with the curve that is drawn when the edges are rounded), then the line is drawn over it.
   if (el.type === `line` && el.fill !== undefined && isClosedLine(el.points)) {
     const inside = el.rounded === true ? drawnPoints(el) : el.points;
-    pieces.unshift(...piecesOf(generator.polygon(inside, { ...opts, strokeWidth: 0.01, disableMultiStroke: true }), el.fillOpacity, `solid`, colouringOf(el)).filter((p) => p.outline !== true));
+    pieces.unshift(...handFillPieces([inside], el));
   }
   if (el.type === `arrow`) {
     const heads = arrowHeadShapes(el);

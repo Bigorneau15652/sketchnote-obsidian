@@ -83,7 +83,7 @@ test(`la transparence ne touche que le remplissage et jamais le trait`, () => {
   assert.ok(outline.every((p) => p.opacity === 1), `outline stays opaque`);
   assert.ok(fill.every((p) => p.opacity === 0.3), `fill takes the opacity`);
   const hatch = elementPaths({ id: `h`, type: `ellipse`, cx: 30, cy: 30, rx: 20, ry: 20, fill: `#00aa00`, fillStyle: `hachure`, fillOpacity: 0.5, ...base } as StrokedElement).pieces;
-  assert.ok(hatch.some((p) => p.stroke === `#00aa00` && p.opacity === 0.5), `hatching takes the opacity`);
+  assert.ok(hatch.some((p) => p.stroke === `#00aa00` && p.opacity > 0 && p.opacity <= 0.5), `hatching takes the opacity`);
   assert.ok(hatch.some((p) => p.stroke === base.stroke && p.opacity === 1), `outline of the hatched shape stays opaque`);
   const opaque = elementPaths({ id: `o`, type: `rect`, x: 0, y: 0, width: 50, height: 50, fill: `#ff0000`, fillStyle: `solid`, ...base } as StrokedElement).pieces;
   assert.ok(opaque.every((p) => p.opacity === 1));
@@ -125,4 +125,27 @@ test(`un solide a le coloriage de ses faces et des lignes plus imparfaites`, asy
   // The imperfection of the lines changes the drawing of the edges.
   const edges = (e: Parameters<typeof elementPaths>[0]) => elementPaths(e).pieces.filter((p) => p.outline === true).map((p) => p.d).join(``);
   assert.notEqual(edges(applyStyle(cube, { roughness: 0 })), edges(applyStyle(cube, { roughness: 3 })));
+});
+
+test(`l imperfection du remplissage regle les traits, celle du trait le contour que le remplissage suit`, () => {
+  const make = (roughness: number, fillRoughness: number, fillStyle: `solid` | `hachure`): StrokedElement => ({ id: `q`, type: `rect`, x: 10, y: 10, width: 120, height: 80, stroke: `#000000`, strokeWidth: 3, seed: 5, roughness, fill: `#ff0000`, fillStyle, fillRoughness });
+  const lineOf = (e: StrokedElement): string => elementPaths(e).pieces.filter((p) => p.outline === true).map((p) => p.d).join(`|`);
+  const fillsOf = (e: StrokedElement): string => elementPaths(e).pieces.filter((p) => p.outline !== true).map((p) => p.d).join(`|`);
+  // The directions of the straight strokes of a careful fill, rounded, and their number.
+  const strokes = (e: StrokedElement): { count: number; angles: Set<number> } => {
+    const all = [...fillsOf(e).matchAll(/M([-\d.]+),([-\d.]+)L([-\d.]+),([-\d.]+)/g)].map((m) => m.slice(1).map(Number)).filter(([x0, y0, x1, y1]) => Math.hypot(x1 - x0, y1 - y0) > 8);
+    return { count: all.length, angles: new Set(all.map(([x0, y0, x1, y1]) => Math.round((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI / 3))) };
+  };
+  for (const style of [`solid`, `hachure`] as const) {
+    // The line is the same whatever the fill, and the fill changes with its own setting.
+    assert.equal(lineOf(make(1, 0, style)), lineOf(make(1, 4, style)), style);
+    assert.notEqual(fillsOf(make(1, 0, style)), fillsOf(make(1, 4, style)), style);
+    assert.notEqual(lineOf(make(0, 2, style)), lineOf(make(4, 2, style)), style);
+  }
+  // With a careful fill, a trembling line moves the ends of the hatching only: same directions, nearly the same number of strokes.
+  const steady = strokes(make(0, 0, `hachure`));
+  const trembling = strokes(make(4, 0, `hachure`));
+  assert.ok(Math.abs(steady.count - trembling.count) <= steady.count * 0.1, `${steady.count} ${trembling.count}`);
+  assert.equal(steady.angles.size, 1);
+  assert.deepEqual([...trembling.angles], [...steady.angles]);
 });
