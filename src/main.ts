@@ -3,7 +3,6 @@ import { StampStore } from "./stamp-store";
 import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
 import { CanvasView } from "./canvas-view";
 import { drawFunctions } from "./draw-functions";
-import { isFunctionKeyId } from "./tool-keys";
 import { commandHotkeyText, functionCommandId } from "./hotkeys";
 import { DrawingStore } from "./drawings";
 import { addEmptyStateAction } from "./empty-state";
@@ -104,9 +103,8 @@ export default class SketchnotePlugin extends Plugin {
         return true;
       },
     });
-    // The functions of the drawer that are not tools (the icons, the images, the library, the display, the export) are commands of the palette: Obsidian can give each a hotkey.
+    // Every button of the drawer is a command of the palette (Ctrl or Cmd with P): Obsidian can give each a hotkey. No hotkey is set by the plugin.
     for (const fn of drawFunctions()) {
-      if (!isFunctionKeyId(fn.id)) continue;
       this.addCommand({
         id: functionCommandId(fn.id).replace(`sketchnote:`, ``),
         name: `${t(`Dessinateur`)} : ${fn.name()}`,
@@ -121,7 +119,7 @@ export default class SketchnotePlugin extends Plugin {
     // The tool that Escape left comes back with a command of the palette (give it a hotkey in the settings of Obsidian).
     this.addCommand({
       id: `draw-last-tool`,
-      name: `${t(`Dessinateur`)} : ${t(`Reprendre le dernier outil`)}`,
+      name: `${t(`Dessinateur`)} : ${t(`Dernier outil`)}`,
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(SketchnoteView);
         if (!(view instanceof CanvasView)) return false;

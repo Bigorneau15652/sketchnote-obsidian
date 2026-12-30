@@ -4,7 +4,7 @@
 import { App, Modal, Notice, Platform, setIcon } from "obsidian";
 import { t } from "./i18n";
 import { MENU_FUNCTIONS, addSeparator, drawFunctions, DrawFunction, isSeparator, moveEntry, removeEntry, setHidden } from "./draw-functions";
-import { DEFAULT_TOOL_KEYS, isFunctionKeyId, isKeyTool, setToolKey, ToolKeys } from "./tool-keys";
+import { DEFAULT_TOOL_KEYS, isKeyTool, setToolKey, ToolKeys } from "./tool-keys";
 import { commandHotkeyText, functionCommandId } from "./hotkeys";
 
 export interface ButtonsHost {
@@ -93,8 +93,8 @@ export function renderDrawButtonList(el: HTMLElement, host: ButtonsHost): void {
             field.value = keyOf;
           }
         });
-      } else if (isFunctionKeyId(fn.id)) {
-        // A function that is not a tool: its hotkey is the one chosen in the settings of Obsidian (the field is only a reminder, it cannot be typed in).
+      } else {
+        // A button without a key of one letter: its hotkey is the one chosen in the settings of Obsidian (the field is only a reminder, it cannot be typed in).
         const text = commandHotkeyText(host.app, functionCommandId(fn.id), t(`Maj`), Platform.isMacOS);
         const hotkey = row.createSpan({ cls: `sketchnote-buttons-hotkey`, text });
         hotkey.setAttribute(`aria-label`, text === `` ? t(`Aucun raccourci : à choisir dans les réglages d'Obsidian, Raccourcis clavier`) : t(`Raccourci choisi dans les réglages d'Obsidian`));

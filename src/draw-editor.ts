@@ -58,7 +58,7 @@ import { isLabeledShape, labelBox, labelColor, LabeledShape, pathMiddle } from "
 import { hitTop } from "./geometry";
 import { newId } from "./elements";
 import { MIN_ERASE_SIZE } from "./erase-data";
-import { effectiveToolKeys, isFunctionKeyId, isKeyTool, KEY_TOOLS, keyTable, ToolKeys } from "./tool-keys";
+import { effectiveToolKeys, isKeyTool, KEY_TOOLS, keyTable, ToolKeys } from "./tool-keys";
 import { commandHotkeyText, functionCommandId } from "./hotkeys";
 import { MIN_STAMP_SIZE } from "./stamps";
 import type { Motif } from "./stamp-store";
@@ -1351,7 +1351,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       setIcon(button, icon);
       // The name and the shortcut: the key of a tool, or the hotkey that was given to the function in the settings of Obsidian. It is read again when the pointer comes over the button.
       const label = (): string => {
-        const keyText = isKeyTool(fn.tools[0]) ? this.toolKeyList()[fn.tools[0]].toUpperCase() : isFunctionKeyId(fn.id) ? commandHotkeyText(this.app, functionCommandId(fn.id), t(`Maj`), Platform.isMacOS) : ``;
+        const single = isKeyTool(fn.tools[0]) ? this.toolKeyList()[fn.tools[0]].toUpperCase() : ``;
+        const keyText = [single, commandHotkeyText(this.app, functionCommandId(fn.id), t(`Maj`), Platform.isMacOS)].filter((k) => k !== ``).join(`, `);
         return keyText === `` ? fn.name() : `${fn.name()} (${keyText})`;
       };
       button.setAttribute(`aria-label`, label());

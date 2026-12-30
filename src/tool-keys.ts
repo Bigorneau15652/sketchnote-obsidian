@@ -109,11 +109,3 @@ export function effectiveToolKeys(saved: ToolKeys, lang: `fr` | `en`): ToolKeys 
   for (const tool of KEY_TOOLS) if (saved[tool] !== DEFAULT_TOOL_KEYS[tool]) changed[tool] = saved[tool];
   return readToolKeys(changed, ENGLISH_TOOL_KEYS);
 }
-
-// The functions that are not tools (they open a window or show a menu) are commands of the palette: their hotkeys are chosen in the settings of Obsidian.
-export const FUNCTION_KEY_IDS = [`icons`, `figure`, `portrait`, `images`, `library`, `display`, `export`] as const;
-export type FunctionKeyId = (typeof FUNCTION_KEY_IDS)[number];
-
-export function isFunctionKeyId(value: unknown): value is FunctionKeyId {
-  return typeof value === `string` && (FUNCTION_KEY_IDS as readonly string[]).includes(value);
-}

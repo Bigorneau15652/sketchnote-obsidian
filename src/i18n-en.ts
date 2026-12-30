@@ -13,7 +13,7 @@ const PAIRS: [string, string][] = [
   [`Double-cliquez pour modifier : {0}`, `Double-click to edit: {0}`],
   [`Modifier le texte du lien`, `Edit the text of the link`],
   [`À chaque enregistrement, écrit une image de la page (nom de la page suivi de .svg) dans le même dossier. L'export PDF de Bigorneau imprime cette image, et elle s'affiche aussi dans un coffre synchronisé. Désactivée, l'image n'est plus mise à jour.`, `At each save, writes a picture of the page (the name of the page followed by .svg) in the same folder. The PDF export of Bigorneau prints this picture. When it is off, the picture is no longer updated.`],
-  [`Reprendre le dernier outil`, `Take the last tool again`],
+  [`Dernier outil`, `Last tool`],
   [`Forme déformée`, `Deformed shape`],
   [`Rétablir la forme d'origine`, `Put the original shape back`],
   [`Sauvegarder - charger les palettes de couleur`, `Save - load colour palettes`],

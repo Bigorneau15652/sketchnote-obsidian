@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21.0
+
+English
+
+Every tool of the drawer is a command of the palette, so that a hotkey can be given to it. The command that brings back the last tool is now called « Last tool ».
+
+Français
+
+Chaque outil du dessinateur est une commande de la palette, à laquelle un raccourci peut être donné. La commande qui reprend le dernier outil s'appelle maintenant « Dernier outil ».
+
 ## 1.20.1
 
 English
