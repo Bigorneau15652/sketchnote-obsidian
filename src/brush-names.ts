@@ -22,6 +22,8 @@ export function brushName(brush: BrushKind): string {
     chalk: t(`Craie`),
     pastel: t(`Pastel`),
     charcoal: t(`Fusain`),
+    spraycan: t(`Bombe de peinture`),
+    highlighter: t(`Surligneur`),
   };
   return names[brush];
 }

@@ -4,7 +4,7 @@ import type { SketchElement } from "./elements";
 import { isBubbleForm } from "./shape-forms";
 
 // The kinds that the window can name: the tools, and the elements that can be selected.
-export type PanelKind = `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `point` | `eraser` | `text` | `picto` | `image` | `figure` | `portrait` | `element` | `several` | `none`;
+export type PanelKind = `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `highlighter` | `point` | `eraser` | `text` | `picto` | `image` | `figure` | `portrait` | `element` | `several` | `none`;
 
 export interface PanelTitle {
   kind: PanelKind;
@@ -12,7 +12,7 @@ export interface PanelTitle {
   count: number;
 }
 
-const TOOL_KINDS: Record<string, PanelKind> = { rect: `rect`, diamond: `diamond`, ellipse: `ellipse`, triangle: `triangle`, freeform: `freeform`, bubble: `bubble`, festoon: `festoon`, solid: `solid`, arrow: `arrow`, line: `line`, pen: `pen`, point: `point`, eraser: `eraser`, text: `text`, figure: `figure` };
+const TOOL_KINDS: Record<string, PanelKind> = { rect: `rect`, diamond: `diamond`, ellipse: `ellipse`, triangle: `triangle`, freeform: `freeform`, bubble: `bubble`, festoon: `festoon`, solid: `solid`, arrow: `arrow`, line: `line`, pen: `pen`, highlighter: `highlighter`, point: `point`, eraser: `eraser`, text: `text`, figure: `figure` };
 
 // Returns the kind of one selected element.
 function kindOfElement(e: SketchElement): PanelKind {

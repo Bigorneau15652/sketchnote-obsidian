@@ -42,6 +42,8 @@ export interface ToolStyle {
   brushAngle: number;
   grain: number;
   dynamics: number;
+  dot: number;
+  spread: number;
   // Rounded edges for lines and arrows, and the heads of arrows.
   rounded: boolean;
   startHead: Head;
@@ -111,9 +113,9 @@ export const TEXT_SIZES = { small: 20, medium: 32, large: 52, huge: 84 };
 const PLAIN_EFFECTS = { transparency: 0, opacity: 1, shadow: false, shadowDistance: DEFAULT_SHADOW.distance, shadowBlur: DEFAULT_SHADOW.blur, shadowOpacity: DEFAULT_SHADOW.opacity, shadowColor: DEFAULT_SHADOW.color, reflection: false, reflectionDepth: DEFAULT_REFLECT_DEPTH, reflectionFade: DEFAULT_REFLECT_FADE, reflectionGap: DEFAULT_REFLECT_GAP, taper: 0, warp: `none` as WarpKind | `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, lineStyle: `solid` as LineStyle, border: `simple` as BorderKind, radius: 0, bubbleForm: `oval` as BubbleForm, festoonForm: `ribbon` as FestoonForm, eraseShape: `soft` as EraseShape, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: `disc` as StampId, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: DEFAULT_FACE, figureBuild: DEFAULT_BUILD, figureLook: DEFAULT_LOOK };
 
 // Returns the settings of a brush in the names of the style: the usual ones of the brush, replaced by those that are given.
-export function brushStyle(brush: BrushKind, stored: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics`, number>>): Pick<ToolStyle, `flow` | `hardness` | `spacing` | `form` | `brushAngle` | `grain` | `dynamics`> {
+export function brushStyle(brush: BrushKind, stored: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics` | `dot` | `spread`, number>>): Pick<ToolStyle, `flow` | `hardness` | `spacing` | `form` | `brushAngle` | `grain` | `dynamics` | `dot` | `spread`> {
   const p = paramsOf(brush, stored);
-  return { flow: p.flow, hardness: p.hardness, spacing: p.spacing, form: p.form, brushAngle: p.rotation, grain: p.grain, dynamics: p.dynamics };
+  return { flow: p.flow, hardness: p.hardness, spacing: p.spacing, form: p.form, brushAngle: p.rotation, grain: p.grain, dynamics: p.dynamics, dot: p.dot, spread: p.spread };
 }
 
 // Returns the settings that make a brush start from its usual ones (what a choice of brush sets).
@@ -135,7 +137,7 @@ export function cleanPatch(patch: StylePatch): StylePatch {
   if (typeof patch.fillOpacity === `number` && Number.isFinite(patch.fillOpacity)) out.fillOpacity = Math.min(1, Math.max(MIN_FILL_OPACITY, Math.round(patch.fillOpacity * 100) / 100));
   if (typeof patch.strokeWidth === `number` && Number.isFinite(patch.strokeWidth)) out.strokeWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, patch.strokeWidth));
   if (isBrush(patch.brush)) out.brush = patch.brush;
-  for (const key of [`flow`, `hardness`, `spacing`, `form`, `grain`, `dynamics`] as const) {
+  for (const key of [`flow`, `hardness`, `spacing`, `form`, `grain`, `dynamics`, `dot`, `spread`] as const) {
     const v = patch[key];
     if (typeof v === `number` && Number.isFinite(v)) out[key] = cleanParam(key, v);
   }
@@ -256,15 +258,15 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
   if (p.ringAngle !== undefined && next.type === `icon` && next.solid !== undefined) next = { ...next, ringAngle: p.ringAngle };
   if (next.type === `freedraw`) {
     // A new brush starts from its usual settings; a setting that is given replaces the stored one; only what is not the usual value of the brush is kept.
-    const given: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics`, number>> = {};
-    for (const key of [`flow`, `hardness`, `spacing`, `form`, `grain`, `dynamics`] as const) if (p[key] !== undefined) given[key] = p[key];
+    const given: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics` | `dot` | `spread`, number>> = {};
+    for (const key of [`flow`, `hardness`, `spacing`, `form`, `grain`, `dynamics`, `dot`, `spread`] as const) if (p[key] !== undefined) given[key] = p[key];
     if (p.brushAngle !== undefined) given.rotation = p.brushAngle;
     if (p.brush !== undefined || Object.keys(given).length > 0) {
       const cur = next;
       const brush = p.brush ?? cur.brush ?? `round`;
       const merged = { ...(p.brush !== undefined ? {} : paramsFromFields(cur)), ...given };
-      const { brush: _b, flow: _f, hardness: _h, spacing: _s, form: _o, nibAngle: _n, grain: _g, dynamics: _d, ...rest } = cur;
-      void [_b, _f, _h, _s, _o, _n, _g, _d];
+      const { brush: _b, flow: _f, hardness: _h, spacing: _s, form: _o, nibAngle: _n, grain: _g, dynamics: _d, dot: _t, spread: _p, ...rest } = cur;
+      void [_b, _f, _h, _s, _o, _n, _g, _d, _t, _p];
       next = { ...rest, ...(brush === `round` ? {} : { brush }), ...fieldsOf(sparseParams(brush, merged)) };
     }
   }

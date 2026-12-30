@@ -1254,8 +1254,30 @@ export abstract class CanvasView<D> extends TextFileView {
   private startCreation(e: PointerEvent, p: Point): void {
     const tool = this.tool as CreationTool;
     this.selected.clear();
-    this.gesture = { kind: `create`, pointerId: e.pointerId, tool, start: p, pen: tool === `pen` ? [p] : [], made: null, dragged: false };
+    this.gesture = { kind: `create`, pointerId: e.pointerId, tool, start: p, pen: tool === `pen` || tool === `highlighter` ? [p] : [], made: null, dragged: false };
     this.updateCreation(this.gesture, p, e);
+    if (tool === `pen` && this.styleFor(tool)?.brush === `spraycan`) this.holdSpray(this.gesture);
+  }
+
+  // While the pointer is held still with the spray can, the paint goes on: the last point is recorded again and again. It stops with the gesture.
+  private holdSpray(g: Extract<Gesture, { kind: `create` }>): void {
+    const win = this.contentEl.ownerDocument.defaultView ?? window;
+    let still = 0;
+    let seen = 0;
+    const timer = win.setInterval(() => {
+      if (this.gesture !== g || !this.baseDoc || g.pen.length === 0) {
+        win.clearInterval(timer);
+        return;
+      }
+      still = g.pen.length === seen ? still + 1 : 0;
+      // Nothing more after a few seconds at one place: it is fully painted.
+      if (still < 40 && g.pen.length < MAX_FREEDRAW_POINTS) {
+        const last = g.pen[g.pen.length - 1];
+        g.pen = [...g.pen, [last[0], last[1]]];
+        this.updateCreation(g, last, { shiftKey: false, altKey: false });
+      }
+      seen = g.pen.length;
+    }, 90);
   }
 
   // The solid that a drag with the solid tool makes (a view that has the tool gives it), or null.
@@ -1271,8 +1293,9 @@ export abstract class CanvasView<D> extends TextFileView {
     const id = g.made ? g.made.id : newId(base);
     const seed = g.made && `seed` in g.made && g.made.seed ? g.made.seed : this.newSeed();
     let made: SketchElement | null = null;
-    if (g.tool === `pen`) {
-      g.pen = addPenPoint(g.pen, p, 1.5 / this.zoom);
+    if (g.tool === `pen` || g.tool === `highlighter`) {
+      // With Shift the highlighter draws a straight line from where it started.
+      g.pen = g.tool === `highlighter` && e.shiftKey ? addPenPoint([g.start], p, 1.5 / this.zoom) : addPenPoint(g.pen, p, 1.5 / this.zoom);
       made = penElement(g.pen, style, id, seed, MAX_FREEDRAW_POINTS);
     } else if (g.tool === `figure`) {
       made = figureElement(style.figure, style.figureFace, style.figureBuild, style.figureLook, p, style.figureSize, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed }, id);
@@ -1877,7 +1900,7 @@ export abstract class CanvasView<D> extends TextFileView {
       this.history.push(base);
       this.selected = new Set([g.made.id]);
       // The pen stays active: strokes follow one another, and the stroke that was just drawn is the one the panel acts on. Escape or the Select tool end it.
-      if (!this.toolLocked && g.tool !== `pen`) this.tool = `select`;
+      if (!this.toolLocked && g.tool !== `pen` && g.tool !== `highlighter`) this.tool = `select`;
       this.onElementsChanged();
       this.requestSave();
     } else if (base) {

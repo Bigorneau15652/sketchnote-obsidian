@@ -126,7 +126,7 @@ test(`le bouton du personnage ouvre une fenetre, est dans l ordre habituel et un
   assert.ok(DEFAULT_ORDER.includes(`portrait`));
   const fn = drawFunctions().find((f) => f.id === `portrait`);
   assert.ok(fn && fn.opens === `portrait` && fn.tools.length === 0 && fn.sections.length === 0);
-  const old = DEFAULT_ORDER.filter((id) => id !== `portrait` && id !== `solid` && id !== `freeform` && id !== `emoji`);
+  const old = DEFAULT_ORDER.filter((id) => id !== `portrait` && id !== `solid` && id !== `freeform` && id !== `emoji` && id !== `highlighter`);
   assert.deepEqual(readOrder(old, drawFunctions().map((f) => f.id as string)), DEFAULT_ORDER);
 });
 
@@ -180,7 +180,7 @@ test(`le trait d un nouveau personnage est net : une imperfection de 3 et un tra
 });
 
 test(`la barre habituelle d'avant la forme libre recoit le nouveau bouton a sa place`, () => {
-  const before = DEFAULT_ORDER.filter((id) => id !== `freeform` && id !== `emoji`);
+  const before = DEFAULT_ORDER.filter((id) => id !== `freeform` && id !== `emoji` && id !== `highlighter`);
   assert.deepEqual(readOrder(before, drawFunctions().map((f) => f.id as string)), DEFAULT_ORDER);
   assert.equal(DEFAULT_ORDER[DEFAULT_ORDER.indexOf(`triangle`) + 1], `freeform`);
 });

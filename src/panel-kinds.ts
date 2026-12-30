@@ -15,7 +15,7 @@ export function panelKinds(tool: string, selected: SketchElement[]): Set<string>
     // With the pen, the strokes that were just drawn are selected: the panel then shows what they can have (a closed stroke has a fill).
     const strokes = tool === `pen` ? selected.filter((e) => e.type === `freedraw`) : [];
     if (strokes.length > 0) return kindsOf(strokes);
-    const made: Record<string, string> = { line: `new-line`, pen: `freedraw`, point: `new-point`, figure: `new-figure`, solid: `new-solid`, freeform: `new-freeform` };
+    const made: Record<string, string> = { line: `new-line`, pen: `freedraw`, highlighter: `new-highlighter`, point: `new-point`, figure: `new-figure`, solid: `new-solid`, freeform: `new-freeform` };
     return new Set([made[tool] ?? tool]);
   }
   return kindsOf(selected);

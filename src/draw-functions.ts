@@ -4,7 +4,7 @@
 import { t } from "./i18n";
 import type { PanelSection } from "./panel-kinds";
 
-export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `point` | `figure` | `portrait` | `eraser` | `text` | `icons` | `images` | `emoji` | `library` | `display` | `export`;
+export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `highlighter` | `point` | `figure` | `portrait` | `eraser` | `text` | `icons` | `images` | `emoji` | `library` | `display` | `export`;
 
 export interface DrawFunction {
   id: DrawFunctionId;
@@ -134,6 +134,17 @@ export function drawFunctions(): DrawFunction[] {
       ],
       tools: [`pen`],
       sections: [`colour`, `fill`, `brush`, `width`, `regularity`],
+    },
+    {
+      id: `highlighter`,
+      icon: `highlighter`,
+      name: () => t(`Surligneur`),
+      help: () => [
+        t(`Surligne à main levée : la couleur laisse voir ce qui est dessous. Avec Maj, un trait droit.`),
+        t(`Le menu règle la couleur et l'épaisseur.`),
+      ],
+      tools: [`highlighter`],
+      sections: [`colour`, `width`],
     },
     {
       id: `point`,
@@ -277,7 +288,10 @@ export const isSeparator = (id: string): boolean => /^sep:\d+$/.test(id);
 
 // The usual order: the tools (each one its own button), then the windows, then what acts on the drawing. The colours, the line and the effects have no button: they are in the menu of
 // the tool, or of the selected element.
-export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
+export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `highlighter`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
+
+// The usual order of the versions before the highlighter: it takes the new button at its place.
+const BEFORE_HIGHLIGHTER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
 
 // The usual order of the versions before the emojis: they take the new button at its place.
 const BEFORE_EMOJI: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `library`, `sep:4`, `display`, `export`];
@@ -301,7 +315,7 @@ export function isOrderEntry(value: unknown, known: string[]): value is string {
 export function readOrder(value: unknown, known: string[]): string[] {
   if (!Array.isArray(value)) return [...DEFAULT_ORDER];
   // The usual order of the versions before the bubbles and the festoons: it takes the new buttons at their place.
-  if (value.join(`,`) === BEFORE_BUBBLES.join(`,`) || value.join(`,`) === BEFORE_ERASER.join(`,`) || value.join(`,`) === BEFORE_LIBRARY.join(`,`) || value.join(`,`) === BEFORE_FIGURE.join(`,`) || value.join(`,`) === BEFORE_PORTRAIT.join(`,`) || value.join(`,`) === BEFORE_SOLID.join(`,`) || value.join(`,`) === BEFORE_FREEFORM.join(`,`) || value.join(`,`) === BEFORE_EMOJI.join(`,`)) return [...DEFAULT_ORDER];
+  if (value.join(`,`) === BEFORE_BUBBLES.join(`,`) || value.join(`,`) === BEFORE_ERASER.join(`,`) || value.join(`,`) === BEFORE_LIBRARY.join(`,`) || value.join(`,`) === BEFORE_FIGURE.join(`,`) || value.join(`,`) === BEFORE_PORTRAIT.join(`,`) || value.join(`,`) === BEFORE_SOLID.join(`,`) || value.join(`,`) === BEFORE_FREEFORM.join(`,`) || value.join(`,`) === BEFORE_EMOJI.join(`,`) || value.join(`,`) === BEFORE_HIGHLIGHTER.join(`,`)) return [...DEFAULT_ORDER];
   // An order saved when the tools were grouped (Draw, Shapes, Lines and arrows) has nothing to keep: each tool has its own button now, so the usual order is used.
   if (value.some((id) => id === `draw` || id === `shapes` || id === `lines` || id === `organise`)) return [...DEFAULT_ORDER];
   const out: string[] = [];

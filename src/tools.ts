@@ -8,8 +8,8 @@ import { effectFields, lineStyleField } from "./effects";
 import { LINE_HEIGHT, refitText } from "./text-layout";
 import { freeShapeElement } from "./free-shape";
 
-export type CreationTool = `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `line` | `arrow` | `pen` | `point` | `figure` | `solid`;
-export const CREATION_TOOLS: CreationTool[] = [`rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `line`, `arrow`, `pen`, `point`, `figure`, `solid`];
+export type CreationTool = `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `line` | `arrow` | `pen` | `highlighter` | `point` | `figure` | `solid`;
+export const CREATION_TOOLS: CreationTool[] = [`rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `line`, `arrow`, `pen`, `highlighter`, `point`, `figure`, `solid`];
 
 export interface Modifiers {
   shift: boolean;
@@ -156,7 +156,7 @@ export function penElement(points: Point[], style: ToolStyle, id: string, seed: 
   const pts: Point[] = points.length === 1 ? [points[0], [r2(points[0][0] + 0.1), r2(points[0][1])]] : points.slice(0, maxPoints);
   const { lineStyle: _l, ...rest } = look(style, seed);
   void _l;
-  return { id, type: `freedraw`, points: pts, ...rest, ...(style.regularity > 0 ? { regularity: style.regularity } : {}), ...(style.brush !== `round` ? { brush: style.brush } : {}), ...fieldsOf(sparseParams(style.brush, { flow: style.flow, hardness: style.hardness, spacing: style.spacing, form: style.form, rotation: style.brushAngle, grain: style.grain, dynamics: style.dynamics })) };
+  return { id, type: `freedraw`, points: pts, ...rest, ...(style.regularity > 0 ? { regularity: style.regularity } : {}), ...(style.brush !== `round` ? { brush: style.brush } : {}), ...fieldsOf(sparseParams(style.brush, { flow: style.flow, hardness: style.hardness, spacing: style.spacing, form: style.form, rotation: style.brushAngle, grain: style.grain, dynamics: style.dynamics, dot: style.dot, spread: style.spread })) };
 }
 
 // Returns a text whose top left corner is at a point, in the font, the size, the alignment and the colour of the style. `measure` gives the width of a line of text.

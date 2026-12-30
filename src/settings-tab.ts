@@ -135,7 +135,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
     const levels = [0, 3, 5, 10, 15, 20, 30, 40, 50].map((v) => ({ value: v / 10, label: String(v) }));
     list(t(`Imperfection du trait`), levels, now().roughness, (v) => save({ roughness: v }));
     list(t(`Imperfection du remplissage`), levels, now().fillRoughness, (v) => save({ fillRoughness: v }));
-    list(t(`Pinceau`), BRUSH_KINDS.map((v) => ({ value: v, label: brushName(v) })), now().brush, (v) => save({ brush: v }));
+    list(t(`Pinceau`), BRUSH_KINDS.filter((v) => v !== `highlighter`).map((v) => ({ value: v, label: brushName(v) })), now().brush, (v) => save({ brush: v }));
     list(t(`Police des textes`), [{ value: ``, label: t(`Police habituelle`) }, ...this.plugin.fonts.entries().map((f) => ({ value: f.id, label: f.name }))], now().font, (v) => save({ font: v }));
     list(t(`Taille des textes`), [{ value: 0, label: t(`Taille habituelle`) }, { value: TEXT_SIZES.small, label: t(`Texte petit`) }, { value: TEXT_SIZES.medium, label: t(`Texte moyen`) }, { value: TEXT_SIZES.large, label: t(`Texte grand`) }, { value: TEXT_SIZES.huge, label: t(`Texte très grand`) }], now().fontSize, (v) => save({ fontSize: v }));
     new Setting(containerEl).addButton((b) =>

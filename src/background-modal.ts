@@ -2,16 +2,19 @@
 import { App, Modal, Notice, Setting } from "obsidian";
 import { addColorSwatch } from "./color-modal";
 import { PageSettings, Pattern } from "./file-format";
+import { Box } from "./geometry";
 import { t } from "./i18n";
 import { ImageModal } from "./image-modal";
 import { imageUrl } from "./image-registry";
-import { MAX_TRANSPARENCY, newPagePicture, PagePicture, PICTURE_SCALE, PictureKind } from "./page-picture";
+import { MAX_STRETCH, MAX_TRANSPARENCY, newPagePicture, PagePicture, PICTURE_SCALE, PictureKind, pictureStretch } from "./page-picture";
 import { changeBackground, changeStyle } from "./page-settings";
 
 export interface BackgroundHost {
   page(): PageSettings;
   apply(page: PageSettings): void;
   imagesFolder(): string;
+  // What is drawn, to fit the picture of a page without limits to it; null for an empty page.
+  drawnArea(): Box | null;
 }
 
 export class BackgroundModal extends Modal {
@@ -43,6 +46,21 @@ export class BackgroundModal extends Modal {
     this.apply(page);
   }
 
+  // The same picture fitted to what is drawn now.
+  private fitted(picture: PagePicture): PagePicture {
+    const { area: _, ...rest } = picture;
+    const area = picture.kind === `image` && this.host.page().unlimited === true ? this.host.drawnArea() : null;
+    return area ? { ...rest, area } : rest;
+  }
+
+  // The warning for a picture too small for the place it fills, or null.
+  private warning(): string | null {
+    const page = this.host.page();
+    const stretch = pictureStretch(page, page.picture);
+    if (!page.picture || stretch <= MAX_STRETCH) return null;
+    return `${t(`Image de petite taille : elle sera floue. Largeur conseillée, en pixels, au moins`)} ${Math.ceil((page.picture.width * stretch) / MAX_STRETCH)}`;
+  }
+
   // Asks for a picture of the vault (or of the computer) and reads its size before it is put behind the drawing.
   private choose(kind: PictureKind): void {
     new ImageModal(this.app, () => this.host.imagesFolder(), (path) => {
@@ -51,7 +69,9 @@ export class BackgroundModal extends Modal {
       probe.addEventListener(`load`, () => {
         const before = this.host.page().picture;
         const made = newPagePicture(kind, path, probe.naturalWidth || 200, probe.naturalHeight || 200);
-        this.setPicture(before && before.kind === kind ? { ...made, transparency: before.transparency, fit: before.fit } : made);
+        this.setPicture(this.fitted(before && before.kind === kind ? { ...made, transparency: before.transparency, fit: before.fit } : made));
+        const warning = this.warning();
+        if (warning !== null) new Notice(warning, 8000);
       });
       probe.addEventListener(`error`, () => new Notice(t(`Cette image ne peut pas être lue.`)));
       if (url === null) new Notice(t(`Cette image ne peut pas être lue.`));
@@ -87,7 +107,7 @@ export class BackgroundModal extends Modal {
     this.menu(t(`Image de fond`), [[``, t(`Aucune`)], [`wallpaper`, t(`Papier peint (motif répété)`)], [`image`, t(`Une seule image`)]], kind ?? ``, (v) => {
       this.wanted = v === `wallpaper` || v === `image` ? v : null;
       if (this.wanted === null) this.setPicture(null);
-      else if (picture) this.setPicture({ ...picture, kind: this.wanted });
+      else if (picture) this.setPicture(this.fitted({ ...picture, kind: this.wanted }));
       else {
         this.build();
         this.choose(this.wanted);
@@ -100,6 +120,12 @@ export class BackgroundModal extends Modal {
     if (!picture) return;
     this.slider(t(`Transparence`), 0, MAX_TRANSPARENCY, picture.transparency, (v) => this.setPicture({ ...picture, transparency: v }));
     if (picture.kind === `wallpaper`) this.slider(t(`Taille du motif`), PICTURE_SCALE.min, PICTURE_SCALE.max, picture.scale, (v) => this.setPicture({ ...picture, scale: v }));
-    else if (page.unlimited !== true) this.menu(t(`Cadrage`), [[`cover`, t(`Remplir la feuille`)], [`contain`, t(`Image entière`)]], picture.fit, (v) => this.setPicture({ ...picture, fit: v === `contain` ? `contain` : `cover` }));
+    else {
+      const fill = page.unlimited === true ? t(`Remplir la zone`) : t(`Remplir la feuille`);
+      this.menu(t(`Cadrage`), [[`cover`, fill], [`contain`, t(`Image entière`)]], picture.fit, (v) => this.setPicture({ ...picture, fit: v === `contain` ? `contain` : `cover` }));
+      if (page.unlimited === true) new Setting(this.contentEl).setName(t(`Zone de l'image`)).addButton((b) => b.setButtonText(t(`Ajuster au dessin`)).onClick(() => this.setPicture(this.fitted(picture))));
+    }
+    const warning = this.warning();
+    if (warning !== null) new Setting(this.contentEl).setName(warning);
   }
 }

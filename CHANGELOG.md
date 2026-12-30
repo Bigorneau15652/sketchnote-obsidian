@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.16.1
+
+English
+
+The dots of the spray can no longer flicker during a long stroke.
+
+Français
+
+Les points de la bombe de peinture ne scintillent plus pendant un long trait.
+
+## 1.16.0
+
+English
+
+A highlighter tool (fluorescent yellow, colour and width, straight line with Shift) and a spray can among the brushes (density, size of the dots, spread; holding the pointer still adds paint).
+
+Français
+
+Un outil surligneur (jaune fluo, couleur et épaisseur, trait droit avec Maj) et une bombe de peinture dans les pinceaux (densité, taille des points, diffusion ; rester appuyé ajoute de la peinture).
+
+## 1.15.1
+
+English
+
+A single background picture is fitted to the sheet, or on an unlimited page to what is drawn when it is chosen (button « Fit to the drawing » to do it again). A warning shows when the picture is too small and will be blurred.
+
+Français
+
+Une image de fond unique s'ajuste à la feuille, ou sur une page sans limite à ce qui est dessiné au moment où elle est choisie (bouton « Ajuster au dessin » pour recommencer). Un avertissement s'affiche quand l'image est trop petite et sera floue.
+
 ## 1.15.0
 
 English

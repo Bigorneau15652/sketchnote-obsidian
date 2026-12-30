@@ -61,6 +61,9 @@ export function defaultsPatch(d: ToolDefaults): StylePatch {
   };
 }
 
+// What the highlighter starts from: a fluorescent yellow, not too broad, with its own tip.
+export const HIGHLIGHTER_START: StylePatch = { stroke: `#ffe600`, strokeWidth: 5, brush: `highlighter`, regularity: 0 };
+
 // The tools that make a shape with an inside: their transparency is the one of the fill.
 const SHAPE_TOOLS = [`rect`, `diamond`, `ellipse`, `triangle`, `bubble`, `festoon`, `freeform`, `solid`];
 

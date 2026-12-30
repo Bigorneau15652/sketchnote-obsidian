@@ -3,7 +3,7 @@
 import type { Point } from "./elements";
 
 // The brushes. The round one is the default and is not stored in a file.
-export const BRUSH_KINDS = [`round`, `soft`, `pencil`, `felt`, `square`, `ink`, `nib`, `lino`, `airbrush`, `aerosol`, `watercolor`, `gouache`, `oil`, `drybrush`, `chalk`, `pastel`, `charcoal`] as const;
+export const BRUSH_KINDS = [`round`, `soft`, `pencil`, `felt`, `square`, `ink`, `nib`, `lino`, `airbrush`, `aerosol`, `watercolor`, `gouache`, `oil`, `drybrush`, `chalk`, `pastel`, `charcoal`, `spraycan`, `highlighter`] as const;
 export type BrushKind = (typeof BRUSH_KINDS)[number];
 
 // The settings of a brush, and what each one does (the three that look alike are told apart here):
@@ -12,7 +12,7 @@ export type BrushKind = (typeof BRUSH_KINDS)[number];
 // - the hardness only changes the edge of the stroke, from a sharp one to a soft one that fades out, and never how dark the middle is;
 // - the spacing is the distance between two touches (as a part of the size); the form goes from a flat tip to a round one; the rotation is the angle of the tip in degrees;
 // - the grain goes from smooth to rough (a rough edge, dots, bristles that skip); the dynamics make the stroke thinner when the pointer goes fast.
-export const BRUSH_PARAMS = [`flow`, `hardness`, `spacing`, `form`, `rotation`, `grain`, `dynamics`] as const;
+export const BRUSH_PARAMS = [`flow`, `hardness`, `spacing`, `form`, `rotation`, `grain`, `dynamics`, `dot`, `spread`] as const;
 export type BrushParam = (typeof BRUSH_PARAMS)[number];
 export type BrushParams = Record<BrushParam, number>;
 
@@ -25,10 +25,13 @@ export const PARAM_RANGES: Record<BrushParam, [number, number]> = {
   rotation: [0, 180],
   grain: [0, 1],
   dynamics: [0, 1],
+  // The spray can: the size of its dots and how far they scatter.
+  dot: [0.05, 1],
+  spread: [0.4, 3],
 };
 
 // What a brush draws with: the legacy pen, tips (stamps) put along the stroke, or a spray of scattered dots.
-export type BrushShape = `legacy` | `stamps` | `spray`;
+export type BrushShape = `legacy` | `stamps` | `spray` | `can` | `line`;
 
 // Dots scattered along the stroke (the lead of a pencil, the grain of chalk, the granulation of a watercolour): how many at full grain, how large, how far from the stroke as a part of
 // the radius of the tip, and how opaque.
@@ -72,7 +75,7 @@ export interface BrushDef {
   body?: number;
 }
 
-const BASE: BrushParams = { flow: 1, hardness: 1, spacing: 0.15, form: 1, rotation: 45, grain: 0, dynamics: 0 };
+const BASE: BrushParams = { flow: 1, hardness: 1, spacing: 0.15, form: 1, rotation: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2 };
 
 const STAMP = { shape: `stamps` as const, tip: `ellipse` as const, taper: false, stamps: true, rough: 0, previewWidth: 3 };
 
@@ -96,6 +99,10 @@ export const BRUSH_DEFS: Record<BrushKind, BrushDef> = {
   chalk: { ...STAMP, size: 2.2, previewWidth: 4, rough: 0.5, speckle: { density: 6, size: 0.1, sizeGrain: 0.1, scale: 1.05, opacity: 0.8 }, params: [`flow`, `grain`, `spacing`], defaults: { ...BASE, flow: 0.9, hardness: 0.8, spacing: 0.12, grain: 0.6 } },
   pastel: { ...STAMP, size: 2.6, previewWidth: 4, body: 0.9, speckle: { density: 5, size: 0.1, sizeGrain: 0.1, scale: 1, opacity: 0.6 }, params: [`flow`, `hardness`, `grain`], defaults: { ...BASE, hardness: 0.5, spacing: 0.1, grain: 0.4 } },
   charcoal: { ...STAMP, size: 3, previewWidth: 5, rough: 0.6, speckle: { density: 8, size: 0.13, sizeGrain: 0.1, scale: 1.1, opacity: 0.85 }, params: [`flow`, `hardness`, `grain`, `dynamics`], defaults: { ...BASE, flow: 0.85, hardness: 0.4, spacing: 0.1, grain: 0.7, dynamics: 0.4 } },
+  // A spray can: the flow is how dense it is; holding the pointer still adds paint.
+  spraycan: { ...STAMP, shape: `can`, size: 3, stamps: false, previewWidth: 4, params: [`flow`, `dot`, `spread`], defaults: { ...BASE, flow: 0.5 } },
+  // The highlighter: one broad line that lets what is under it show through; it has its own tool.
+  highlighter: { ...STAMP, shape: `line`, size: 4, stamps: false, body: 0.45, params: [], defaults: BASE },
 };
 
 // The most polygons that a stroke makes, and the most dots that a spray makes, so that a long stroke stays light to draw.
@@ -141,6 +148,8 @@ export interface BrushFields {
   nibAngle?: number;
   grain?: number;
   dynamics?: number;
+  dot?: number;
+  spread?: number;
 }
 
 // Returns the settings in the names that a stroke stores them under.
@@ -287,6 +296,33 @@ export function sprayPath(points: Point[], radius: number, flow: number, seed: n
     }
   }
   return { small: small.join(` `), large: large.join(` `) };
+}
+
+// Returns the dots of a spray can: along the stroke, and again at every point recorded twice (the can held still), so that the paint builds up there.
+export function canPath(points: Point[], radius: number, density: number, seed: number): string {
+  if (points.length === 0) return ``;
+  const rnd = random(seed);
+  const perPuff = Math.max(1, Math.round(density * 14));
+  const step = Math.max(radius * 0.35, 1.5);
+  const out: string[] = [];
+  const puff = (x: number, y: number): void => {
+    for (let k = 0; k < perPuff; k++) {
+      const angle = rnd() * Math.PI * 2;
+      // More dots near the middle than at the edge.
+      const dist = Math.pow(rnd(), 0.75) * radius;
+      const px = r2(x + Math.cos(angle) * dist);
+      const py = r2(y + Math.sin(angle) * dist);
+      out.push(`M${px},${py} L${r2(px + 0.01)},${py}`);
+    }
+  };
+  puff(points[0][0], points[0][1]);
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    // A very long stroke puts its new puffs further apart to stay light. The step only depends on what is already painted: a dot never moves once it is there.
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (step * Math.max(1, out.length / MAX_DOTS))));
+    for (let k = 1; k <= n; k++) puff(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n);
+  }
+  return out.join(` `);
 }
 
 // What a brush leaves on the page: paths with their colours, ready to be drawn.
@@ -483,6 +519,14 @@ export function brushMake(input: BrushInput): BrushResult {
     const spray = sprayPath(points, width * def.size, params.flow, input.seed, 5);
     const piece = (d: string, w: number): BrushPiece[] => (d === `` ? [] : [{ d, stroke: color, strokeWidth: w, fill: `none`, opacity: 0.85 }]);
     return { pieces: [...piece(spray.small, Math.max(0.9, width * 0.2)), ...piece(spray.large, Math.max(1.6, width * 0.4))], holes: `` };
+  }
+  if (def.shape === `can`) {
+    const d = canPath(points, width * def.size * params.spread, params.flow, input.seed);
+    return { pieces: [{ d, stroke: color, strokeWidth: Math.max(0.7, width * params.dot * 1.5), fill: `none`, opacity: 0.85 }], holes: `` };
+  }
+  if (def.shape === `line`) {
+    const d = `M${(points.length === 1 ? [points[0], points[0]] : points).map((q) => `${r1(q[0])},${r1(q[1])}`).join(` L`)}`;
+    return { pieces: [{ d, stroke: color, strokeWidth: width * def.size, fill: `none`, opacity: def.body ?? 1 }], holes: `` };
   }
   const pieces: BrushPiece[] = [];
   if (def.stamps) pieces.push(...stampPieces(input, def));

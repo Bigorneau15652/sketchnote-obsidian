@@ -590,6 +590,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       page: () => this.doc.page,
       apply: (page) => this.commit(applySettings(this.doc, page, this.doc.layout), true),
       imagesFolder: () => this.api.settings().imagesFolder,
+      drawnArea: () => elementsBox(this.doc.elements),
     }).open();
   }
 

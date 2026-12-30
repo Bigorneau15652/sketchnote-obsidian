@@ -38,7 +38,7 @@ import { PluginApi } from "./plugin-api";
 import { FIELD_KINDS } from "./field-values";
 import { PanelState, PanelWindow, sliderRow } from "./panel-window";
 import { brushName } from "./brush-names";
-import { defaultsPatch, ToolMemory } from "./tool-memory";
+import { defaultsPatch, ToolMemory, HIGHLIGHTER_START } from "./tool-memory";
 import { PanelKind, panelTitle } from "./panel-title";
 import { firstFreePath } from "./free-path";
 import { LibraryModal, SaveDrawingModal } from "./library-modal";
@@ -83,7 +83,7 @@ function warpName(kind: WarpKind | `none`): string {
 let previewCount = 0;
 
 // The settings that the panel offers for the brushes: their name, their help, the range and the step of their slider (in percent, or in degrees for the rotation).
-const BRUSH_SLIDERS: { param: BrushParam; field: `flow` | `hardness` | `spacing` | `form` | `brushAngle` | `grain` | `dynamics`; min: number; max: number; step: number; scale: number }[] = [
+const BRUSH_SLIDERS: { param: BrushParam; field: `flow` | `hardness` | `spacing` | `form` | `brushAngle` | `grain` | `dynamics` | `dot` | `spread`; min: number; max: number; step: number; scale: number }[] = [
   { param: `flow`, field: `flow`, min: 5, max: 100, step: 5, scale: 100 },
   { param: `hardness`, field: `hardness`, min: 0, max: 100, step: 5, scale: 100 },
   { param: `spacing`, field: `spacing`, min: 5, max: 200, step: 5, scale: 100 },
@@ -91,6 +91,8 @@ const BRUSH_SLIDERS: { param: BrushParam; field: `flow` | `hardness` | `spacing`
   { param: `rotation`, field: `brushAngle`, min: 0, max: 180, step: 5, scale: 1 },
   { param: `grain`, field: `grain`, min: 0, max: 100, step: 5, scale: 100 },
   { param: `dynamics`, field: `dynamics`, min: 0, max: 100, step: 5, scale: 100 },
+  { param: `dot`, field: `dot`, min: 5, max: 100, step: 5, scale: 100 },
+  { param: `spread`, field: `spread`, min: 40, max: 300, step: 10, scale: 100 },
 ];
 
 // Returns the word written above the slider of a setting of the brushes.
@@ -110,6 +112,10 @@ function brushSliderShort(param: BrushParam): string {
       return t(`Grain`);
     case `dynamics`:
       return t(`Dynamique`);
+    case `dot`:
+      return t(`Points`);
+    case `spread`:
+      return t(`Diffusion`);
   }
 }
 
@@ -130,6 +136,10 @@ function brushSliderLabel(param: BrushParam): string {
       return t(`Grain : de lisse à granuleux`);
     case `dynamics`:
       return t(`Dynamique : le trait s'amincit quand la souris va vite`);
+    case `dot`:
+      return t(`Taille des points de la bombe`);
+    case `spread`:
+      return t(`Diffusion : jusqu'où les points s'éparpillent`);
   }
 }
 
@@ -213,7 +223,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
 
 
   protected creationTools(): CreationTool[] {
-    return [`rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `arrow`, `line`, `pen`, `point`, `solid`];
+    return [`rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `arrow`, `line`, `pen`, `highlighter`, `point`, `solid`];
   }
 
   // Runs a function of the drawer: the same as a click on its button.
@@ -1416,7 +1426,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     close.addEventListener(`pointerdown`, (e) => e.stopPropagation());
     close.addEventListener(`click`, () => this.closeBrushes());
     const list = box.createDiv({ cls: `sketchdraw-brush-flyout-list` });
-    for (const brush of BRUSH_KINDS) {
+    // The highlighter has its own button.
+    for (const brush of BRUSH_KINDS.filter((b) => b !== `highlighter`)) {
       const row = list.createEl(`button`, { cls: `sketchdraw-brush-row` });
       row.dataset.brush = brush;
       this.brushPreview(row, brush);
@@ -2192,7 +2203,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
 
   // The style that a new object of a tool starts from: the usual one, then the settings of the plugin, then what was chosen for the tool since the application started.
   private toolStyleFor(tool: string): ToolStyle {
-    return { ...(this.style ?? defaultStyle(`#000000`)), ...defaultsPatch(this.api.settings().toolDefaults), ...DrawEditor.memory.get(tool) };
+    return { ...(this.style ?? defaultStyle(`#000000`)), ...defaultsPatch(this.api.settings().toolDefaults), ...(tool === `highlighter` ? HIGHLIGHTER_START : {}), ...DrawEditor.memory.get(tool) };
   }
 
   // The style a new element is made with.
@@ -2208,10 +2219,11 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected creationCursor(): string | null {
     // The tip of the eraser is shown over the page at its true size (eraserTip): the cursor is only the small target.
     if (this.tool === `eraser` && this.style) return penCursor(0);
-    const style = this.styleFor(`pen`);
-    if (this.tool !== `pen` || !style) return null;
+    if (this.tool !== `pen` && this.tool !== `highlighter`) return null;
+    const style = this.styleFor(this.tool);
+    if (!style) return null;
     const def = BRUSH_DEFS[style.brush];
-    const diameter = style.strokeWidth * def.size * (def.shape === `spray` ? 2 : 1) * this.zoom;
+    const diameter = style.strokeWidth * def.size * (def.shape === `spray` ? 2 : def.shape === `can` ? 2 * style.spread : 1) * this.zoom;
     return penCursor(diameter);
   }
 
@@ -2253,7 +2265,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean.festoonForm !== undefined) keep.festoonForm = clean.festoonForm;
       if (clean.regularity !== undefined) keep.regularity = clean.regularity;
       if (clean.brush !== undefined) keep.brush = clean.brush;
-      for (const key of [`flow`, `hardness`, `spacing`, `form`, `brushAngle`, `grain`, `dynamics`] as const) if (clean[key] !== undefined) Object.assign(keep, { [key]: clean[key] });
+      for (const key of [`flow`, `hardness`, `spacing`, `form`, `brushAngle`, `grain`, `dynamics`, `dot`, `spread`] as const) if (clean[key] !== undefined) Object.assign(keep, { [key]: clean[key] });
       this.style = { ...this.style, ...keep };
     }
     if (this.selected.size > 0) {

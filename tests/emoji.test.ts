@@ -49,6 +49,6 @@ test(`le bouton des emojis ouvre une fenetre, suit les images et une ancienne ba
   const fn = drawFunctions().find((f) => f.id === `emoji`);
   assert.ok(fn && fn.opens === `emoji` && fn.tools.length === 0);
   assert.equal(DEFAULT_ORDER[DEFAULT_ORDER.indexOf(`images`) + 1], `emoji`);
-  const old = DEFAULT_ORDER.filter((id) => id !== `emoji`);
+  const old = DEFAULT_ORDER.filter((id) => id !== `emoji` && id !== `highlighter`);
   assert.deepEqual(readOrder(old, drawFunctions().map((f) => f.id as string)), DEFAULT_ORDER);
 });

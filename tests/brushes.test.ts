@@ -48,7 +48,7 @@ test(`les points sont repartis regulierement en gardant le premier et le dernier
 });
 
 test(`chaque pinceau a ses reglages habituels dans leurs limites, et ne montre que ceux qui le concernent`, () => {
-  assert.equal(BRUSH_KINDS.length, 17);
+  assert.equal(BRUSH_KINDS.length, 19);
   for (const b of BRUSH_KINDS) {
     const def = BRUSH_DEFS[b];
     for (const p of BRUSH_PARAMS) assert.ok(isParamValue(p, def.defaults[p]), `${b} ${p}`);
@@ -361,7 +361,7 @@ test(`le crayon prend le pinceau et les reglages du style, le reglage change la 
   assert.deepEqual(cleanPatch({ brush: `felt-tip` as never }), {});
   assert.deepEqual(cleanPatch({ brush: `square`, flow: 9, brushAngle: 400, hardness: -3, spacing: 9, form: 0, grain: 7, dynamics: 2 }), { brush: `square`, flow: 1, brushAngle: 180, hardness: 0, spacing: 2, form: 0.1, grain: 1, dynamics: 1 });
   assert.deepEqual(cleanPatch({ flow: 0, brushAngle: -5 }), { flow: 0.05, brushAngle: 0 });
-  assert.deepEqual(brushDefaultsPatch(`airbrush`), { flow: 1, hardness: 0.05, spacing: 0.08, form: 1, brushAngle: 45, grain: 0, dynamics: 0 });
+  assert.deepEqual(brushDefaultsPatch(`airbrush`), { flow: 1, hardness: 0.05, spacing: 0.08, form: 1, brushAngle: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2 });
 });
 
 test(`chaque pinceau dessine autre chose, et le rond reste le crayon d'avant`, () => {
