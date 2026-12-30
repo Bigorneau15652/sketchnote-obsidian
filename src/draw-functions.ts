@@ -283,6 +283,9 @@ export function functionOfTool(tool: string): DrawFunctionId | null {
   return null;
 }
 
+// The functions that are in the general menu of the bottom bar and no longer have a button in the column.
+export const MENU_FUNCTIONS: DrawFunctionId[] = [`display`, `export`];
+
 // A separation between two groups of buttons: an identifier like sep:3, put in the order like a button.
 export const isSeparator = (id: string): boolean => /^sep:\d+$/.test(id);
 

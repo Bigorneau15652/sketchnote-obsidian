@@ -1,5 +1,7 @@
 // The editor of drawings, shared by the view of a drawing note and by the view of a page: a column of buttons on the right, the menu of the active button (tools and properties of the
 // lines and fills), text, pictures and icons. The engine (zoom, selection, undo...) is in CanvasView; what depends on the document is given by the view that extends this class.
+import { generalEntries, GeneralEntry } from "./general-menu";
+import { HelpModal } from "./help-modal";
 import { motifFromElements } from "./motif-svg";
 import { ensureFolder as ensureVaultFolder, safeName } from "./font-import";
 import { NameModal } from "./name-modal";
@@ -20,7 +22,7 @@ import { iconToElements, strokeCount } from "./icon-strokes";
 import type { IconData } from "./icon-svg";
 import type { IconEntry } from "./icon-themes";
 import { DrawButtonsModal } from "./draw-buttons-list";
-import { DrawFunction, drawFunctions, DrawFunctionId, functionOfTool, railItems } from "./draw-functions";
+import { MENU_FUNCTIONS, DrawFunction, drawFunctions, DrawFunctionId, functionOfTool, railItems } from "./draw-functions";
 import { swatchBackground } from "./swatches";
 import { toHex6 } from "./page-background";
 import { BORDER_KINDS, BorderKind, CORNER_RADII, effectFields, SHADOW_MAX_BLUR, SHADOW_MAX_DISTANCE } from "./effects";
@@ -1183,6 +1185,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         this.renderRail();
         this.syncPanel();
         this.panel?.apply();
+        this.syncDarkMode();
       }
     });
   }
@@ -1201,6 +1204,71 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       ...(patch.folded !== undefined ? { panelFolded: patch.folded } : {}),
       ...(patch.docked !== undefined ? { panelDocked: patch.docked } : {}),
     });
+  }
+
+  // The button of the general menu, first of the bottom bar.
+  protected buildMenuButton(bar: HTMLElement): void {
+    this.button(bar, `menu`, t(`Menu`), () => undefined).addEventListener(`click`, (e) => this.openGeneralMenu(e));
+    this.syncDarkMode();
+  }
+
+  // What the menu offers that depends on the view: whether the drawing mode is on, and the entries of the page.
+  protected inDrawingMode(): boolean {
+    return this.functionsAvailable();
+  }
+
+  protected viewEntry(_id: GeneralEntry): { title: string; icon: string; checked?: boolean; run: () => void } | null {
+    return null;
+  }
+
+  private openGeneralMenu(e: MouseEvent): void {
+    const run = (id: string): void => void this.runFunction(id);
+    const common: Partial<Record<GeneralEntry, { title: string; icon: string; checked?: boolean; run: () => void }>> = {
+      others: {
+        title: t(`Affichage des autres zones`), icon: `layers`, run: () => {
+          run(`display`);
+          // The window that holds the setting is opened again when it was closed.
+          if (this.api.settings().panelClosed) this.togglePanel();
+        },
+      },
+      zen: { title: t(`Mode zen`), icon: `sketchnote-zen`, checked: this.api.zen.active(), run: () => void this.api.zen.toggle().then(() => this.updateBar()) },
+      dark: { title: t(`Mode sombre`), icon: `moon`, checked: this.api.settings().darkMode, run: () => void this.api.updateSettings({ darkMode: !this.api.settings().darkMode }).then(() => this.syncDarkMode()) },
+      export: { title: t(`Exporter`), icon: `download`, run: () => this.openExport() },
+      keys: {
+        title: t(`Raccourcis clavier`), icon: `keyboard`, checked: DrawEditor.shortcutsShown, run: () => {
+          DrawEditor.shortcutsShown = !DrawEditor.shortcutsShown;
+          this.syncShortcuts();
+        },
+      },
+      help: { title: t(`Aide`), icon: `help-circle`, run: () => new HelpModal(this.app, this.toolKeyList()).open() },
+      settings: { title: t(`Réglages de Sketchnote`), icon: `settings`, run: () => this.openPluginSettings() },
+    };
+    const menu = new Menu();
+    for (const id of generalEntries(this.inDrawingMode())) {
+      if (id === `sep`) {
+        menu.addSeparator();
+        continue;
+      }
+      const entry = common[id] ?? this.viewEntry(id);
+      if (!entry) continue;
+      menu.addItem((item) => {
+        item.setTitle(entry.title).setIcon(entry.icon).onClick(() => entry.run());
+        if (entry.checked !== undefined) item.setChecked(entry.checked);
+      });
+    }
+    menu.showAtMouseEvent(e);
+  }
+
+  // Opens the settings of Obsidian on the page of the plugin (not part of the public API: nothing happens where it is absent).
+  private openPluginSettings(): void {
+    const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+    setting?.open();
+    setting?.openTabById(`sketchnote`);
+  }
+
+  // Darkens the page on the screen when the dark mode is chosen.
+  protected syncDarkMode(): void {
+    this.contentEl.toggleClass(`sketchnote-dark`, this.api.settings().darkMode);
   }
 
   // The palette button of the bar: closes the window of the properties, or opens it again.
@@ -1268,7 +1336,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     menu.setAttribute(`aria-label`, t(`Boutons du dessinateur`));
     menu.addEventListener(`click`, () => this.openButtonsWindow());
     const functions = drawFunctions();
-    for (const id of railItems(settings.drawButtonsOrder, settings.drawButtonsHidden)) {
+    for (const id of railItems(settings.drawButtonsOrder, [...settings.drawButtonsHidden, ...MENU_FUNCTIONS])) {
       if (id.startsWith(`sep:`)) {
         rail.createDiv({ cls: `sketchdraw-rail-separator` });
         continue;

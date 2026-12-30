@@ -2,6 +2,7 @@
 // structure and the menus of the page; a zone is selected, moved, resized and turned as one block. A double click on a zone enters the drawing mode: the view zooms on that zone, the tools
 // and the menus of the drawing appear, the rest of the page stays visible but faded, and what is drawn belongs to the zone. Escape or the back button returns to the structure.
 // The editing (tools, menus, properties) is in DrawEditor and the engine (zoom, selection, undo...) in CanvasView; this file adds what is specific to a page.
+import type { GeneralEntry } from "./general-menu";
 import { Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import { Tool } from "./canvas-view";
 import { backdropOpacity, BACKDROP_MAX_FADE, BackdropSettings, cleanBackdrop, DEFAULT_BACKDROP } from "./backdrop";
@@ -41,8 +42,6 @@ const FREE_ZONE = -1;
 export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   private slots: Slot[] = [];
   private showZones = true;
-  private zonesButton: HTMLElement | null = null;
-  private zenButton: HTMLElement | null = null;
   private addButton: HTMLButtonElement | null = null;
   private wholeButton: HTMLElement | null = null;
   // The number of the zone that is being drawn, or null in the structure mode.
@@ -482,18 +481,10 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   // The bottom bar at the start: in the structure mode the settings of the page, the add zone button, the eye that shows or hides the zones, the zen mode, the tools that select and move
   // and the export; in the drawing mode the back button and the button that shows the whole page.
   protected buildBarStart(bar: HTMLElement): void {
+    this.buildMenuButton(bar);
     const structure = bar.createDiv({ cls: `sketchnote-structure-buttons` });
-    this.button(structure, `menu`, t(`Réglages de la page`), () => this.openPageSettings());
     // The button that traces a zone of the free structure (hidden for the other structures, whose number of zones is set in the page settings).
     this.addButton = this.button(structure, `sketchnote-zone-trace`, t(`Tracer une zone`), () => this.zoneEditor?.toggleAdding());
-    this.zenButton = this.button(structure, `sketchnote-zen`, t(`Mode zen`), () => {
-      void this.api.zen.toggle().then(() => this.updateBar());
-    });
-    this.zonesButton = this.button(structure, `eye`, t(`Masquer les zones`), () => {
-      this.showZones = !this.showZones;
-      this.renderContent();
-      this.updateBar();
-    });
     this.toolButton(structure, `select`, `mouse-pointer-2`, t(`Sélectionner`));
     this.toolButton(structure, `hand`, `hand`, t(`Main : déplacer la page`));
     this.button(structure, `wallpaper`, t(`Fond`), () => this.openBackground());
@@ -504,21 +495,35 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     this.wholeButton = this.button(draw, `scan`, t(`Voir toute la page`), () => this.toggleWhole());
   }
 
-  // Keeps the add zone button, the eye and the button of the whole page in step with the structure and the mode.
+  protected inDrawingMode(): boolean {
+    return this.drawZone !== null;
+  }
+
+  // The entries of the general menu that belong to the page.
+  protected viewEntry(id: GeneralEntry): { title: string; icon: string; checked?: boolean; run: () => void } | null {
+    if (id === `page`) return { title: t(`Réglages de la page`), icon: `file-cog`, run: () => this.openPageSettings() };
+    if (id === `background`) return { title: t(`Fond`), icon: `wallpaper`, run: () => this.openBackground() };
+    if (id === `zones`) {
+      return {
+        title: t(`Afficher les zones`), icon: `eye`, checked: this.showZones, run: () => {
+          this.showZones = !this.showZones;
+          this.renderContent();
+          this.updateBar();
+        },
+      };
+    }
+    return null;
+  }
+
+  // Keeps the add zone button and the button of the whole page in step with the structure and the mode.
   protected onSelectionChanged(): void {
     super.onSelectionChanged();
-    this.zenButton?.toggleClass(`is-active`, this.api.zen.active());
     const layout = this.doc.layout;
     if (this.addButton) {
       const free = layout !== null && layout.type === `free`;
       this.addButton.style.display = free ? `` : `none`;
       this.addButton.disabled = !(this.zoneEditor?.canAdd() ?? false);
       this.addButton.toggleClass(`is-active`, this.zoneEditor?.adding === true);
-    }
-    if (this.zonesButton) {
-      setIcon(this.zonesButton, this.showZones ? `eye` : `eye-off`);
-      const label = this.showZones ? t(`Masquer les zones`) : t(`Afficher les zones`);
-      this.zonesButton.setAttribute(`aria-label`, label);
     }
     if (this.wholeButton) {
       const label = this.wholePage ? t(`Revenir à la zone`) : t(`Voir toute la page`);

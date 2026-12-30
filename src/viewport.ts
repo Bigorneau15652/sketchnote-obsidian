@@ -22,6 +22,13 @@ export function stepZoom(zoom: number, direction: 1 | -1): number {
   return clampZoom(direction === 1 ? zoom * STEP_FACTOR : zoom / STEP_FACTOR);
 }
 
+// Returns the zoom after a turn of the wheel with Ctrl, or a pinch on a touch pad (which the computer gives as such turns): it follows the size of the movement. The small movements
+// of a pad change the zoom a little; a notch of a mouse wheel, much larger, is limited and changes it by about a fifth.
+export function wheelZoom(zoom: number, deltaY: number): number {
+  if (!Number.isFinite(deltaY)) return clampZoom(zoom);
+  return clampZoom(zoom * Math.exp(-Math.min(20, Math.max(-20, deltaY)) * 0.01));
+}
+
 // Returns the zoom during a two finger gesture, from the zoom and the distance between fingers at the start and now.
 export function pinchZoom(startZoom: number, startDistance: number, distance: number): number {
   if (startDistance <= 0 || distance <= 0) return clampZoom(startZoom);

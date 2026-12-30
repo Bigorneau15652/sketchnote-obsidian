@@ -2233,3 +2233,36 @@ body.sketchnote-zen .workspace-tab-header-container {
   flex-wrap: wrap;
   min-width: 0;
 }
+
+/* Dark mode: the page is darkened on the screen only; the pictures keep their colours. */
+.sketchnote-dark .sketchnote-scroller {
+  background-color: #111111;
+}
+
+.sketchnote-dark .sketchnote-scroller > svg,
+.sketchnote-dark .sketchnote-scroller textarea {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+.sketchnote-dark .sketchnote-scroller > svg image {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* The help window. */
+.sketchnote-help-table {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 12px;
+}
+
+.sketchnote-help-key {
+  font-weight: 600;
+}
+
+.sketchnote-help-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-weight: 600;
+}

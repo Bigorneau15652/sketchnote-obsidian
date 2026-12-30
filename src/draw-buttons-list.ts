@@ -3,7 +3,7 @@
 // saved at once (the open drawings draw their column again). Same idea as the list of buttons of the plugin Bigorneau.
 import { App, Modal, Notice, Platform, setIcon } from "obsidian";
 import { t } from "./i18n";
-import { addSeparator, drawFunctions, DrawFunction, isSeparator, moveEntry, removeEntry, setHidden } from "./draw-functions";
+import { MENU_FUNCTIONS, addSeparator, drawFunctions, DrawFunction, isSeparator, moveEntry, removeEntry, setHidden } from "./draw-functions";
 import { DEFAULT_TOOL_KEYS, isFunctionKeyId, isKeyTool, setToolKey, ToolKeys } from "./tool-keys";
 import { commandHotkeyText, functionCommandId } from "./hotkeys";
 
@@ -50,6 +50,7 @@ export function renderDrawButtonList(el: HTMLElement, host: ButtonsHost): void {
       const fn = functions.find((f) => f.id === id);
       const separator = isSeparator(id);
       if (!separator && !fn) continue;
+      if (fn && MENU_FUNCTIONS.includes(fn.id)) continue;
       const row = list.createDiv({ cls: `sketchnote-buttons-row` });
       rows.push({ id, el: row });
       const handle = row.createDiv({ cls: `sketchnote-buttons-handle` });

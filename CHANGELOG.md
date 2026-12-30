@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.20.1
+
+English
+
+Zooming with a touch pad is less sensitive. With a selection, zooming goes to the selected objects.
+
+Français
+
+Le zoom au pavé tactile est moins sensible. Avec une sélection, le zoom se porte sur les objets sélectionnés.
+
+## 1.20.0
+
+English
+
+A general menu in the bottom bar (page settings, background, zones, other zones, zen mode, dark mode, export, shortcuts, help, plugin settings). Dark mode darkens the screen only. A help window lists the gestures, the keys and the tools. The Display and Export buttons leave the column.
+
+Français
+
+Un menu général dans la barre du bas (réglages de la page, fond, zones, autres zones, mode zen, mode sombre, export, raccourcis, aide, réglages du plugin). Le mode sombre n'assombrit que l'écran. Une fenêtre d'aide liste les gestes, les touches et les outils. Les boutons Affichage et Exporter quittent la colonne.
+
 ## 1.19.0
 
 English

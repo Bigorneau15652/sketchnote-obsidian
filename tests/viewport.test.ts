@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampZoom, fitZoom, MAX_ZOOM, MIN_ZOOM, pinchZoom, stepZoom } from "../src/viewport";
+import { clampZoom, fitZoom, MAX_ZOOM, MIN_ZOOM, pinchZoom, stepZoom, wheelZoom } from "../src/viewport";
 
 test(`le zoom est borne et arrondi`, () => {
   assert.equal(clampZoom(0), MIN_ZOOM);
@@ -30,4 +30,13 @@ test(`le pincement suit la distance entre les doigts`, () => {
   assert.equal(pinchZoom(1, 100, 50), 0.5);
   assert.equal(pinchZoom(1, 0, 50), 1);
   assert.equal(pinchZoom(3, 100, 300), MAX_ZOOM);
+});
+
+test(`le pavé tactile zoome peu à chaque petit mouvement, la molette d'environ un cinquième par cran`, () => {
+  assert.ok(wheelZoom(1, -5) > 1 && wheelZoom(1, -5) < 1.06);
+  assert.equal(wheelZoom(1, -100), 1.221);
+  assert.equal(wheelZoom(1, 100), 0.819);
+  assert.equal(wheelZoom(1, 0), 1);
+  assert.equal(wheelZoom(1, Number.NaN), 1);
+  assert.equal(wheelZoom(4, -100), 4);
 });

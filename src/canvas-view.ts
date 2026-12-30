@@ -40,7 +40,7 @@ import { deepenSolid, isSolid, pullSolidCorner, SolidElement, solidHandleAt, tur
 import { isBubbleForm } from "./shape-forms";
 import { eraseFromPage, eraseTouches, withErase, withoutErase } from "./erase";
 import type { EraseShape } from "./erase-data";
-import { clampZoom, fitZoom, MAX_ZOOM, MIN_ZOOM, pinchZoom, stepZoom } from "./viewport";
+import { wheelZoom, clampZoom, fitZoom, MAX_ZOOM, MIN_ZOOM, pinchZoom, stepZoom } from "./viewport";
 import { ZOOM_PRESETS } from "./field-values";
 import { valueField, ValueField } from "./value-field";
 
@@ -1184,7 +1184,7 @@ export abstract class CanvasView<D> extends TextFileView {
       (e: WheelEvent) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
-        this.setZoom(stepZoom(this.zoom, e.deltaY < 0 ? 1 : -1));
+        this.setZoom(wheelZoom(this.zoom, e.deltaY));
       },
       { passive: false },
     );
@@ -1988,6 +1988,20 @@ export abstract class CanvasView<D> extends TextFileView {
     this.resizeSvg();
     s.scrollLeft = cx * size.w * zoom - s.clientWidth / 2;
     s.scrollTop = cy * size.h * zoom - s.clientHeight / 2;
+    this.showSelectionAtCentre();
+  }
+
+  // With a selection, the zoom goes to it: its middle is brought to the middle of the window, as far as the page can be scrolled.
+  private showSelectionAtCentre(): void {
+    const s = this.scroller;
+    if (!s || !this.svg || this.selected.size === 0) return;
+    const box = unionBox(this.selectedElements().map(elementBounds));
+    if (!box) return;
+    const [ox, oy] = this.surfaceOrigin();
+    const sr = s.getBoundingClientRect();
+    const vr = this.svg.getBoundingClientRect();
+    s.scrollLeft += vr.left - sr.left + (box.x - ox + box.w / 2) * this.zoom - s.clientWidth / 2;
+    s.scrollTop += vr.top - sr.top + (box.y - oy + box.h / 2) * this.zoom - s.clientHeight / 2;
   }
 
   // Gives the surface its size on screen for the current zoom, and draws the overlay again because its handles keep a constant size on screen.
