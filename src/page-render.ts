@@ -1,5 +1,7 @@
 // Draws the surface of a page as an SVG element, from its settings: the page colour, the repeating tile of its style, the dotted frames of its structure.
 // The elements are drawn into the group `content` by the view. Built with the DOM only: no markup text is ever parsed.
+import { imageUrl } from "./image-registry";
+import { pictureBox } from "./page-picture";
 import { DrawingGuide, guideBox } from "./drawing-file";
 import { PageSettings } from "./file-format";
 import { backgroundSpec, slotStyle, TileShape } from "./page-background";
@@ -23,6 +25,25 @@ function drawShape(shape: TileShape, parent: Element, prefix: string): void {
 }
 
 // Builds the SVG of a page at a given zoom: the page colour, the repeating tile of its style, an empty group for the elements and the editor overlay.
+// Draws the wallpaper or the picture of the page over its paper, in a group of its own: an export keeps it or leaves it as a whole.
+function drawPicture(page: PageSettings, svg: SVGElement, defs: SVGElement, cover: { x: number; y: number; width: number; height: number }, prefix: string): void {
+  const picture = page.picture;
+  const url = picture ? imageUrl(picture.path) : null;
+  if (!picture || url === null) return;
+  const group = svgEl(`g`, { class: `sketchnote-backdrop`, opacity: (100 - picture.transparency) / 100, "pointer-events": `none` }, svg);
+  const box = pictureBox(page, picture);
+  if (box) {
+    svgEl(`image`, { href: url, "data-path": picture.path, x: box.x, y: box.y, width: box.w, height: box.h, preserveAspectRatio: `xMidYMid slice` }, group);
+    return;
+  }
+  const id = `${prefix}-wall`;
+  const width = Math.max(8, (picture.width * picture.scale) / 100);
+  const height = Math.max(8, (picture.height * picture.scale) / 100);
+  const tile = svgEl(`pattern`, { id, width, height, patternUnits: `userSpaceOnUse` }, defs);
+  svgEl(`image`, { href: url, "data-path": picture.path, x: 0, y: 0, width, height, preserveAspectRatio: `none` }, tile);
+  svgEl(`rect`, { ...cover, fill: `url(#${id})` }, group);
+}
+
 // `area` is the part of the plane that the surface shows: the page, or the larger canvas of a page without limits.
 export function renderPage(page: PageSettings, zoom: number, area: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: page.width, h: page.height }): RenderedPage {
   const spec = backgroundSpec(page);
@@ -44,6 +65,7 @@ export function renderPage(page: PageSettings, zoom: number, area: { x: number; 
   }
   // The wipe marks and the darker border belong to a sheet: a page without limits has none.
   if (page.unlimited !== true) for (const shape of spec.overlay) drawShape(shape, svg, prefix);
+  drawPicture(page, svg, defs, cover, prefix);
   const content = svgEl(`g`, { class: `sketchnote-content` }, svg);
   const ui = svgEl(`g`, { class: `sketchnote-ui`, "pointer-events": `none` }, svg);
   return { svg, content, ui };

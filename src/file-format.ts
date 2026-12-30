@@ -1,5 +1,6 @@
 // The .sketchnote file format: one JSON document that holds the page, its structure and all its elements.
 // This file has no dependency on Obsidian, so it is tested without the application.
+import { PagePicture, readPagePicture } from "./page-picture";
 import { defaultPaletteFor, isPalette, isSafeColor } from "./color";
 import { ElementsResult, readElements, SketchElement } from "./elements";
 import { t } from "./i18n";
@@ -22,6 +23,8 @@ export interface PageSettings {
   orientation: Orientation;
   // A page without limits: blank surface that goes on in every direction, with no structure. The width and height are then only the size the view starts with.
   unlimited?: boolean;
+  // A wallpaper or one picture behind the drawing.
+  picture?: PagePicture;
   background: string;
   pattern: Pattern;
   // Default colour of strokes and text on this page (white on a chalkboard).
@@ -79,11 +82,12 @@ function readPage(value: unknown): PageSettings | null {
   if (!isSafeColor(background)) return null;
   if (typeof pattern !== `string` || !PATTERNS.includes(pattern as Pattern)) return null;
   const style = pattern as Pattern;
+  const picture = readPagePicture(value.picture);
   if (value.ink !== undefined && !isSafeColor(value.ink)) return null;
   const ink = value.ink === undefined ? defaultInk(style) : (value.ink);
   if (value.palette !== undefined && !isPalette(value.palette)) return null;
   const palette = value.palette === undefined ? defaultPaletteFor(ink) : [...(value.palette)];
-  return { width, height, orientation, background, pattern: style, ink, palette, ...(value.unlimited === true ? { unlimited: true } : {}) };
+  return { width, height, orientation, background, pattern: style, ink, palette, ...(value.unlimited === true ? { unlimited: true } : {}), ...(picture ? { picture } : {}) };
 }
 
 // Reads the text of a .sketchnote file. Every field is checked and copied, so nothing unchecked from the file reaches the rest of the plugin.

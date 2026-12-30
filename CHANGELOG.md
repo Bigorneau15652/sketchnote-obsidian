@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0
+
+English
+
+A « Background » button next to Export, before entering a zone: colour and kind of paper, then a wallpaper (a picture of the vault or of the computer, repeated) or a single picture behind the drawing, with transparency, pattern size and framing. Both show in the exports (except with a transparent background) and in the picture of the note.
+
+Français
+
+Un bouton « Fond » à côté d'« Exporter », avant d'entrer dans une zone : couleur et type de papier, puis un papier peint (image répétée) ou une seule image derrière le dessin, avec transparence, taille du motif et cadrage. Ils apparaissent dans les exports (sauf fond transparent) et dans l'image de la note.
+
 ## 1.14.0
 
 English

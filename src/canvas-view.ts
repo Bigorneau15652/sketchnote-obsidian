@@ -667,6 +667,11 @@ export abstract class CanvasView<D> extends TextFileView {
     ).open();
   }
 
+  // The place of the picture behind the drawing, which an export of everything always holds.
+  protected pictureArea(): Box | null {
+    return null;
+  }
+
   // True when an export of everything is always framed on what is drawn.
   protected alwaysFramed(): boolean {
     return false;
@@ -681,7 +686,9 @@ export abstract class CanvasView<D> extends TextFileView {
   protected buildExport(scope: ExportScope, background: ExportBackground, color = `#ffffff`, crop = false): ExportSource | null {
     const list = scope === `selection` ? this.selectedElements() : this.elementsOf(this.doc);
     // With `crop`, everything is framed on what is drawn, with the same margin as a selection.
-    const box = scope === `selection` || crop ? elementsBox(list) : this.exportBoxAll();
+    let box = scope === `selection` || crop ? elementsBox(list) : this.exportBoxAll();
+    const picture = scope === `all` && crop ? this.pictureArea() : null;
+    if (picture) box = box ? unionBox([box, picture]) : picture;
     // A surface without limits is always framed on what is drawn.
     const framed = crop || (scope === `all` && this.alwaysFramed());
     if (!box || list.length === 0 && scope === `selection`) return null;
@@ -691,7 +698,9 @@ export abstract class CanvasView<D> extends TextFileView {
     rendered.ui.remove();
     for (const guide of Array.from(svg.querySelectorAll(`.sketchdraw-guide`))) guide.remove();
     if (background !== `page`) {
-      for (const child of Array.from(svg.children)) if (child !== rendered.content) child.remove();
+      // The wallpaper or the picture of the page stays, with the definitions it needs, unless the export is transparent.
+      const kept = (child: Element): boolean => child === rendered.content || (background !== `transparent` && (child.localName === `defs` || child.classList.contains(`sketchnote-backdrop`)));
+      for (const child of Array.from(svg.children)) if (!kept(child)) child.remove();
       // The white goes a little beyond the box, so that the pixels at the edge are fully white whatever the size of the picture.
       if (background === `white` || background === `color`) svg.insertBefore(svgEl(`rect`, { x: box.x - 2, y: box.y - 2, width: box.w + 4, height: box.h + 4, fill: background === `color` && isHexColor(color) ? color : `#ffffff` }), svg.firstChild);
     }

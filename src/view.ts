@@ -15,6 +15,8 @@ import { t } from "./i18n";
 import { buildStructure, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
 import { ZoneEditor } from "./zone-editor";
 import { PageModal } from "./page-modal";
+import { BackgroundModal } from "./background-modal";
+import { pictureBox } from "./page-picture";
 import { elementsBox } from "./export-plan";
 import { canvasAround, canvasHolds, homeView } from "./unlimited";
 import { slotStyle } from "./page-background";
@@ -100,8 +102,8 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     try {
       const file = this.file;
       if (!this.api.settings().writeBesideImage || file === null || this.error !== null) return;
-      // On a page without limits the paper is part of the picture (a light line on a slate must stay visible).
-      const source = this.buildExport(`all`, this.unlimited ? `page` : `white`, `#ffffff`, true);
+      // On a page without limits, or with a picture behind the drawing, the paper is part of the picture (a light line on a slate must stay visible).
+      const source = this.buildExport(`all`, this.unlimited || this.doc.page.picture ? `page` : `white`, `#ffffff`, true);
       if (source === null) return;
       const done = await finishSvg(source, 1, this.api.exports);
       if (done.text === this.besideLast) return;
@@ -198,18 +200,29 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   }
 
   private canvasBox(): Box {
-    return this.canvas ?? (this.canvas = canvasAround(this.doc.page, elementsBox(this.doc.elements, 0), null));
+    return this.canvas ?? (this.canvas = canvasAround(this.doc.page, this.drawn(), null));
+  }
+
+  // What is on the page: the elements and the single picture behind them. Null for nothing.
+  private drawn(): Box | null {
+    const elements = elementsBox(this.doc.elements, 0);
+    const picture = this.pictureArea();
+    return elements && picture ? unionBox([elements, picture]) : elements ?? picture;
+  }
+
+  protected pictureArea(): Box | null {
+    return pictureBox(this.doc.page, this.doc.page.picture);
   }
 
   protected prepareSurface(): void {
     const key = this.file?.path ?? ``;
     if (!this.unlimited || key !== this.canvasFor) this.canvas = null;
     this.canvasFor = key;
-    if (this.unlimited) this.canvas = canvasAround(this.doc.page, elementsBox(this.doc.elements, 0), this.canvas);
+    if (this.unlimited) this.canvas = canvasAround(this.doc.page, this.drawn(), this.canvas);
   }
 
   protected surfaceTooSmall(): boolean {
-    return this.unlimited && !canvasHolds(this.canvasBox(), elementsBox(this.doc.elements, 0));
+    return this.unlimited && !canvasHolds(this.canvasBox(), this.drawn());
   }
 
   protected snapSurface(): Box[] {
@@ -220,7 +233,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   protected fitBox(): Box {
     const page: Box = { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
     const index = this.drawZone;
-    if (this.unlimited) return homeView(this.doc.page, elementsBox(this.doc.elements, 0));
+    if (this.unlimited) return homeView(this.doc.page, this.drawn());
     if (index === null || index === FREE_ZONE || this.wholePage) return page;
     const slot = this.slots[index];
     const parts: Box[] = [];
@@ -321,8 +334,11 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   }
 
   protected exportBoxAll(): Box | null {
-    if (this.doc.elements.length === 0) return null;
-    return this.unlimited ? elementsBox(this.doc.elements) : { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
+    const picture = this.pictureArea();
+    if (this.doc.elements.length === 0 && !picture) return null;
+    if (!this.unlimited) return { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
+    const elements = elementsBox(this.doc.elements);
+    return elements && picture ? unionBox([elements, picture]) : elements ?? picture;
   }
 
   protected alwaysFramed(): boolean {
@@ -480,6 +496,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     });
     this.toolButton(structure, `select`, `mouse-pointer-2`, t(`Sélectionner`));
     this.toolButton(structure, `hand`, `hand`, t(`Main : déplacer la page`));
+    this.button(structure, `wallpaper`, t(`Fond`), () => this.openBackground());
     this.button(structure, `download`, t(`Exporter`), () => this.openExport());
     const draw = bar.createDiv({ cls: `sketchnote-draw-buttons` });
     this.paletteButton = this.button(draw, `palette`, t(`Fenêtre des réglages : l'ouvrir ou la fermer`), () => this.togglePanel());
@@ -565,6 +582,15 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       (page, layout) => this.replacesEditedStructure(page, layout),
       { get: () => this.api.settings().paletteStore, set: (store) => void this.api.updateSettings({ paletteStore: store }) },
     ).open();
+  }
+
+  // Opens the window of the background: colour of the paper, kind of paper, wallpaper or picture.
+  openBackground(): void {
+    new BackgroundModal(this.app, {
+      page: () => this.doc.page,
+      apply: (page) => this.commit(applySettings(this.doc, page, this.doc.layout), true),
+      imagesFolder: () => this.api.settings().imagesFolder,
+    }).open();
   }
 
   // Tells whether new page settings would redraw a structure that the user has edited.
