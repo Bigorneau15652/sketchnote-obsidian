@@ -6,7 +6,7 @@ import { RoughGenerator } from "roughjs/bin/generator";
 import { drawnPoints } from "./curves";
 import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, FillStyle, NEW_FILL_ANGLE, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
 import { arrowHeadShapes, HeadShape } from "./linear";
-import { brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
+import { BRUSH_DEFS, brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
 import { formPath } from "./shape-forms";
 import { isClosedStroke, tidyStroke } from "./tidy";
 import { absolutePoints, smoothPath } from "./shape-poly";
@@ -157,6 +157,71 @@ function headPieces(shape: HeadShape, opts: Record<string, unknown>, salt: numbe
   shape.polygons.forEach((poly, i) => out.push(...piecesOf(generator.polygon(poly, { ...opts, seed: base + 10 + i, ...style }))));
   shape.circles.forEach((c, i) => out.push(...piecesOf(generator.ellipse(c.c[0], c.c[1], 2 * c.r, 2 * c.r, { ...opts, seed: base + 20 + i, ...style }))));
   return out;
+}
+
+// Returns the pieces that a brush leaves along the points of a line or of the outline of a head, and the gaps of the stroke.
+function brushAlong(el: LineElement | ArrowElement, pts: Point[], color: string, seed: number, roughness: number): { pieces: PathPiece[]; holes: string } {
+  const brush = el.brush ?? `round`;
+  const dense = wobble(resample(pts, 3), roughness, seed);
+  if (dense.length < 2) return { pieces: [], holes: `` };
+  const made = makeBrush({ brush, points: dense, width: el.strokeWidth, color, seed, params: paramsOf(brush, paramsFromFields(el)), dynamic: false });
+  const holes = SAFE_PATH.test(made.holes) ? made.holes : ``;
+  const pieces = made.pieces.filter((p) => SAFE_PATH.test(p.d)).map((p): PathPiece => ({ d: p.d, stroke: p.stroke, strokeWidth: p.strokeWidth, fill: p.fill, opacity: p.opacity, ...(p.blur ? { blur: p.blur } : {}), ...(holes !== `` ? { masked: true } : {}) }));
+  return { pieces, holes };
+}
+
+// The points of a disc drawn as a closed line.
+function ringPoints(c: Point, r: number): Point[] {
+  return Array.from({ length: 25 }, (_, i): Point => [c[0] + r * Math.cos((i / 24) * 2 * Math.PI), c[1] + r * Math.sin((i / 24) * 2 * Math.PI)]);
+}
+
+// A line or an arrow drawn with a brush: the line, then the heads with the same brush. A head that has an inside is filled first. The dashes and the tapering do not apply.
+function brushedLine(el: LineElement | ArrowElement): ElementPaths {
+  const pieces: PathPiece[] = [];
+  let holes = ``;
+  const seed = el.seed ?? 1;
+  const every: Point[] = [...drawnPoints(el)];
+  if (el.type === `line` && el.fill !== undefined && isClosedLine(el.points)) {
+    pieces.push(...handFillPieces([el.rounded === true ? drawnPoints(el) : el.points], el));
+  }
+  const draw = (pts: Point[], color: string, salt: number, roughness: number): void => {
+    const made = brushAlong(el, pts, color, seed + salt, roughness);
+    pieces.push(...made.pieces);
+    holes += made.holes;
+  };
+  draw(drawnPoints(el), el.stroke, 0, el.roughness ?? 0);
+  if (el.type === `arrow`) {
+    const look = el.headLook ?? `bordered`;
+    const inside = el.fill ?? el.stroke;
+    // A broad brush gets larger heads, so that they are not lost in the line.
+    const grow = Math.min(2.5, Math.max(1, BRUSH_DEFS[el.brush ?? `round`].size * 0.75));
+    const heads = arrowHeadShapes({ ...el, strokeWidth: el.strokeWidth * grow });
+    const shapes = heads ? [heads.start, heads.end] : [];
+    shapes.forEach((shape, k) => {
+      const salt = 40 * (k + 1);
+      shape.lines.forEach((l, i) => {
+        every.push(...l);
+        draw(l, el.stroke, salt + i, 0);
+      });
+      const closed = [...shape.polygons.map((poly): Point[] => [...poly, poly[0]]), ...shape.circles.map((c) => ringPoints(c.c, c.r))];
+      closed.forEach((ring, i) => {
+        every.push(...ring);
+        if (look !== `outline`) pieces.push({ d: `M${ring.map((p) => `${r2(p[0])},${r2(p[1])}`).join(` L`)}Z`, stroke: `none`, strokeWidth: 0, fill: inside, opacity: 1 });
+        draw(ring, look === `solid` ? inside : el.stroke, salt + 10 + i, 0);
+      });
+    });
+    // The dots of the arrow stay plain discs.
+    (el.dots ?? []).forEach((n) => {
+      const at = el.points[n];
+      if (at) pieces.push({ d: `M${ringPoints(at, el.dotRadius ?? 4).map((p) => `${r2(p[0])},${r2(p[1])}`).join(` L`)}Z`, stroke: `none`, strokeWidth: 0, fill: el.stroke, opacity: 1 });
+    });
+  }
+  if (holes === `` && !pieces.some((p) => p.blur)) return { pieces, transform: null };
+  const margin = el.strokeWidth * 8 + 20;
+  const xs = every.map((p) => p[0]);
+  const ys = every.map((p) => p[1]);
+  const box = { x: Math.min(...xs) - margin, y: Math.min(...ys) - margin, w: Math.max(...xs) - Math.min(...xs) + 2 * margin, h: Math.max(...ys) - Math.min(...ys) + 2 * margin };
+  return { pieces, holes: { d: holes, box }, transform: null };
 }
 
 // A line of the border of a shape: how far it is from the edge of the shape (positive outwards, negative inwards), how wide it is, and whether it is the one that
@@ -542,6 +607,7 @@ function compute(el: StrokedElement): ElementPaths {
     const box = { x: Math.min(...xs) - margin, y: Math.min(...ys) - margin, w: Math.max(...xs) - Math.min(...xs) + 2 * margin, h: Math.max(...ys) - Math.min(...ys) + 2 * margin };
     return { pieces, holes: { d: brush.holes, box }, transform: null };
   }
+  if (el.brush !== undefined && el.brush !== `round`) return brushedLine(el);
   // A line or an arrow: straight segments, or a smooth curve through the points when the edges are rounded.
   const drawable = el.rounded === true && el.points.length >= 3 ? generator.curve(el.points, opts) : generator.linearPath(el.points, opts);
   const pieces = (el.taper ?? 0) > 0 ? taperedPiece(el) : piecesOf(drawable, 1, el.lineStyle ?? `solid`);

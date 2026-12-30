@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.23.0
+
+English
+
+With the Stamp tool, the chosen stamp follows the pointer in place of the cross, at its size and in its colours, slightly faded, so that the result is seen before the click.
+
+Français
+
+Avec l'outil Tampon, le motif choisi suit le pointeur à la place de la croix, à sa taille et dans ses couleurs, légèrement estompé, pour voir le résultat avant de cliquer.
+
+## 1.22.0
+
+English
+
+Arrows and lines can be drawn with the brushes of the pen: the brush is chosen in the window of the Arrow and Line tools, with its own settings, and also on a line already drawn. The heads of an arrow are drawn with the same brush. Dashes and tapering only apply to the round brush.
+
+Français
+
+Les flèches et les traits peuvent être dessinés avec les pinceaux du stylo libre : le pinceau se choisit dans la fenêtre des outils Flèche et Trait, avec ses réglages, et aussi sur un trait déjà dessiné. Les pointes d'une flèche sont dessinées avec le même pinceau. Les tirets et le fuselage ne concernent que le pinceau rond.
+
 ## 1.21.0
 
 English

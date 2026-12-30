@@ -1,3 +1,4 @@
+import { motifElement } from "./stamps";
 // The editor of drawings, shared by the view of a drawing note and by the view of a page: a column of buttons on the right, the menu of the active button (tools and properties of the
 // lines and fills), text, pictures and icons. The engine (zoom, selection, undo...) is in CanvasView; what depends on the document is given by the view that extends this class.
 import { generalEntries, GeneralEntry } from "./general-menu";
@@ -1511,7 +1512,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   private brushPos: { left: number; top: number } | null = null;
 
   protected syncBrushWindow(): void {
-    const wanted = DrawEditor.brushOpen && this.tool === `pen`;
+    const wanted = DrawEditor.brushOpen && this.tool !== `highlighter` && sectionShown(`brush`, panelKinds(this.tool, this.selectedElements()));
     if (!wanted) {
       this.brushBox?.remove();
       this.brushBox = null;
@@ -1781,13 +1782,13 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       brushText.setText(brushName(s.brush));
     });
     for (const def of BRUSH_SLIDERS) {
-      this.slider(brushSec, brushSliderShort(def.param), brushSliderLabel(def.param), def.min, def.max, def.step, (s) => Math.round(s[def.field] * def.scale), (v) => ({ [def.field]: v / def.scale }), (s) => BRUSH_DEFS[s.brush].params.includes(def.param));
+      this.slider(brushSec, brushSliderShort(def.param), brushSliderLabel(def.param), def.min, def.max, def.step, (s) => Math.round(s[def.field] * def.scale), (v) => ({ [def.field]: v / def.scale }), (s) => BRUSH_DEFS[s.brush].params.includes(def.param) && (def.param !== `dynamics` || this.penSettings()));
     }
     // Everything that makes the brush is in this one group: the thickness, the regularity and the opacity are here too, in the same order as the other sliders (the groups of the thickness,
     // of the regularity and of the opacity are left out while the brush is shown).
-    this.slider(brushSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }));
-    this.slider(brushSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }));
-    this.slider(brushSec, t(`Opacité`), t(`Opacité de l'élément`), 5, 100, 5, (s) => Math.round(s.opacity * 100), (v) => ({ opacity: v / 100 }));
+    this.slider(brushSec, t(`Épaisseur`), t(`Épaisseur`), MIN_WIDTH, MAX_WIDTH, 1, (s) => Math.round(s.strokeWidth), (v) => ({ strokeWidth: v }), () => this.penSettings());
+    this.slider(brushSec, t(`Régularité`), t(`Régularité du tracé : 0 pour un tracé à main levée, 5 pour une forme parfaite`), 0, MAX_REGULARITY * 10, 1, (s) => Math.round(s.regularity * 10), (v) => ({ regularity: v / 10 }), () => this.penSettings());
+    this.slider(brushSec, t(`Opacité`), t(`Opacité de l'élément`), 5, 100, 5, (s) => Math.round(s.opacity * 100), (v) => ({ opacity: v / 100 }), () => this.penSettings());
 
     const widthSec = this.section(props, `width`);
     this.sectionIcon(widthSec, `sketchnote-width-medium`, t(`Épaisseur`));
@@ -2112,18 +2113,28 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   }
 
   // Shows the sections that concern the kind of element selected or about to be drawn.
+  // Tells whether what is worked on is drawn with the pen (a line or an arrow has its own groups for the thickness and the opacity, and no regularity).
+  private penSettings(): boolean {
+    const kinds = panelKinds(this.tool, this.selectedElements());
+    return kinds.has(`freedraw`) || kinds.has(`freedraw-closed`);
+  }
+
   protected syncSections(): void {
     const kinds = panelKinds(this.tool, this.selectedElements());
     const fn = drawFunctions().find((f) => f.id === this.activeFn);
     const allowed = new Set<string>(fn ? fn.sections : []);
     let any = false;
-    const brushShown = allowed.has(`brush`) && sectionShown(`brush`, kinds);
+    // The group of the brush of a pen holds its thickness, regularity and opacity; a line or an arrow keeps its own groups for them.
+    const brushShown = allowed.has(`brush`) && sectionShown(`brush`, kinds) && this.penSettings();
+    // A line or an arrow drawn with a brush has no dashes and no tapering.
+    const brushedLine = !this.penSettings() && sectionShown(`brush`, kinds) && this.currentStyle().brush !== `round`;
     this.opacityBox?.toggleClass(`sketchdraw-hidden`, brushShown);
     for (const sec of this.sections) {
       // A section is shown when the active function has it and it concerns what is selected (or the tool).
       let shown = allowed.has(sec.name) && sectionShown(sec.name, kinds) && this.sectionAllowed(sec.name);
       // The group of the brush holds the thickness and the regularity: their own groups are left out while it is shown.
       if (brushShown && (sec.name === `width` || sec.name === `regularity`)) shown = false;
+      if (brushedLine && (sec.name === `dash` || sec.name === `taper`)) shown = false;
       sec.el.toggleClass(`sketchdraw-hidden`, !shown);
       if (shown) any = true;
       // The settings of a locked selection cannot be changed.
@@ -2308,7 +2319,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
 
   // The style that a new object of a tool starts from: the usual one, then the settings of the plugin, then what was chosen for the tool since the application started.
   private toolStyleFor(tool: string): ToolStyle {
-    return { ...(this.style ?? defaultStyle(`#000000`)), ...defaultsPatch(this.api.settings().toolDefaults), ...(tool === `highlighter` ? HIGHLIGHTER_START : {}), ...DrawEditor.memory.get(tool) };
+    return { ...(this.style ?? defaultStyle(`#000000`)), ...defaultsPatch(this.api.settings().toolDefaults), ...(tool === `highlighter` ? HIGHLIGHTER_START : {}), ...(tool === `line` || tool === `arrow` ? { brush: `round` as const, ...brushDefaultsPatch(`round`) } : {}), ...DrawEditor.memory.get(tool) };
   }
 
   // The style a new element is made with.
@@ -2325,7 +2336,18 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   }
 
   // The cursor of the pen: a ring as large as the stroke, or a small target when the stroke is small (see cursors.ts).
+  // The stamp under the pointer, at the size and in the colours that a click would give it.
+  protected placementPreview(at: Point): SketchElement | null {
+    if (this.tool !== `point`) return null;
+    const style = this.styleFor(this.tool);
+    if (!style) return null;
+    const motif = this.motifOf(style.stamp);
+    return motifElement(motif, at, style.stampSize, motif.name, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed: 1 }, `preview`);
+  }
+
   protected creationCursor(): string | null {
+    // The stamp is shown under the pointer (placementPreview): no cross.
+    if (this.tool === `point` && this.style) return `none`;
     // The tip of the eraser is shown over the page at its true size (eraserTip): the cursor is only the small target.
     if (this.tool === `eraser` && this.style) return penCursor(0);
     if (this.tool !== `pen` && this.tool !== `highlighter`) return null;
@@ -2373,8 +2395,10 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean.bubbleForm !== undefined) keep.bubbleForm = clean.bubbleForm;
       if (clean.festoonForm !== undefined) keep.festoonForm = clean.festoonForm;
       if (clean.regularity !== undefined) keep.regularity = clean.regularity;
-      if (clean.brush !== undefined) keep.brush = clean.brush;
-      for (const key of [`flow`, `hardness`, `spacing`, `form`, `brushAngle`, `grain`, `dynamics`, `dot`, `spread`] as const) if (clean[key] !== undefined) Object.assign(keep, { [key]: clean[key] });
+      // The brush of a line or an arrow is kept for its own tool only: it must not become the one of the pen.
+      const ofLine = this.tool === `line` || this.tool === `arrow` || this.selectedElements().some((e) => e.type === `line` || e.type === `arrow`);
+      if (clean.brush !== undefined && !ofLine) keep.brush = clean.brush;
+      if (!ofLine) for (const key of [`flow`, `hardness`, `spacing`, `form`, `brushAngle`, `grain`, `dynamics`, `dot`, `spread`] as const) if (clean[key] !== undefined) Object.assign(keep, { [key]: clean[key] });
       this.style = { ...this.style, ...keep };
     }
     if (this.selected.size > 0) {

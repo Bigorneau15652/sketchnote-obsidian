@@ -66,8 +66,9 @@ export function sectionShown(section: PanelSection, kinds: Set<string>): boolean
     case `look`:
       return kinds.size === 0 || some(STROKED.filter((k) => !PENS.includes(k)));
     case `regularity`:
-    case `brush`:
       return some(PENS);
+    case `brush`:
+      return some([...PENS, `line`, `arrow`, `new-line`]);
     case `dash`:
       return some([...SHAPES, ...FREE, `image`, `line`, `arrow`, `new-line`]);
     case `border`:

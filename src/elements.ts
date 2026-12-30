@@ -123,7 +123,9 @@ interface Fills {
   ringAngle?: number;
 }
 
-export interface LineElement extends BaseElement, Strokes, Fills {
+export interface LineElement extends BaseElement, Strokes, Fills, BrushFields {
+  // The brush that draws the line (the round one when absent).
+  brush?: BrushKind;
   type: `line`;
   points: Point[];
   // Rounded edges: a smooth curve goes through the points instead of straight segments.
@@ -136,7 +138,9 @@ export interface LineElement extends BaseElement, Strokes, Fills {
 
 // An arrow has the heads of its two ends. When they are absent the start has none and the end has an open arrow head. Its fill (when it has one) is the colour of the heads that have an
 // inside. It can carry dots on some of its points (the steps of the path structure): they belong to the arrow, so that they follow its points.
-export interface ArrowElement extends BaseElement, Strokes, Fills {
+export interface ArrowElement extends BaseElement, Strokes, Fills, BrushFields {
+  // The brush that draws the line (the round one when absent).
+  brush?: BrushKind;
   type: `arrow`;
   points: Point[];
   rounded?: boolean;
@@ -454,6 +458,22 @@ export function isSafeDrawingPath(value: unknown): value is string {
   return value.toLowerCase().endsWith(`.sketchdraw`);
 }
 
+// Reads the brush of a stroke (the round one when absent) and its settings: each one must be in its range and only those that are not the usual ones of the brush are kept.
+// Returns null when a value is not valid.
+function readBrush(value: Record<string, unknown>): BrushFields & { brush?: BrushKind } | null {
+  if (value.brush !== undefined && (!isBrush(value.brush) || value.brush === `round`)) return null;
+  const brush: BrushKind = value.brush === undefined ? `round` : (value.brush);
+  const stored: Record<string, number> = {};
+  for (const p of BRUSH_PARAMS) {
+    const field = p === `rotation` ? `nibAngle` : p;
+    const v = value[field];
+    if (v === undefined) continue;
+    if (!isParamValue(p, v)) return null;
+    stored[p] = v;
+  }
+  return { ...(value.brush !== undefined ? { brush } : {}), ...fieldsOf(sparseParams(brush, stored)) };
+}
+
 // Reads the optional look fields (roughness, seed). Returns null when a field is present and wrong, otherwise the fields that are present.
 function readLook(value: Record<string, unknown>): { roughness?: number; seed?: number } | null {
   const out: { roughness?: number; seed?: number } = {};
@@ -642,28 +662,19 @@ function readElement(value: unknown): SketchElement | null {
       const fillOfStroke = readFill(value);
       if (fillOfStroke === null) return null;
       if (value.regularity !== undefined && (typeof value.regularity !== `number` || !Number.isFinite(value.regularity) || value.regularity < 0 || value.regularity > MAX_REGULARITY)) return null;
-      if (value.brush !== undefined && (!isBrush(value.brush) || value.brush === `round`)) return null;
-      const brush: BrushKind = value.brush === undefined ? `round` : (value.brush);
-      // The settings of the brush: each one must be in its range, and only those that are not the usual ones of the brush are kept.
-      const stored: Record<string, number> = {};
-      for (const p of BRUSH_PARAMS) {
-        const field = p === `rotation` ? `nibAngle` : p;
-        const v = value[field];
-        if (v === undefined) continue;
-        if (!isParamValue(p, v)) return null;
-        stored[p] = v;
-      }
-      const kept = fieldsOf(sparseParams(brush, stored));
+      const brushFields = readBrush(value);
+      if (brushFields === null) return null;
       return {
         ...base,
         ...fillOfStroke,
         type,
         points,
         ...(typeof value.regularity === `number` && value.regularity > 0 ? { regularity: value.regularity } : {}),
-        ...(value.brush !== undefined ? { brush } : {}),
-        ...kept,
+        ...brushFields,
       };
     }
+    const strokeBrush = readBrush(value);
+    if (strokeBrush === null) return null;
     const lineLabel = readLabel(value.label);
     if (lineLabel === null) return null;
     const labelField = lineLabel ? { label: lineLabel } : {};
@@ -674,7 +685,7 @@ function readElement(value: unknown): SketchElement | null {
     if (type === `line`) {
       const lineFill = readFill(value);
       if (lineFill === null) return null;
-      return { ...base, ...lineFill, type, points, ...rounded, ...labelField, ...taperField };
+      return { ...base, ...lineFill, type, points, ...rounded, ...labelField, ...taperField, ...strokeBrush };
     }
     for (const h of [value.startHead, value.endHead]) if (h !== undefined && !HEADS.includes(h as Head)) return null;
     if (value.headLook !== undefined && !HEAD_LOOKS.includes(value.headLook as HeadLook)) return null;
@@ -692,6 +703,7 @@ function readElement(value: unknown): SketchElement | null {
       ...(value.headLook !== undefined && value.headLook !== `bordered` ? { headLook: value.headLook as HeadLook } : {}),
       ...labelField,
       ...taperField,
+      ...strokeBrush,
       ...(value.startHead !== undefined ? { startHead: value.startHead as Head } : {}),
       ...(value.endHead !== undefined ? { endHead: value.endHead as Head } : {}),
     };

@@ -9,8 +9,8 @@ const ALL: PanelSection[] = [`colour`, `fill`, `brush`, `width`, `dash`, `look`,
 const shown = (tool: string, types: string[]): PanelSection[] => ALL.filter((s) => sectionShown(s, panelKinds(tool, types.map(make))));
 
 test(`un trait n'a pas de remplissage ni de bordure, une fleche choisie a la couleur de ses pointes`, () => {
-  assert.deepEqual(shown(`select`, [`line`]), [`colour`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
-  assert.deepEqual(shown(`select`, [`arrow`]), [`colour`, `fill`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
+  assert.deepEqual(shown(`select`, [`line`]), [`colour`, `brush`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
+  assert.deepEqual(shown(`select`, [`arrow`]), [`colour`, `fill`, `brush`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
 });
 
 test(`une forme a un remplissage et une bordure mais ni bords ni pointes, et seul le rectangle a des coins`, () => {
@@ -25,7 +25,7 @@ test(`un texte n'a que sa couleur, ses reglages de texte et les effets, un cadre
 });
 
 test(`une selection de plusieurs sortes montre les sections de chacune`, () => {
-  assert.deepEqual(shown(`select`, [`rect`, `arrow`]), [`colour`, `fill`, `width`, `dash`, `look`, `border`, `corners`, `edges`, `heads`, `effects`]);
+  assert.deepEqual(shown(`select`, [`rect`, `arrow`]), [`colour`, `fill`, `brush`, `width`, `dash`, `look`, `border`, `corners`, `edges`, `heads`, `effects`]);
   assert.deepEqual(shown(`select`, [`ellipse`, `text`]), [`colour`, `fill`, `width`, `dash`, `look`, `border`, `text`, `warp`, `effects`]);
 });
 
@@ -33,9 +33,9 @@ test(`sans selection le panneau suit l'outil, et sans outil il montre les choix 
   assert.deepEqual(shown(`select`, []), [`colour`, `width`, `look`]);
   assert.deepEqual(shown(`hand`, []), [`colour`, `width`, `look`]);
   assert.deepEqual(shown(`rect`, []), [`colour`, `fill`, `width`, `dash`, `look`, `border`, `corners`, `effects`]);
-  assert.deepEqual(shown(`arrow`, []), [`colour`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
+  assert.deepEqual(shown(`arrow`, []), [`colour`, `brush`, `width`, `dash`, `look`, `edges`, `heads`, `effects`]);
   // A line about to be drawn has no heads: it becomes an arrow once one is chosen.
-  assert.deepEqual(shown(`line`, []), [`colour`, `width`, `dash`, `look`, `edges`, `effects`]);
+  assert.deepEqual(shown(`line`, []), [`colour`, `brush`, `width`, `dash`, `look`, `edges`, `effects`]);
   assert.deepEqual(shown(`pen`, []), [`colour`, `brush`, `width`, `regularity`, `effects`]);
   assert.deepEqual(shown(`point`, []), [`colour`, `width`, `look`, `effects`]);
   assert.deepEqual(shown(`text`, []), [`colour`, `text`, `effects`]);

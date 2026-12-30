@@ -123,7 +123,9 @@ export function linearElement(tool: `line` | `arrow`, points: Point[], style: To
   const pts = points.map((p): Point => [r2(p[0]), r2(p[1])]);
   const rounded = style.rounded ? { rounded: true } : {};
   const taper = style.taper > 0 ? { taper: style.taper } : {};
-  if (tool === `line`) return { id, type: `line`, points: pts, ...look(style, seed), ...rounded, ...taper };
+  // A brush other than the round one, with the settings that are not its usual ones.
+  const brushed = style.brush === `round` || style.brush === `highlighter` ? {} : { brush: style.brush, ...fieldsOf(sparseParams(style.brush, { flow: style.flow, hardness: style.hardness, spacing: style.spacing, form: style.form, rotation: style.brushAngle, grain: style.grain, dynamics: style.dynamics, dot: style.dot, spread: style.spread })) };
+  if (tool === `line`) return { id, type: `line`, points: pts, ...look(style, seed), ...rounded, ...taper, ...brushed };
   return {
     id,
     type: `arrow`,
@@ -131,6 +133,7 @@ export function linearElement(tool: `line` | `arrow`, points: Point[], style: To
     ...look(style, seed),
     ...rounded,
     ...taper,
+    ...brushed,
     ...(style.startHead !== `none` ? { startHead: style.startHead } : {}),
     ...(style.endHead !== `arrow` ? { endHead: style.endHead } : {}),
     ...(style.headLook !== `bordered` ? { headLook: style.headLook } : {}),

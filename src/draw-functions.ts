@@ -111,7 +111,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu règle la couleur, l'épaisseur, les pointillés, l'imperfection du tracé, les bords, le fuselage et les pointes aux deux bouts.`),
       ],
       tools: [`arrow`],
-      sections: [`colour`, `transparency`, `width`, `dash`, `look`, `edges`, `taper`, `heads`],
+      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`, `heads`],
     },
     {
       id: `line`,
@@ -122,7 +122,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu règle la couleur, l'épaisseur, les pointillés, l'imperfection du tracé, les bords et le fuselage.`),
       ],
       tools: [`line`],
-      sections: [`colour`, `transparency`, `width`, `dash`, `look`, `edges`, `taper`],
+      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`],
     },
     {
       id: `pen`,

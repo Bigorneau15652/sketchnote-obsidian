@@ -1,5 +1,6 @@
 // The engine shared by the view of a page and the view of a drawing: zoom and pan, selection, move, resize, rotate, creation of elements with the tools,
 // undo and redo, keyboard shortcuts, and the bottom bar. A subclass says what the document is, how its surface is drawn and which tools it offers.
+import { drawElement, PLAIN } from "./element-render";
 import { Menu, Notice, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
 import { newId, SketchElement } from "./elements";
 import { blockBox, Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox } from "./geometry";
@@ -468,6 +469,7 @@ export abstract class CanvasView<D> extends TextFileView {
 
   // Chooses the mouse cursor: an open hand when the surface can be dragged, a cross when a tool creates elements.
   protected updateCursor(): void {
+    this.svg?.querySelector(`.sketchnote-preview`)?.remove();
     const panning = this.spaceDown || this.tool === `hand`;
     this.scroller?.toggleClass(`is-panning`, panning);
     this.scroller?.toggleClass(`is-dragging`, this.gesture?.kind === `pan`);
@@ -491,6 +493,22 @@ export abstract class CanvasView<D> extends TextFileView {
   // The tip of the eraser to show over the page (its size in units of the page, and whether it is square), or null when there is none. A view can give one.
   protected eraserTip(): { size: number; square: boolean } | null {
     return null;
+  }
+
+  // The object that the tool would put at a point, to be shown under the pointer before the click, or null when the tool has no such preview. A view can give one.
+  protected placementPreview(_at: Point): SketchElement | null {
+    void _at;
+    return null;
+  }
+
+  // Shows under the pointer what a click would put there, at its true size and in its colours, a little faded so that it is not mistaken for what is already drawn. It is
+  // not shown for a finger, nor while a button is held (the object being made is then drawn itself). Null removes it.
+  private movePreview(e: PointerEvent | null): void {
+    const svg = this.svg;
+    svg?.querySelector(`.sketchnote-preview`)?.remove();
+    if (!e || !svg || e.pointerType === `touch` || e.buttons !== 0 || this.gesture || this.spaceDown) return;
+    const made = this.placementPreview(this.pagePoint(e));
+    if (made) drawElement(made, svgEl(`g`, { class: `sketchnote-preview`, "pointer-events": `none`, opacity: 0.6 }, svg), PLAIN);
   }
 
   // Shows the tip of the eraser as an outline that follows the pointer, at its true size on the page whatever the zoom (a cursor picture cannot be larger than 128 pixels). Null removes it.
@@ -1160,10 +1178,14 @@ export abstract class CanvasView<D> extends TextFileView {
 
   // Binds the pointer: mouse, finger and pen. One pointer acts on the elements or drags the surface; two fingers pinch to zoom; Ctrl or Cmd with the wheel zooms.
   private bindPointer(scroller: HTMLElement): void {
-    this.registerDomEvent(scroller, `pointerdown`, (e: PointerEvent) => this.onPointerDown(e));
+    this.registerDomEvent(scroller, `pointerdown`, (e: PointerEvent) => {
+      this.movePreview(null);
+      this.onPointerDown(e);
+    });
     this.registerDomEvent(scroller, `pointermove`, (e: PointerEvent) => {
       this.moveTip(e);
       this.onPointerMove(e);
+      this.movePreview(e);
     });
     this.registerDomEvent(scroller, `pointerup`, (e: PointerEvent) => {
       this.onPointerUp(e);
@@ -1171,6 +1193,7 @@ export abstract class CanvasView<D> extends TextFileView {
     });
     this.registerDomEvent(scroller, `pointerleave`, () => {
       this.moveTip(null);
+      this.movePreview(null);
       if (!this.gesture) scroller.style.cursor = ``;
     });
     this.registerDomEvent(scroller, `pointercancel`, (e: PointerEvent) => {
