@@ -1,5 +1,5 @@
 // The look of the lines and fills that the user chooses, and how a choice is applied to elements. Pure module.
-import { MIN_FILL_SPACING, MAX_FILL_SPACING, canFill, FILL_STYLES, FillStyle, MAX_ROUGHNESS, Head, HEAD_LOOKS, HeadLook, HEADS, headOf, isFontId, isShape, isStroked, LineStyle, MAX_FONT_SIZE, MIN_FILL_OPACITY, MIN_FONT_SIZE, SketchElement, TEXT_ALIGNS, TextAlign } from "./elements";
+import { MIN_FILL_SPACING, MAX_FILL_SPACING, USUAL_FILL_ANGLE, NEW_FILL_ANGLE, canFill, FILL_STYLES, FillStyle, MAX_ROUGHNESS, Head, HEAD_LOOKS, HeadLook, HEADS, headOf, isFontId, isShape, isStroked, LineStyle, MAX_FONT_SIZE, MIN_FILL_OPACITY, MIN_FONT_SIZE, SketchElement, TEXT_ALIGNS, TextAlign } from "./elements";
 import { DEFAULT_FONT } from "./fonts";
 import { BORDER_KINDS, BorderKind, cleanOpacity, CORNER_RADII, DEFAULT_REFLECT_DEPTH, DEFAULT_REFLECT_FADE, DEFAULT_REFLECT_GAP, DEFAULT_SHADOW, SHADOW_MAX_BLUR, SHADOW_MAX_DISTANCE, shadowFrom, shadowSettingsOf } from "./effects";
 import { isSafeColor } from "./color";
@@ -27,6 +27,10 @@ export interface ToolStyle {
   fillRoughness: number;
   // The distance between the strokes of a pattern, as a part of the usual one.
   fillSpacing: number;
+  // The direction of the hatching in degrees, anticlockwise from the horizontal, from 0 to 180.
+  fillAngle: number;
+  // The inclination of the rings of a round solid, from 0 (horizontal) to 180.
+  ringAngle: number;
   // How much a pen stroke is tidied, from 0 (as drawn) to MAX_REGULARITY (the clean shape: line, circle, rectangle, triangle).
   regularity: number;
   // The brush of the pen and its settings: the flow, the hardness, the spacing, the form, the rotation of the tip in degrees (brushAngle), the grain and the dynamics.
@@ -119,7 +123,7 @@ export function brushDefaultsPatch(brush: BrushKind): StylePatch {
 
 // Returns the style of a new drawing: a thin hand drawn line in the ink colour of the page, with no fill.
 export function defaultStyle(ink: string): ToolStyle {
-  return { stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
+  return { stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: NEW_FILL_ANGLE, ringAngle: 0, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
 }
 
 // Returns a style patch with every value checked: unknown or invalid values are dropped.
@@ -147,6 +151,8 @@ export function cleanPatch(patch: StylePatch): StylePatch {
   if (typeof patch.roughness === `number` && Number.isFinite(patch.roughness)) out.roughness = Math.min(MAX_ROUGHNESS, Math.max(0, Math.round(patch.roughness * 10) / 10));
   if (typeof patch.fillRoughness === `number` && Number.isFinite(patch.fillRoughness)) out.fillRoughness = Math.min(MAX_ROUGHNESS, Math.max(0, Math.round(patch.fillRoughness * 10) / 10));
   if (typeof patch.fillSpacing === `number` && Number.isFinite(patch.fillSpacing)) out.fillSpacing = Math.min(MAX_FILL_SPACING, Math.max(MIN_FILL_SPACING, Math.round(patch.fillSpacing * 10) / 10));
+  if (typeof patch.fillAngle === `number` && Number.isFinite(patch.fillAngle)) out.fillAngle = Math.min(180, Math.max(0, Math.round(patch.fillAngle)));
+  if (typeof patch.ringAngle === `number` && Number.isFinite(patch.ringAngle)) out.ringAngle = Math.min(180, Math.max(0, Math.round(patch.ringAngle)));
   if (typeof patch.rounded === `boolean`) out.rounded = patch.rounded;
   if (patch.startHead !== undefined && HEADS.includes(patch.startHead)) out.startHead = patch.startHead;
   if (patch.endHead !== undefined && HEADS.includes(patch.endHead)) out.endHead = patch.endHead;
@@ -246,6 +252,8 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
   if (p.roughness !== undefined) next.roughness = p.roughness;
   if (p.fillRoughness !== undefined && canFill(next)) next = { ...next, fillRoughness: p.fillRoughness };
   if (p.fillSpacing !== undefined && canFill(next)) next = { ...next, fillSpacing: p.fillSpacing };
+  if (p.fillAngle !== undefined && canFill(next)) next = { ...next, fillAngle: p.fillAngle };
+  if (p.ringAngle !== undefined && next.type === `icon` && next.solid !== undefined) next = { ...next, ringAngle: p.ringAngle };
   if (next.type === `freedraw`) {
     // A new brush starts from its usual settings; a setting that is given replaces the stored one; only what is not the usual value of the brush is kept.
     const given: Partial<Record<`flow` | `hardness` | `spacing` | `form` | `rotation` | `grain` | `dynamics`, number>> = {};
@@ -419,7 +427,7 @@ export function styleOf(el: SketchElement): ToolStyle | null {
   const rounded = linear && el.rounded === true;
   const startHead: Head = el.type === `arrow` ? headOf(el, `start`) : `none`;
   const endHead: Head = el.type === `arrow` ? headOf(el, `end`) : `none`;
-  return { transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: `disc`, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
+  return { transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, fillAngle: (canFill(el) ? el.fillAngle : undefined) ?? (el.type !== `icon` ? USUAL_FILL_ANGLE : el.solid ? NEW_FILL_ANGLE : 49), ringAngle: el.type === `icon` ? el.ringAngle ?? 0 : 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: `disc`, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
 }
 
 // Returns the text written in a shape or in the middle of a line, or undefined.

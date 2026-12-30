@@ -1,7 +1,7 @@
 // Tests of the hand drawn look: the line keeps the shape, the fill follows it, its pen depends on the kind of fill only, and the white grows with the imperfection.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handFill, HandStroke, wobbleOutline } from "../src/hand-fill";
+import { handFill, handRings, HandStroke, wobbleOutline } from "../src/hand-fill";
 import { elementPaths } from "../src/shape-paths";
 import type { Point, StrokedElement } from "../src/elements";
 
@@ -132,4 +132,80 @@ test(`l espacement rapproche ou ecarte les traits sans changer leur regularite`,
   const el: StrokedElement = { id: `q`, type: `rect`, x: 0, y: 0, width: 100, height: 100, stroke: `#000000`, strokeWidth: 3, seed: 3, fill: `#ff0000`, fillStyle: `hachure-wide`, fillRoughness: 0 };
   const length = (e: StrokedElement): number => elementPaths(e).pieces.filter((p) => p.outline !== true).reduce((n, p) => n + p.d.length, 0);
   assert.ok(length({ ...el, fillSpacing: 2 }) < length(el));
+});
+
+test(`l angle tourne les hachures`, () => {
+  // The direction of the first long stroke, anticlockwise in degrees from the horizontal.
+  const angle = (degrees: number | undefined): number => {
+    const strokes = handFill([circle], `hachure-wide`, 0, 4, 1, degrees) as HandStroke[];
+    const m = [...strokes[0].d.matchAll(/M([-\d.]+),([-\d.]+)L([-\d.]+),([-\d.]+)/g)].map((found) => found.slice(1).map(Number)).find(([x0, y0, x1, y1]) => Math.hypot(x1 - x0, y1 - y0) > 40) as number[];
+    return (Math.round((Math.atan2(m[1] - m[3], m[2] - m[0]) * 180) / Math.PI) + 360) % 180;
+  };
+  for (const degrees of [0, 45, 90, 150]) assert.ok(Math.abs(angle(degrees) - degrees) <= 1 || Math.abs(angle(degrees) - degrees) >= 179, `${degrees}: ${angle(degrees)}`);
+  assert.ok(Math.abs(angle(undefined) - 126) <= 1);
+});
+
+test(`les faces d un solide se hachurent, chacune depuis sa propre horizontale`, async () => {
+  const { solidElement, solidGeometry, withSolid, DEFAULT_SOLID } = await import(`../src/solids`);
+  const ink = { stroke: `#000000`, strokeWidth: 3, roughness: 1, fillRoughness: 1, seed: 7 };
+  const box = { x: 0, y: 0, w: 200, h: 200 };
+  const hatched = solidElement({ ...DEFAULT_SOLID, kind: `cube` }, box, `#ff8800`, { ...ink, fillStyle: `hachure-wide`, fillAngle: 30 }, `b`);
+  assert.deepEqual([hatched.fillStyle, hatched.fillAngle, withSolid(hatched, hatched.solid ?? DEFAULT_SOLID).fillStyle], [`hachure-wide`, 30, `hachure-wide`]);
+  const data = solidGeometry(hatched.solid ?? DEFAULT_SOLID, `#ff8800`).hatch();
+  assert.deepEqual([data.faces.length, data.bands.length], [3, 0]);
+  // The horizontal of the faces is not the same on the page: the hatching turns from one face to the next.
+  const horizontals = data.faces.map((f) => Math.round((Math.atan2(f.axes[1], f.axes[0]) * 180) / Math.PI));
+  assert.equal(new Set(horizontals).size > 1, true, horizontals.join(`, `));
+  const pieces = elementPaths(hatched).pieces;
+  assert.equal(pieces.filter((p) => p.fill === `#ffffff`).length, 3);
+  for (const face of data.faces) assert.ok(pieces.some((p) => p.stroke === face.paint && p.fill === `none`), face.paint);
+  const flat = solidElement({ ...DEFAULT_SOLID, kind: `cube` }, box, `#ff8800`, ink, `a`);
+  assert.ok(!elementPaths(flat).pieces.some((p) => p.fill === `#ffffff`));
+});
+
+test(`les surfaces rondes se hachurent en anneaux continus, sans dépendre de l angle`, async () => {
+  const { solidElement, solidGeometry, DEFAULT_SOLID } = await import(`../src/solids`);
+  const ink = { stroke: `#000000`, strokeWidth: 3, roughness: 0, fillRoughness: 0, fillStyle: `hachure-wide` as const, seed: 7 };
+  for (const kind of [`cylinder`, `cone`, `sphere`] as const) {
+    const data = solidGeometry({ ...DEFAULT_SOLID, kind }, `#ff8800`).hatch();
+    assert.ok(data.bands.length > 10, kind);
+    const rings = handRings(data.bands, `hachure-wide`, 0, 1);
+    assert.ok(rings.length > 1, kind);
+    const made = (angle: number): string => elementPaths(solidElement({ ...DEFAULT_SOLID, kind }, { x: 0, y: 0, w: 200, h: 200 }, `#ff8800`, { ...ink, fillAngle: angle }, `k`)).pieces.filter((p) => data.bands.some((b) => b.paint === p.stroke)).map((p) => p.d).join(``);
+    assert.ok(made(45).length > 100, kind);
+    // The angle of the flat faces does not move the rings; their own inclination does.
+    if (kind !== `cylinder`) assert.equal(made(45), made(90), kind);
+    const inclined = elementPaths(solidElement({ ...DEFAULT_SOLID, kind }, { x: 0, y: 0, w: 200, h: 200 }, `#ff8800`, { ...ink, ringAngle: 30 }, `k`)).pieces.filter((p) => data.bands.some((b) => b.paint === p.stroke)).map((p) => p.d).join(``);
+    assert.notEqual(inclined, made(45), kind);
+  }
+  // Two bands that touch: the ring goes on from one to the next.
+  const [a, b] = handRings([{ quad: [[0, 0], [10, 0], [10, 100], [0, 100]], at: [[0, 0], [0.1, 0], [0.1, 1], [0, 1]], paint: `#111111` }, { quad: [[10, 0], [20, 3], [20, 103], [10, 100]], at: [[0.1, 0], [0.2, 0], [0.2, 1], [0.1, 1]], paint: `#222222` }], `hachure-wide`, 20, 5);
+  const ends = (d: string, which: number): string[] => [...d.matchAll(/M([-\d.]+,[-\d.]+)L([-\d.]+,[-\d.]+)/g)].map((m) => m[which]);
+  // The ends on the shared edge (x near 10) are the same on both sides.
+  const shared = (d: string): string[] => [...ends(d, 1), ...ends(d, 2)].filter((p) => Math.abs(Number(p.split(`,`)[0]) - 10) < 0.5).sort();
+  assert.ok(shared(a.strokes[0].d).length > 3);
+  assert.deepEqual(shared(a.strokes[0].d), shared(b.strokes[0].d));
+});
+
+test(`avec la perspective, les arêtes qui s éloignent se rapprochent`, async () => {
+  const { solidGeometry, DEFAULT_SOLID } = await import(`../src/solids`);
+  // A box seen from above and straight ahead: its back edge is shorter than its front edge with a perspective, as long without.
+  const lengths = (perspective: number): number[] => {
+    const top = solidGeometry({ ...DEFAULT_SOLID, kind: `parallelepiped`, yaw: 0, pitch: 30, perspective }, `#ff8800`).hatch().faces.map((f) => [...f.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])])).sort((a, b) => Math.min(...a.map((p) => p[1])) - Math.min(...b.map((p) => p[1])))[0];
+    const byHeight = [...top].sort((a, b) => a[1] - b[1]);
+    return [Math.abs(byHeight[0][0] - byHeight[1][0]), Math.abs(byHeight[2][0] - byHeight[3][0])];
+  };
+  const [back, front] = lengths(0);
+  assert.ok(Math.abs(back - front) < 0.5, `${back} ${front}`);
+  const [far, near] = lengths(60);
+  assert.ok(far < near - 3, `${far} ${near}`);
+});
+
+test(`la profondeur n est proposée que là où elle agit`, async () => {
+  const { solidShapes, DEFAULT_SOLID, DEPTH_SOLIDS, SOLID_KINDS, hasPerspectiveSetting } = await import(`../src/solids`);
+  for (const kind of SOLID_KINDS) {
+    const drawn = (depth: number): string => JSON.stringify(solidShapes({ ...DEFAULT_SOLID, kind, depth }, `#ff8800`));
+    assert.equal(drawn(20) !== drawn(60), DEPTH_SOLIDS.includes(kind), kind);
+  }
+  assert.deepEqual(SOLID_KINDS.filter((k) => !hasPerspectiveSetting(k)), [`cone`, `sphere`]);
 });

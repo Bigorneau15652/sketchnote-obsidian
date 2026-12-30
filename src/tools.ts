@@ -1,7 +1,7 @@
 // Creation of elements from a gesture (a drag from one point to another, or the points of a pen stroke), with the same keys as Excalidraw:
 // Shift for a square, a circle or a line at a multiple of 15 degrees, Alt to start from the centre. Pure module.
 import { fieldsOf, sparseParams } from "./brushes";
-import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "./elements";
+import { USUAL_FILL_ANGLE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./elements";
 import type { ArrowElement, DiamondElement, FillStyle, TriangleElement, EllipseElement, FreedrawElement, LineElement, Point, RectElement, SketchElement, TextElement } from "./elements";
 import type { ToolStyle } from "./style";
 import { effectFields, lineStyleField } from "./effects";
@@ -70,9 +70,9 @@ function borderOf(style: ToolStyle, rect: boolean): { border?: Exclude<ToolStyle
 }
 
 // Returns the fill fields of a new shape: nothing when the style has no fill.
-function fillOf(style: ToolStyle): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number } {
+function fillOf(style: ToolStyle): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; fillAngle?: number; ringAngle?: number } {
   if (style.fill === null) return {};
-  return { fill: style.fill, fillStyle: style.fillStyle, fillRoughness: style.fillRoughness, ...(style.fillSpacing !== 1 ? { fillSpacing: style.fillSpacing } : {}), ...(style.fillOpacity < 1 ? { fillOpacity: style.fillOpacity } : {}) };
+  return { fill: style.fill, fillStyle: style.fillStyle, fillRoughness: style.fillRoughness, ...(style.fillSpacing !== 1 ? { fillSpacing: style.fillSpacing } : {}), ...(style.fillAngle !== USUAL_FILL_ANGLE ? { fillAngle: style.fillAngle } : {}), ...(style.fillOpacity < 1 ? { fillOpacity: style.fillOpacity } : {}) };
 }
 
 // Builds the element that a drag from `start` to `end` makes with a tool, or null when the drag is too small to be an element.

@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.12.1
+
+English
+
+The settings window shows « Depth » only on the shapes where it acts (cube, box, pyramid, prism) and hides « Perspective » on the cone and the sphere.
+
+Français
+
+La fenêtre de réglages ne montre « Profondeur » que sur les formes où elle agit (cube, pavé, pyramide, prisme) et masque « Perspective » sur le cône et la sphère.
+
+## 1.12.0
+
+English
+
+3D shapes now have a vanishing point: the edges that go away from the eye come closer to each other. A new « Perspective » slider goes from none to strong (50 % by default). The box is now a right box (all its angles are right angles). This changes the look of the 3D shapes of existing drawings. On the cylinder, the cone and the sphere, the angle slider inclines the rings. The menu of the 3D forms stays above the status bar.
+
+Français
+
+Les formes 3D ont maintenant un point de fuite : les arêtes qui s'éloignent se rapprochent. Une nouvelle réglette « Perspective » va de nulle à forte (50 % par défaut). La boîte est maintenant un pavé droit. L'aspect des formes 3D des dessins existants change. Sur le cylindre, le cône et la sphère, la réglette d'angle incline les anneaux. Le menu des formes 3D reste au-dessus de la barre d'état.
+
+## 1.11.1
+
+English
+
+On a 3D shape the hatching now follows each face: the angle (45 degrees for new shapes) is measured on the face from its own horizontal and seen in perspective, and one slider drives all the faces. The sides of the cylinder and of the cone, and the sphere, are hatched in rings that follow their curve. New flat shapes start at 45 degrees too; existing drawings keep their direction.
+
+Français
+
+Sur une forme 3D, le hachurage suit maintenant chaque face : l'angle (45 degrés pour les nouvelles formes) se mesure sur la face depuis sa propre horizontale, vu en perspective, et une seule réglette agit sur toutes les faces. Les flancs du cylindre et du cône, ainsi que la sphère, sont hachurés en anneaux qui suivent leur courbure. Les nouvelles formes plates démarrent aussi à 45 degrés ; les dessins existants gardent leur sens.
+
+## 1.11.0
+
+English
+
+A new slider, « Angle of the hatching » (0 to 180 degrees: 0 is horizontal, 90 is vertical), for the felt and pencil hatching and the grid. The 3D shapes can now be hatched: choose a pattern in the fill, each face is hatched in its own shade, with the same spacing, angle and imperfection as the other shapes.
+
+Français
+
+Une nouvelle réglette, « Angle des hachures » (0 à 180 degrés : 0 à l'horizontale, 90 à la verticale), pour les hachures au feutre et au crayon et le quadrillage. Les formes 3D peuvent maintenant être hachurées : choisissez un motif de remplissage, chaque face est hachurée dans sa teinte, avec le même espacement, le même angle et la même imperfection que les autres formes.
+
 ## 1.10.0
 
 English

@@ -63,7 +63,7 @@ import { canDeform, DeformableShape, isDeformed, restoreShape, setRounded } from
 import { changeSolidView, isSolid, isWarped, straightenSolid } from "./solid-edit";
 import { fingerprint, isOwnPicture, picturesOf } from "./clipboard-images";
 import { outlinesFromLines } from "./join-lines";
-import { cleanSolid, DEFAULT_SOLID, SOLID_CHOICES, SOLID_LIMITS, SolidData, SolidKind, solidElement, solidName, withSolid } from "./solids";
+import { cleanSolid, DEFAULT_SOLID, DEPTH_SOLIDS, hasPerspectiveSetting, ROUND_SOLIDS, SOLID_CHOICES, SOLID_LIMITS, SolidData, SolidKind, solidElement, solidName, withSolid } from "./solids";
 import { DEFAULT_BUILD, DEFAULT_FACE, DEFAULT_FIGURE_SIZE, DEFAULT_LOOK, FigureData, figureElementOf, PoseId, figureOf, withFigure } from "./figure";
 import { BUBBLE_FORMS, BubbleForm, FESTOON_FORMS, FestoonForm, ShapeForm } from "./shape-forms";
 
@@ -654,12 +654,19 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     return found && found.solid ? found.solid : this.solidDefaults;
   }
 
+  // True when the angle of the hatching is the one of rings: the selection is only round solids or, with nothing selected, the next solid is one.
+  private hatchesRings(): boolean {
+    const selected = this.selectedElements();
+    if (selected.length > 0) return selected.every((e) => e.type === `icon` && e.solid !== undefined && ROUND_SOLIDS.includes(e.solid.kind));
+    return this.activeFn === `solid` && ROUND_SOLIDS.includes(this.currentSolid().kind);
+  }
+
   // Changes the choices of the selected solids (their shapes are drawn again) and those of the next solid.
   protected changeSolids(partial: Partial<SolidData>): void {
     this.solidDefaults = cleanSolid({ ...this.currentSolid(), ...partial });
     const ids = new Set(this.selectedElements().filter((e) => e.type === `icon` && e.solid !== undefined && !isLocked(e)).map((e) => e.id));
     // The depth keeps the size of the front face: the box of the solid changes with it. The other choices keep the box.
-    const change = (e: IconElement & { solid: SolidData }): IconElement => (partial.depth !== undefined && isSolid(e) ? changeSolidView(e, { depth: partial.depth }) : withSolid(e, cleanSolid({ ...e.solid, ...partial })));
+    const change = (e: IconElement & { solid: SolidData }): IconElement => ((partial.depth !== undefined || partial.perspective !== undefined) && isSolid(e) ? changeSolidView(e, partial) : withSolid(e, cleanSolid({ ...e.solid, ...partial })));
     if (ids.size > 0) this.commitElements(this.elementsOf(this.doc).map((e) => (ids.has(e.id) && e.type === `icon` && e.solid ? change(e as IconElement & { solid: SolidData }) : e)));
     this.lastPanel = ``;
     this.syncPanel();
@@ -671,7 +678,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     if (box.w < 14 || box.h < 14) return null;
     // A parallelepiped drawn with Shift is a cube.
     const data = mods.shift && this.solidDefaults.kind === `parallelepiped` ? { ...this.solidDefaults, kind: `cube` as const } : this.solidDefaults;
-    const made = solidElement(data, box, style.fill, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, fillRoughness: style.fillRoughness, seed }, id);
+    const made = solidElement(data, box, style.fill, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, fillRoughness: style.fillRoughness, fillStyle: style.fillStyle, fillSpacing: style.fillSpacing, fillAngle: style.fillAngle, ringAngle: style.ringAngle, seed }, id);
     return { ...made, ...effectFields(style) };
   }
 
@@ -729,11 +736,13 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   }
 
   // Adds a field of the solid (the light, the contrast, the depth): a number with its pictogram, for the selected solid or for the next one.
-  private solidField(parent: HTMLElement, icon: string, help: string, key: `contrast` | `depth`, step: number, unit: string): void {
+  private solidField(parent: HTMLElement, icon: string, help: string, key: `contrast` | `depth` | `perspective`, step: number, unit: string): void {
     const limits = SOLID_LIMITS[key];
-    const field = sliderRow({ parent, label: key === `contrast` ? t(`Contraste`) : t(`Profondeur`), help, min: limits.min, max: limits.max, step, unit, onDone: () => this.contentEl.focus({ preventScroll: true }), onChange: (v) => this.changeSolids({ [key]: v }) });
+    const field = sliderRow({ parent, label: key === `contrast` ? t(`Contraste`) : key === `depth` ? t(`Profondeur`) : t(`Perspective`), help, min: limits.min, max: limits.max, step, unit, onDone: () => this.contentEl.focus({ preventScroll: true }), onChange: (v) => this.changeSolids({ [key]: v }) });
     void icon;
-    this.sliders.push({ wrap: field.el, set: (v) => field.set(v), read: () => this.currentSolid()[key] });
+    // A setting that changes nothing on the solid in hand is not shown.
+    const visible = (): boolean => (key === `depth` ? DEPTH_SOLIDS.includes(this.currentSolid().kind) : key === `perspective` ? hasPerspectiveSetting(this.currentSolid().kind) : true);
+    this.sliders.push({ wrap: field.el, set: (v) => field.set(v), read: () => this.currentSolid()[key], visible });
   }
 
   // Puts the selected shapes that were deformed back as they were: the same box with the usual outline of their type.
@@ -1368,8 +1377,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         this.contentEl.focus({ preventScroll: true });
       });
     }
-    // The column is as many columns as needed, eleven buttons high at most.
-    list.style.gridTemplateRows = `repeat(${Math.min(11, variants.values.length)}, 30px)`;
+    // The column is as many columns as needed, eleven buttons high at most, fewer when the view is short.
+    const rows = Math.max(3, Math.min(11, variants.values.length, Math.floor((this.roomBelow() - 20) / 33)));
+    list.style.gridTemplateRows = `repeat(${rows}, 30px)`;
     const host = this.contentEl.getBoundingClientRect();
     const a = anchor.getBoundingClientRect();
     const width = box.offsetWidth;
@@ -1450,9 +1460,17 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
   protected placeFlyout(box: HTMLElement, left: number, top: number): void {
     const host = this.contentEl.getBoundingClientRect();
     const x = Math.max(0, Math.min(host.width - box.offsetWidth, left));
-    const y = Math.max(0, Math.min(host.height - box.offsetHeight, top));
+    const y = Math.max(0, Math.min(this.roomBelow() - box.offsetHeight, top));
     box.style.left = `${Math.round(x)}px`;
     box.style.top = `${Math.round(y)}px`;
+  }
+
+  // The height of the view that is free: the status bar of Obsidian covers its lower part.
+  private roomBelow(): number {
+    const host = this.contentEl.getBoundingClientRect();
+    const status = this.contentEl.ownerDocument.querySelector<HTMLElement>(`.status-bar`);
+    const bar = status?.getBoundingClientRect();
+    return bar && bar.height > 0 && bar.top < host.bottom && bar.top > host.top ? bar.top - host.top - 4 : host.height;
   }
 
   // The top bar of the floating menu moves it.
@@ -1608,6 +1626,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.lightPad(solidSec, t(`Éclairage : déplacez la croix pour choisir d'où vient la lumière : au centre elle vient de face (Maj pour des pas de 15 degrés)`), () => [this.currentSolid().light, this.currentSolid().lightReach]);
     this.solidField(solidSec, `sun-moon`, t(`Contraste entre les faces, de 0 (toutes pareilles) à 100`), `contrast`, 5, ` %`);
     this.solidField(solidSec, `layers`, t(`Profondeur du solide`), `depth`, 5, ` %`);
+    this.solidField(solidSec, `box`, t(`Perspective : à 0 les arêtes restent parallèles, puis elles se rapprochent de plus en plus en s'éloignant`), `perspective`, 5, ` %`);
 
     // The colours: a row for the line and a row for the fill, each with the colours of the palette of the page and the colour of the object (that opens the window of the colours).
     const colour = this.section(props, `colour`);
@@ -1745,6 +1764,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     });
     // How close the strokes of a pattern are, whatever their regularity.
     this.slider(fillSec, t(`Espacement des hachures`), t(`Espacement des hachures, en pourcentage de l'espacement habituel : plus petit, les traits sont plus serrés`), 50, 250, 10, (s) => Math.round(s.fillSpacing * 100), (v) => ({ fillSpacing: v / 100 }), (s) => s.fill !== null && s.fillStyle !== `solid`);
+    // The direction of the hatching.
+    this.slider(fillSec, t(`Angle des hachures`), t(`Angle des hachures en degrés depuis l'horizontale (celle de chaque face, pour une forme 3D)`), 0, 180, 1, (s) => (this.hatchesRings() ? s.ringAngle : s.fillAngle), (v) => (this.hatchesRings() ? { ringAngle: v } : { fillAngle: v }), (s) => s.fill !== null && s.fillStyle !== `solid` && s.fillStyle !== `dots`);
     // The imperfection of the fill, apart from the one of the line: a solid fill is coloured with strokes, the other patterns are drawn less regularly.
     this.slider(fillSec, t(`Imperfection du remplissage`), t(`Imperfection du remplissage : un remplissage uni est plein de 0 à 3, puis de plus en plus de blanc apparaît entre les traits`), 0, MAX_ROUGHNESS * 10, 1, (s) => Math.round(s.fillRoughness * 10), (v) => ({ fillRoughness: v / 10 }), (s) => s.fill !== null);
 

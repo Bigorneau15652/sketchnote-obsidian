@@ -4,13 +4,15 @@ import { iconData } from "./icon-registry";
 import getStroke from "perfect-freehand";
 import { RoughGenerator } from "roughjs/bin/generator";
 import { drawnPoints } from "./curves";
-import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, FillStyle, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
+import { ArrowElement, Border, MAX_ROUGHNESS, DiamondElement, EllipseElement, FreedrawElement, HeadLook, headOf, IconElement, isClosedLine, LineElement, LineStyle, FillStyle, NEW_FILL_ANGLE, Point, RectElement, StrokedElement, TriangleElement } from "./elements";
 import { arrowHeadShapes, HeadShape } from "./linear";
 import { brushMake as makeBrush, paramsFromFields, paramsOf } from "./brushes";
 import { formPath } from "./shape-forms";
 import { isClosedStroke, tidyStroke } from "./tidy";
 import { absolutePoints, smoothPath } from "./shape-poly";
-import { closedPath, handFill, HAND_SCALE, wobbleOutline } from "./hand-fill";
+import { closedPath, handFill, handRings, HAND_SCALE, wobbleOutline } from "./hand-fill";
+import type { HandStroke } from "./hand-fill";
+import { DEFAULT_SOLID_COLOR, ROUND_SOLIDS, solidGeometry } from "./solids";
 import { colouringPieces, flattenPath } from "./colouring";
 import type { ColouringLook } from "./colouring";
 
@@ -250,14 +252,14 @@ function exactOutline(el: RectElement | EllipseElement | DiamondElement | Triang
 const handLevel = (roughness: number): number => Math.min(1, Math.max(0, roughness / MAX_ROUGHNESS)) * HAND_SCALE;
 
 // The pieces of the fill of outlines: the strokes of the felt pen that follow them, or the flat colour of a solid fill that is perfect.
-function handFillPieces(rings: Point[][], el: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; roughness?: number; seed?: number }): PathPiece[] {
+function handFillPieces(rings: Point[][], el: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; fillAngle?: number; roughness?: number; seed?: number }): PathPiece[] {
   if (el.fill === undefined) return [];
   const opacity = el.fillOpacity ?? 1;
   // A very small part (the little bubbles of a thought) has no room for strokes: it is filled flat.
   const large = rings.filter((ring) => Math.max(extent(ring, 0), extent(ring, 1)) >= SMALL_RING);
   const small = rings.filter((ring) => !large.includes(ring));
   const flat = (list: Point[][]): PathPiece[] => (list.length === 0 ? [] : [{ d: list.map(closedPath).join(``), stroke: `none`, strokeWidth: 0, fill: el.fill as string, opacity }]);
-  const strokes = handFill(large, el.fillStyle ?? `solid`, handLevel(el.fillRoughness ?? el.roughness ?? 0), el.seed ?? 1, el.fillSpacing ?? 1);
+  const strokes = handFill(large, el.fillStyle ?? `solid`, handLevel(el.fillRoughness ?? el.roughness ?? 0), el.seed ?? 1, el.fillSpacing ?? 1, el.fillAngle);
   if (strokes === null) return flat(rings);
   const stroke = el.fill;
   return [...strokes.map((s) => ({ d: s.d, stroke, strokeWidth: s.width, fill: `none`, opacity: opacity * (s.opacity ?? 1), ...(s.dash === undefined ? {} : { dash: s.dash }) })), ...flat(small)];
@@ -403,7 +405,11 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
   }
   const seed = (opts.seed as number) ?? 1;
   const pieces: PathPiece[] = [];
+  const patterned = el.solid !== undefined && el.fill !== undefined && el.fillStyle !== undefined && el.fillStyle !== `solid`;
+  if (patterned) pieces.push(...hatchedSolid(el, sx, sy, k, seed));
   data.shapes.forEach((shape, i) => {
+    // The faces of a solid that has a pattern are hatched as a whole, above.
+    if (patterned && shape.paint) return;
     const shapeOpts: Record<string, unknown> = { ...base, seed: seed + i };
     let colourFill = false;
     if (shape.paint) {
@@ -434,6 +440,8 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
     }
     // The spacing of the pattern of a pictogram.
     if (colourFill && el.fillSpacing !== undefined && typeof shapeOpts.hachureGap === `number`) shapeOpts.hachureGap = shapeOpts.hachureGap * el.fillSpacing;
+    // The direction of the pattern of a pictogram, when it is set (the engine counts it from the vertical).
+    if (colourFill && !el.solid && el.fillAngle !== undefined) shapeOpts.hachureAngle = el.fillAngle - 90;
     // A shape with no line (a filled shape of a file) has only its fill.
     if (!shape.stroke && !(el.solid && shape.paint)) shapeOpts.stroke = `none`;
     let made: PathPiece[] = [];
@@ -451,6 +459,52 @@ function iconPaths(el: IconElement, opts: Record<string, unknown>): ElementPaths
   });
   const place = `translate(${r2(el.x)} ${r2(el.y)}) scale(${Math.round(sx * 10000) / 10000} ${Math.round(sy * 10000) / 10000}) translate(${-vx} ${-vy})`;
   return { pieces, transform: turned, inner: place };
+}
+
+// The pieces of a hatched solid: white paper, then the strokes, each face or band in its own shade. The surfaces are in the box of the icon; the strokes are made at the size of the page,
+// so that the pen is the one of the other shapes, then brought back into the box. A flat face is hatched at the angle measured on the face from its own horizontal, seen in perspective; a
+// round surface is hatched in rings that follow its curve.
+function hatchedSolid(el: IconElement, sx: number, sy: number, k: number, seed: number): PathPiece[] {
+  if (!el.solid) return [];
+  const data = solidGeometry(el.solid, el.fill ?? DEFAULT_SOLID_COLOR).hatch();
+  const style = el.fillStyle as FillStyle;
+  const level = handLevel(el.fillRoughness ?? el.roughness ?? 0);
+  const spacing = el.fillSpacing ?? 1;
+  const n = (v: number): number => Math.round(v * 1000) / 1000;
+  const sized = (p: Point): Point => [p[0] * sx, p[1] * sy];
+  const out: PathPiece[] = [...data.faces.map((f) => f.d), ...data.paper].map((d) => ({ d, stroke: `none`, strokeWidth: 0, fill: `#ffffff`, opacity: el.fillOpacity ?? 1 }));
+  const draw = (strokes: HandStroke[], paint: string): void => {
+    for (const s of strokes) {
+      out.push({
+        d: s.d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x: string, y: string) => `${n(Number(x) / sx)},${n(Number(y) / sy)}`),
+        stroke: paint,
+        strokeWidth: s.width / k,
+        fill: `none`,
+        opacity: (el.fillOpacity ?? 1) * (s.opacity ?? 1),
+        ...(s.dash === undefined ? {} : { dash: s.dash.split(` `).map((v) => n(Number(v) / k)).join(` `) }),
+      });
+    }
+  };
+  for (const face of data.faces) {
+    const rings = flattenPath(face.d).map((ring) => ring.map(sized));
+    const [ux, uy] = sized([face.axes[0], face.axes[1]]);
+    const [vx, vy] = sized([face.axes[2], face.axes[3]]);
+    // The direction on the page of a line drawn on the face at an angle.
+    const seen = (degrees: number): number => {
+      const a = (degrees * Math.PI) / 180;
+      const angle = (Math.atan2(-(Math.cos(a) * uy + Math.sin(a) * vy), Math.cos(a) * ux + Math.sin(a) * vx) * 180) / Math.PI;
+      return ((angle % 180) + 180) % 180;
+    };
+    // On a round solid the slider inclines the rings, and the flat faces turn with them.
+    const tilt = ROUND_SOLIDS.includes(el.solid.kind) ? el.ringAngle ?? 0 : 0;
+    const angle = (el.fillAngle ?? NEW_FILL_ANGLE) + tilt;
+    const passes: [FillStyle, number][] = style === `grid` ? [[`hachure`, angle], [`hachure`, angle + 90]] : [[style, angle]];
+    passes.forEach(([pen, degrees], i) => draw(handFill(rings, pen, level, seed + i, spacing, seen(degrees)) ?? [], face.paint));
+  }
+  const bands = data.bands.map((b) => ({ ...b, quad: b.quad.map(sized) as typeof b.quad }));
+  const unit = (data.unit[0] * sx + data.unit[1] * sy) / 2;
+  for (const { paint, strokes } of handRings(bands, style, level, seed, spacing, ROUND_SOLIDS.includes(el.solid.kind) ? el.ringAngle ?? 0 : 0, unit)) draw(strokes, paint);
+  return out;
 }
 
 // Computes the paths of an element.

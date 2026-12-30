@@ -21,6 +21,11 @@ export type FillStyle = `solid` | `hachure` | `hachure-wide` | `dots` | `grid`;
 export const MIN_FILL_SPACING = 0.5;
 export const MAX_FILL_SPACING = 2.5;
 
+// The usual direction of the hatching of a shape, in degrees anticlockwise from the horizontal.
+export const USUAL_FILL_ANGLE = 126;
+// The direction of the hatching of a new shape, and of the faces of a solid: the one of technical drawing.
+export const NEW_FILL_ANGLE = 45;
+
 export const FILL_STYLES: FillStyle[] = [`solid`, `hachure`, `hachure-wide`, `dots`, `grid`];
 // The shape at an end of an arrow: nothing, an open arrow head, a filled triangle, a dot, a bar, a diamond or the feathers of the tail of an arrow.
 export type Head = `none` | `arrow` | `triangle` | `dot` | `bar` | `diamond` | `feather`;
@@ -112,6 +117,10 @@ interface Fills {
   fillRoughness?: number;
   // The distance between the strokes of a pattern, as a part of the usual one (1 when absent).
   fillSpacing?: number;
+  // The direction of the hatching in degrees, anticlockwise from the horizontal (the usual direction when absent).
+  fillAngle?: number;
+  // The inclination of the rings of a round solid in degrees, anticlockwise from the horizontal (horizontal when absent).
+  ringAngle?: number;
 }
 
 export interface LineElement extends BaseElement, Strokes, Fills {
@@ -468,8 +477,16 @@ function readGroups(value: unknown): string[] | undefined | null {
 }
 
 // Reads the optional fill fields. Returns null when a field is present and wrong.
-function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number } | null {
-  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number } = {};
+function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; fillAngle?: number; ringAngle?: number } | null {
+  const out: { fill?: string; fillStyle?: FillStyle; fillOpacity?: number; fillRoughness?: number; fillSpacing?: number; fillAngle?: number; ringAngle?: number } = {};
+  if (value.fillAngle !== undefined) {
+    if (typeof value.fillAngle !== `number` || !Number.isFinite(value.fillAngle) || value.fillAngle < 0 || value.fillAngle > 180) return null;
+    out.fillAngle = value.fillAngle;
+  }
+  if (value.ringAngle !== undefined) {
+    if (typeof value.ringAngle !== `number` || !Number.isFinite(value.ringAngle) || value.ringAngle < 0 || value.ringAngle > 180) return null;
+    out.ringAngle = value.ringAngle;
+  }
   if (value.fillSpacing !== undefined) {
     if (typeof value.fillSpacing !== `number` || !Number.isFinite(value.fillSpacing) || value.fillSpacing < MIN_FILL_SPACING || value.fillSpacing > MAX_FILL_SPACING) return null;
     out.fillSpacing = value.fillSpacing;

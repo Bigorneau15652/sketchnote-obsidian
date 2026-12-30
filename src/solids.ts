@@ -3,7 +3,7 @@
 // object of three dimensions: it is turned, seen from above, flattened by a single point of its outline and lit by a light that stays where it is on the page; every face has a shade of the
 // colour that depends on how it faces the light, and the curved surfaces (the sphere, the cylinder, the cone) have a gradient made of narrow bands. The shapes are drawn again each time a
 // choice changes, in a square of 100 by 100 that the element stretches to its box. Pure module: no page, no application.
-import type { IconElement, IconShapeData, Point } from "./elements";
+import type { FillStyle, IconElement, IconShapeData, Point } from "./elements";
 import { t } from "./i18n";
 import { hexToHsl, hslToHex, normalizeHex } from "./hsl";
 
@@ -11,6 +11,11 @@ export const SOLID_KINDS = [`cube`, `parallelepiped`, `pyramid`, `cylinder`, `co
 export type SolidKind = (typeof SOLID_KINDS)[number];
 // The kinds that the menu offers: the cube is not one of them, a parallelepiped drawn with Shift is a cube. It stays readable for the drawings that already hold one.
 export const SOLID_CHOICES: readonly SolidKind[] = SOLID_KINDS.filter((k) => k !== `cube`);
+// The solids that have a round surface, hatched in rings.
+export const ROUND_SOLIDS: readonly SolidKind[] = [`cylinder`, `cone`, `sphere`];
+// The solids whose depth can be changed, and those on which the perspective makes a difference worth a setting (a sphere does not change, a cone hardly).
+export const DEPTH_SOLIDS: readonly SolidKind[] = [`cube`, `parallelepiped`, `pyramid`, `prism`];
+export const hasPerspectiveSetting = (kind: SolidKind): boolean => kind !== `cone` && kind !== `sphere`;
 export const isSolidKind = (v: unknown): v is SolidKind => typeof v === `string` && (SOLID_KINDS as readonly string[]).includes(v);
 
 // What an element keeps of a solid. The colour is the fill of the element.
@@ -24,6 +29,8 @@ export interface SolidData {
   contrast: number;
   // How deep the solid is (35 is as deep as it is wide for a cube), from 10 to 70.
   depth: number;
+  // How strong the perspective is, from 0 (none: parallel edges stay parallel) to 100: the edges that go away from the eye come closer to each other.
+  perspective: number;
   // How the solid is turned: the turn about its vertical axis (a positive angle shows its right side) and the tilt (a positive angle shows its top), in degrees.
   yaw: number;
   pitch: number;
@@ -31,9 +38,9 @@ export interface SolidData {
   warp?: number[];
 }
 
-export const DEFAULT_SOLID: SolidData = { kind: `cube`, light: 135, lightReach: 85, contrast: 60, depth: 35, yaw: 28, pitch: 22 };
+export const DEFAULT_SOLID: SolidData = { kind: `cube`, light: 135, lightReach: 85, contrast: 60, depth: 35, perspective: 50, yaw: 28, pitch: 22 };
 export const DEFAULT_SOLID_COLOR = `#d96b6b`;
-export const SOLID_LIMITS = { light: { min: 0, max: 360 }, lightReach: { min: 0, max: 100 }, contrast: { min: 0, max: 100 }, depth: { min: 2, max: 70 }, yaw: { min: 0, max: 360 }, pitch: { min: -89, max: 89 } };
+export const SOLID_LIMITS = { light: { min: 0, max: 360 }, lightReach: { min: 0, max: 100 }, contrast: { min: 0, max: 100 }, depth: { min: 2, max: 70 }, perspective: { min: 0, max: 100 }, yaw: { min: 0, max: 360 }, pitch: { min: -89, max: 89 } };
 export const WARP_LIMIT = 0.9;
 
 const clampNum = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
@@ -52,8 +59,9 @@ export function readSolid(value: unknown): SolidData | null {
   const depth = num(v.depth, DEFAULT_SOLID.depth, SOLID_LIMITS.depth.min, SOLID_LIMITS.depth.max);
   const yaw = num(v.yaw, DEFAULT_SOLID.yaw, SOLID_LIMITS.yaw.min, SOLID_LIMITS.yaw.max);
   const pitch = num(v.pitch, DEFAULT_SOLID.pitch, SOLID_LIMITS.pitch.min, SOLID_LIMITS.pitch.max);
-  if (light === null || lightReach === null || contrast === null || depth === null || yaw === null || pitch === null) return null;
-  const out: SolidData = { kind: v.kind, light, lightReach, contrast, depth, yaw, pitch };
+  const perspective = num(v.perspective, DEFAULT_SOLID.perspective, SOLID_LIMITS.perspective.min, SOLID_LIMITS.perspective.max);
+  if (perspective === null || light === null || lightReach === null || contrast === null || depth === null || yaw === null || pitch === null) return null;
+  const out: SolidData = { kind: v.kind, light, lightReach, contrast, depth, perspective, yaw, pitch };
   const warp = v.warp;
   if (Array.isArray(warp) && warp.length === 8 && warp.every((n) => typeof n === `number` && Number.isFinite(n))) {
     const list = (warp as number[]).map((n) => r3(clampNum(n, -WARP_LIMIT, WARP_LIMIT)));
@@ -134,7 +142,7 @@ function meshOf(data: SolidData): Mesh | null {
     case `cube`:
       return boxMesh(1, 1, dd, 0);
     case `parallelepiped`:
-      return boxMesh(1.25, 0.85, 0.85 * dd, 0.35);
+      return boxMesh(1.25, 0.75, 0.85 * dd, 0);
     case `pyramid`: {
       // A pyramid on a triangle: three sides and the base.
       const d = dd;
@@ -206,6 +214,12 @@ function turn(p: V3, yaw: number, pitch: number): V3 {
   return [x1, p[1] * Math.cos(b) - z1 * Math.sin(b), p[1] * Math.sin(b) + z1 * Math.cos(b)];
 }
 
+// Where a turned point of the model is on the plane: the farther from the eye (z grows toward it), the closer to the middle.
+function project(v: V3, perspective: number): Point {
+  const k = 1 / (1 - (perspective / 200) * v[2]);
+  return [v[0] * k * SIZE, v[1] * k * SIZE];
+}
+
 // The result of drawing a solid: its shapes in a square of 100 by 100, the extent of the solid before that (points of the page for a size of 100) and where the points of the model go.
 export interface SolidGeometry {
   shapes: IconShapeData[];
@@ -224,6 +238,29 @@ export interface SolidGeometry {
   depthAt: V3 | null;
   // Where a corner of the unpulled size is once pulled (0 top left, 1 top right, 2 bottom right, 3 bottom left).
   cornerAt: (i: number) => Point;
+  // The surfaces to hatch, in the square of 100 by 100 of the shapes.
+  hatch: () => HatchData;
+}
+
+// What the hatching of a solid needs. A flat face has its outline and the two directions seen on the page: its own horizontal and its own upward direction (the angle of the hatching
+// is measured on the face, then seen in perspective). A round surface is cut into small bands: each one is a piece of the surface between two heights (from 0 at the top to 1 at the
+// bottom), given by its corners (top left, top right, bottom right, bottom left), and the hatching goes round it in rings.
+export interface HatchData {
+  faces: { d: string; paint: string; axes: [number, number, number, number] }[];
+  // Each corner of a band has its place on the page (`quad`) and its place across and down the solid in the model (`at`), where the rings are counted.
+  bands: { quad: [Point, Point, Point, Point]; at: [Point, Point, Point, Point]; paint: string }[];
+  // The size in the square of one unit of the model, across and down.
+  unit: [number, number];
+  // The white paper under the rings.
+  paper: string[];
+}
+
+// The horizontal and the upward direction of a flat face, from its outward normal in the model (y is downward there). On a top or a bottom face, the horizontal is the one of the front.
+function faceAxes(n: V3): [V3, V3] {
+  const up: V3 = [0, -1, 0];
+  if (Math.abs(n[1]) > 0.999) return [[1, 0, 0], [0, 0, n[1] < 0 ? -1 : 1]];
+  const u = norm(cross(n, up));
+  return [u, norm(sub(up, [n[0] * dot(up, n), n[1] * dot(up, n), n[2] * dot(up, n)]))];
 }
 
 interface Prim {
@@ -273,10 +310,17 @@ export function solidGeometry(data: SolidData, color: string): SolidGeometry {
   let centre: V3 = [0, 0, 0];
   let front: V3 = [0, 0, 0.5];
   let depthAt: V3 | null = null;
+  // The surfaces to hatch, before they are put in the square.
+  const flats: { pts: Point[]; paint: string; centre: Point; u: Point; v: Point }[] = [];
+  const bands: { quad: Point[]; at: Point[]; paint: string }[] = [];
+  const paper: Point[][] = [];
   const mesh = meshOf(data);
   if (mesh) {
     const rotated = mesh.verts.map((v) => turn(v, data.yaw, data.pitch));
-    const flat = rotated.map((v): Point => [v[0] * SIZE, v[1] * SIZE]);
+    const flat = rotated.map((v) => project(v, data.perspective));
+    // Across and down the solid, turned about its vertical axis but not tilted: the rings of the round surfaces are counted there.
+    const upright = mesh.verts.map((v) => turn(v, data.yaw, 0));
+    const across = (i: number): Point => [upright[i][0], upright[i][1]];
     points = flat;
     const mid: V3 = [0, 0, 0];
     const faces = mesh.faces.map((f) => {
@@ -284,9 +328,36 @@ export function solidGeometry(data: SolidData, color: string): SolidGeometry {
       const centroid: V3 = f.idx.reduce<V3>((s, i) => [s[0] + rotated[i][0] / f.idx.length, s[1] + rotated[i][1] / f.idx.length, s[2] + rotated[i][2] / f.idx.length], [0, 0, 0]);
       // The normal points out of the solid, which is around the origin.
       if (dot(n, sub(centroid, mid)) < 0) n = [-n[0], -n[1], -n[2]];
-      return { ...f, n, seen: n[2] > 0.02 };
+      // Seen when it faces the eye, which is at a distance when there is a perspective.
+      return { ...f, n, seen: n[2] - (data.perspective / 200) * dot(n, centroid) > 0.02 };
     });
     for (const f of faces) if (f.seen) prims.push({ pts: f.idx.map((i) => flat[i]), paint: shade(color, lambert(f.n, light), data.contrast), closed: true });
+    for (const f of faces) {
+      if (!f.seen) continue;
+      const pts = f.idx.map((i) => flat[i]);
+      const paint = shade(color, lambert(f.n, light), data.contrast);
+      if (data.kind === `cylinder` && f.group === 2) {
+        bands.push({ quad: pts, at: f.idx.map(across), paint });
+        paper.push(pts);
+      } else if (data.kind === `cone` && f.group === 1) {
+        // A side of the cone: the two corners of the top are its point.
+        bands.push({ quad: [pts[0], pts[0], pts[2], pts[1]], at: [f.idx[0], f.idx[0], f.idx[2], f.idx[1]].map(across), paint });
+        paper.push(pts);
+      } else {
+        const corners = f.idx.map((i) => mesh.verts[i]);
+        let n = norm(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])));
+        const middle = corners.reduce<V3>((s, c) => [s[0] + c[0] / corners.length, s[1] + c[1] / corners.length, s[2] + c[2] / corners.length], [0, 0, 0]);
+        if (dot(n, middle) < 0) n = [-n[0], -n[1], -n[2]];
+        const [u, v] = faceAxes(n);
+        const middle3 = f.idx.reduce<V3>((sum, i) => [sum[0] + rotated[i][0] / f.idx.length, sum[1] + rotated[i][1] / f.idx.length, sum[2] + rotated[i][2] / f.idx.length], [0, 0, 0]);
+        const centre = project(middle3, data.perspective);
+        const towards = (axis: V3): Point => {
+          const way = turn(axis, data.yaw, data.pitch);
+          return project([middle3[0] + way[0] * 0.1, middle3[1] + way[1] * 0.1, middle3[2] + way[2] * 0.1], data.perspective);
+        };
+        flats.push({ pts, paint, centre, u: towards(u), v: towards(v) });
+      }
+    }
     // The edges: those of the faces that are seen, but not the ones between two faces of one curved surface.
     const edgeFaces = new Map<string, number[]>();
     faces.forEach((f, k) => f.idx.forEach((a, i) => {
@@ -304,10 +375,7 @@ export function solidGeometry(data: SolidData, color: string): SolidGeometry {
       drawn.push([a, b]);
     }
     for (const c of chains(drawn)) prims.push({ pts: c.ids.map((i) => flat[i]), stroke: true, closed: c.closed });
-    at = (p) => {
-      const v = turn(p, data.yaw, data.pitch);
-      return [v[0] * SIZE, v[1] * SIZE];
-    };
+    at = (p) => project(turn(p, data.yaw, data.pitch), data.perspective);
     front = mesh.front;
     depthAt = mesh.depthAt;
   } else {
@@ -324,6 +392,23 @@ export function solidGeometry(data: SolidData, color: string): SolidGeometry {
     }
     const outline = circle(0, 0, R);
     prims.push({ pts: outline, stroke: true, closed: true });
+    // The rings of a sphere go round it like the parallels of a globe, seen a little from above (or from below).
+    paper.push(outline);
+    const [rows, columns] = [18, 48];
+    const onGlobe = (row: number, column: number): V3 => {
+      const lat = Math.PI / 2 - (Math.PI * row) / rows;
+      const lon = (2 * Math.PI * column) / columns;
+      return [Math.cos(lat) * Math.sin(lon), -Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+    };
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const upright = [onGlobe(row, column), onGlobe(row, column + 1), onGlobe(row + 1, column + 1), onGlobe(row + 1, column)];
+        const corners = upright.map((c) => turn(c, 0, data.pitch));
+        const n = norm(corners.reduce<V3>((s, c) => [s[0] + c[0] / 4, s[1] + c[1] / 4, s[2] + c[2] / 4], [0, 0, 0]));
+        if (n[2] <= 0) continue;
+        bands.push({ quad: corners.map((c): Point => [c[0] * R, c[1] * R]), at: upright.map((c): Point => [c[0] / 2, c[1] / 2]), paint: shade(color, lambert(n, light), data.contrast) });
+      }
+    }
     points = outline;
     at = (p) => [p[0] * SIZE, p[1] * SIZE];
   }
@@ -361,7 +446,16 @@ export function solidGeometry(data: SolidData, color: string): SolidGeometry {
     const d = pathOf(pr.pts.map(put), pr.closed === true);
     return pr.paint !== undefined ? { d, fill: true, stroke: false, closed: true, paint: pr.paint } : { d, fill: false, stroke: true, closed: pr.closed === true };
   });
-  return { shapes, x0, y0, w, h, base, at: (p) => bend(at(p)), centre, front, depthAt, cornerAt };
+  const hatch = (): HatchData => ({
+    faces: flats.map((f) => {
+      const [c, u, v] = [put(f.centre), put(f.u), put(f.v)];
+      return { d: pathOf(f.pts.map(put), true), paint: f.paint, axes: [u[0] - c[0], u[1] - c[1], v[0] - c[0], v[1] - c[1]] };
+    }),
+    bands: bands.map((b) => ({ quad: b.quad.map(put) as [Point, Point, Point, Point], at: b.at as [Point, Point, Point, Point], paint: b.paint })),
+    unit: [(SIZE * 100) / w, (SIZE * 100) / h],
+    paper: paper.map((pts) => pathOf(pts.map(put), true)),
+  });
+  return { shapes, x0, y0, w, h, base, at: (p) => bend(at(p)), centre, front, depthAt, cornerAt, hatch };
 }
 
 // Returns the shapes of a solid in a square of 100 by 100, with the colour given.
@@ -380,7 +474,7 @@ export const SOLID_VB: [number, number, number, number] = [0, 0, 100, 100];
 
 
 // Builds the element that a drag with the solid tool makes.
-export function solidElement(data: SolidData, box: { x: number; y: number; w: number; h: number }, color: string | null, ink: { stroke: string; strokeWidth: number; roughness: number; fillRoughness?: number; seed: number }, elementId: string): IconElement {
+export function solidElement(data: SolidData, box: { x: number; y: number; w: number; h: number }, color: string | null, ink: { stroke: string; strokeWidth: number; roughness: number; fillRoughness?: number; fillStyle?: FillStyle; fillSpacing?: number; fillAngle?: number; ringAngle?: number; seed: number }, elementId: string): IconElement {
   const fill = color && normalizeHex(color) ? color : DEFAULT_SOLID_COLOR;
   const clean = cleanSolid(data);
   return {
@@ -395,7 +489,10 @@ export function solidElement(data: SolidData, box: { x: number; y: number; w: nu
     shapes: solidShapes(clean, fill),
     solid: clean,
     fill,
-    fillStyle: `solid`,
+    fillStyle: ink.fillStyle ?? `solid`,
+    ...(ink.fillSpacing !== undefined && ink.fillSpacing !== 1 ? { fillSpacing: ink.fillSpacing } : {}),
+    ...(ink.fillAngle !== undefined ? { fillAngle: ink.fillAngle } : {}),
+    ...(ink.ringAngle !== undefined && ink.ringAngle !== 0 ? { ringAngle: ink.ringAngle } : {}),
     stroke: ink.stroke,
     strokeWidth: ink.strokeWidth,
     roughness: ink.roughness,
@@ -408,7 +505,7 @@ export function solidElement(data: SolidData, box: { x: number; y: number; w: nu
 export function withSolid(el: IconElement, data: SolidData, color?: string): IconElement {
   const clean = cleanSolid(data);
   const fill = color && normalizeHex(color) ? color : el.fill && normalizeHex(el.fill) ? el.fill : DEFAULT_SOLID_COLOR;
-  return { ...el, solid: clean, name: solidName(clean.kind), vb: [...SOLID_VB], shapes: solidShapes(clean, fill), fill, fillStyle: `solid` };
+  return { ...el, solid: clean, name: solidName(clean.kind), vb: [...SOLID_VB], shapes: solidShapes(clean, fill), fill, fillStyle: el.fillStyle ?? `solid` };
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------ names

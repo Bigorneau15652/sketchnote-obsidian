@@ -84,7 +84,7 @@ function reanchor(el: SolidElement, data: SolidData, anchor: (g: SolidGeometry, 
 // Returns a solid with a choice of its view changed (the turn, the tilt or the depth), its size on the page kept; the middle of the solid, or of its front face for the depth, stays in place.
 export function changeSolidView(el: SolidElement, partial: Partial<SolidData>): SolidElement {
   const next = { ...el.solid, ...partial };
-  const byDepth = partial.depth !== undefined && partial.yaw === undefined && partial.pitch === undefined;
+  const byDepth = (partial.depth !== undefined || partial.perspective !== undefined) && partial.yaw === undefined && partial.pitch === undefined;
   return reanchor(el, next, (g) => g.at(byDepth ? g.front : g.centre));
 }
 

@@ -209,7 +209,7 @@ function dots(rings: Point[][], pen: { gap: number; width: number }, j: number, 
 
 // Returns the strokes that fill the outlines with a kind of fill at a level (0 to 50), or null for a solid fill that is a flat colour. Several outlines (a shape with a hole) are filled by
 // the even-odd rule.
-export function handFill(rings: Point[][], style: FillStyle, level: number, seed: number, spacing = 1): HandStroke[] | null {
+export function handFill(rings: Point[][], style: FillStyle, level: number, seed: number, spacing = 1, degrees?: number): HandStroke[] | null {
   const shapes = rings.filter((ring) => ring.length >= 3);
   if (shapes.length === 0) return [];
   const value = Math.min(HAND_SCALE, Math.max(0, level));
@@ -224,7 +224,78 @@ export function handFill(rings: Point[][], style: FillStyle, level: number, seed
     // The strokes of a solid fill are farther apart for a strong level, so that white shows between them.
     return felt(shapes, { gap: pen.gap + Math.max(0, j - 0.45) * 6, width: pen.width }, angle, j, salt, pen.width * 0.65);
   };
-  const strokes = draw(pen.angle, seed);
-  if (style === `grid`) strokes.push(...draw(pen.angle - Math.PI / 2, seed + 1));
+  // The angle of a hatching is counted anticlockwise, and the page turns clockwise.
+  const angle = degrees === undefined || style === `solid` ? pen.angle : Math.PI - (degrees * Math.PI) / 180;
+  const strokes = draw(angle, seed);
+  if (style === `grid`) strokes.push(...draw(angle - Math.PI / 2, seed + 1));
   return strokes;
+}
+
+// A piece of a round surface to hatch in rings: its corners on the page and, for each, its place across and down the solid (in units of the model), with its colour.
+export interface RingBand {
+  quad: [Point, Point, Point, Point];
+  at: [Point, Point, Point, Point];
+  paint: string;
+}
+
+// Returns the strokes that go round a surface cut into bands, ready for each colour: the pen, the spacing and the unsteadiness are those of the flat shapes. The rings are the cuts of the
+// surface by planes, horizontal at 0 degrees and inclined by `degrees` (anticlockwise). `unit` is the size on the page of one unit of the model. Two bands that touch get the same ends,
+// so that a ring goes on from one to the next.
+export function handRings(bands: RingBand[], style: FillStyle, level: number, seed: number, spacing = 1, degrees = 0, unit = 100): { paint: string; strokes: HandStroke[] }[] {
+  const pen = PENS[style] ?? PENS.hachure;
+  const j = Math.min(1, Math.max(0, level / HAND_SCALE));
+  const between = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const out = new Map<string, string[]>();
+  const layers = pen.pencil === true ? [-1.6, 0, 1.6] : [0];
+  const add = (paint: string, layer: number, d: string): void => {
+    const list = out.get(paint) ?? layers.map(() => ``);
+    list[layer] += d;
+    out.set(paint, list);
+  };
+  const pass = (angle: number, own: number): void => {
+    const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    const depth = (p: Point): number => p[1] * cos + p[0] * sin;
+    const all = bands.flatMap((b) => b.at.map(depth));
+    if (all.length === 0) return;
+    const low = Math.min(...all);
+    const span = Math.max(...all) - low;
+    const rings = Math.min(600, Math.max(2, Math.round((span * unit * (style === `solid` ? 1 : 1.15)) / (pen.gap * spacing))));
+    for (let ring = 0; ring < rings; ring++) {
+      const r = random((own + 11) * 7919 + ring);
+      const level0 = low + ((ring + 0.5 + (r() - 0.5) * 1.1 * j) / rings) * span;
+      // The trembling of an end depends only on the ring and on the place, not on the band.
+      const tremble = (p: Point): Point => {
+        const by = (random((own + 3) * 31 + ring * 977 + Math.round(p[0]) * 7 + Math.round(p[1]) * 13)() - 0.5) * 3.5 * j;
+        return [p[0] + sin * by, p[1] + cos * by];
+      };
+      for (const band of bands) {
+        const cuts: Point[] = [];
+        for (let i = 0; i < 4; i++) {
+          const [a, b] = [depth(band.at[i]), depth(band.at[(i + 1) % 4])];
+          if (a <= level0 !== b <= level0) cuts.push(between(band.quad[i], band.quad[(i + 1) % 4], (level0 - a) / (b - a)));
+        }
+        for (let i = 0; i + 1 < cuts.length; i += 2) {
+          const [a, b] = [tremble(cuts[i]), tremble(cuts[i + 1])];
+          if (style !== `dots`) {
+            layers.forEach((offset, n) => add(band.paint, n, `M${r1(a[0] + sin * offset)},${r1(a[1] + cos * offset)}L${r1(b[0] + sin * offset)},${r1(b[1] + cos * offset)}`));
+            continue;
+          }
+          // The dots sit at fixed places along the ring.
+          const along = (p: Point): number => p[0] * cos - p[1] * sin;
+          const [first, last] = along(a) <= along(b) ? [a, b] : [b, a];
+          for (let x = Math.ceil(along(first) / pen.gap) * pen.gap; x < along(last); x += pen.gap) {
+            const p = between(first, last, (x - along(first)) / Math.max(1e-6, along(last) - along(first)));
+            add(band.paint, 0, `M${r1(p[0])},${r1(p[1])}L${r1(p[0] + 0.1)},${r1(p[1])}`);
+          }
+        }
+      }
+    }
+  };
+  pass(degrees, seed);
+  // The squared pattern has a second set of rings across the first.
+  if (style === `grid`) pass(degrees + 90, seed + 1);
+  return Array.from(out, ([paint, list]) => ({
+    paint,
+    strokes: list.map((d, n): HandStroke => (pen.pencil === true ? { d, width: r1(pen.width * (1 + n * 0.3)), opacity: 0.6 - n * 0.1 } : { d, width: pen.width })).filter((s) => s.d !== ``),
+  }));
 }
