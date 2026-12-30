@@ -19,6 +19,8 @@ export interface ExportHost {
   // Draws what is exported (null when there is nothing).
   // True when everything can be framed on what is drawn instead of the whole surface.
   canCrop: boolean;
+  // True when everything is always framed on what is drawn (a page without limits).
+  framed: boolean;
   build(scope: ExportScope, background: ExportBackground, color: string, crop: boolean): ExportSource | null;
   services: ExportServices;
 }
@@ -82,7 +84,7 @@ export class ExportModal extends Modal {
 
   // Draws what is exported with the background and the colours chosen.
   private source(): ExportSource | null {
-    const source = this.host.build(this.part, this.effectiveBackground(), this.color, this.host.canCrop && this.crop && this.part === `all`);
+    const source = this.host.build(this.part, this.effectiveBackground(), this.color, this.host.canCrop && (this.crop || this.host.framed) && this.part === `all`);
     if (source) applyTone(source.svg, this.tone);
     return source;
   }
@@ -148,7 +150,7 @@ export class ExportModal extends Modal {
       row.createEl(`label`, { text: t(`Fond transparent`), attr: { for: `sketchnote-export-transparent` } });
       box.addEventListener(`change`, () => this.set(() => (this.transparent = box.checked)));
     }
-    if (this.host.canCrop && this.part === `all`) {
+    if (this.host.canCrop && !this.host.framed && this.part === `all`) {
       const row = this.form.createDiv({ cls: `sketchnote-export-check` });
       const box = row.createEl(`input`, { attr: { type: `checkbox`, id: `sketchnote-export-crop` } });
       box.checked = this.crop;

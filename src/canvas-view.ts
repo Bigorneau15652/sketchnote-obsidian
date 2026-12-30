@@ -145,6 +145,20 @@ export abstract class CanvasView<D> extends TextFileView {
   protected abstract emptyDoc(): D;
   // Size of the surface in page units.
   protected abstract surfaceSize(): { w: number; h: number };
+  // Where the surface starts, in page units: the origin, except on a page without limits.
+  protected surfaceOrigin(): Point {
+    return [0, 0];
+  }
+  // Called before the surface is drawn again, and after a change to tell whether it has to be.
+  protected prepareSurface(): void {}
+  protected surfaceTooSmall(): boolean {
+    return false;
+  }
+  // The boxes of the surface that moved elements snap to.
+  protected snapSurface(): Box[] {
+    const size = this.surfaceSize();
+    return [{ x: 0, y: 0, w: size.w, h: size.h }];
+  }
   // The part of the surface that "fit" brings into view.
   protected abstract fitBox(): Box;
   // Draws the surface (background and groups) at a zoom.
@@ -646,10 +660,16 @@ export abstract class CanvasView<D> extends TextFileView {
         hasSelection: selected,
         hasContent: this.exportBoxAll() !== null,
         canCrop: this.cropSurface() !== null,
+        framed: this.alwaysFramed(),
         build: (scope, background, color, crop) => this.buildExport(scope, background, color, crop),
         services: this.exportServices(),
       },
     ).open();
+  }
+
+  // True when an export of everything is always framed on what is drawn.
+  protected alwaysFramed(): boolean {
+    return false;
   }
 
   // The colour of the surface when an export of everything can be framed on what is drawn instead of the whole surface, null when it cannot.
@@ -662,6 +682,8 @@ export abstract class CanvasView<D> extends TextFileView {
     const list = scope === `selection` ? this.selectedElements() : this.elementsOf(this.doc);
     // With `crop`, everything is framed on what is drawn, with the same margin as a selection.
     const box = scope === `selection` || crop ? elementsBox(list) : this.exportBoxAll();
+    // A surface without limits is always framed on what is drawn.
+    const framed = crop || (scope === `all` && this.alwaysFramed());
     if (!box || list.length === 0 && scope === `selection`) return null;
     const rendered = this.renderSurface(1);
     const svg = rendered.svg;
@@ -676,7 +698,7 @@ export abstract class CanvasView<D> extends TextFileView {
     this.drawExport(list, rendered.content);
     // The margin of a framed export can go beyond the surface: its colour is laid under it.
     const surface = this.cropSurface();
-    if (crop && background === `page` && surface !== null) svg.insertBefore(svgEl(`rect`, { x: box.x - 2, y: box.y - 2, width: box.w + 4, height: box.h + 4, fill: surface }), svg.firstChild);
+    if (framed && background === `page` && surface !== null) svg.insertBefore(svgEl(`rect`, { x: box.x - 2, y: box.y - 2, width: box.w + 4, height: box.h + 4, fill: surface }), svg.firstChild);
     return { svg, box };
   }
 
@@ -691,6 +713,8 @@ export abstract class CanvasView<D> extends TextFileView {
 
   protected renderAll(): void {
     const scroller = this.ensureFrame();
+    const before = this.svg ? { origin: this.surfaceOrigin(), left: scroller.scrollLeft, top: scroller.scrollTop } : null;
+    this.prepareSurface();
     this.svg?.remove();
     scroller.querySelector(`.sketchnote-error`)?.remove();
     this.svg = null;
@@ -712,6 +736,12 @@ export abstract class CanvasView<D> extends TextFileView {
     this.renderUi();
     this.updateBar();
     if (this.fitted) this.centerOnFit();
+    else if (before) {
+      // What was in the window stays there, even when the surface now starts elsewhere.
+      const [ox, oy] = this.surfaceOrigin();
+      scroller.scrollLeft = before.left + (before.origin[0] - ox) * this.zoom;
+      scroller.scrollTop = before.top + (before.origin[1] - oy) * this.zoom;
+    }
   }
 
   // Draws the elements again, without touching the surface.
@@ -758,6 +788,8 @@ export abstract class CanvasView<D> extends TextFileView {
       zoom: this.zoom,
       pageWidth: size.w,
       pageHeight: size.h,
+      originX: this.surfaceOrigin()[0],
+      originY: this.surfaceOrigin()[1],
       marquee: this.marquee,
       guideX: this.guideX,
       guideY: this.guideY,
@@ -780,7 +812,10 @@ export abstract class CanvasView<D> extends TextFileView {
     const ids = new Set(this.elementsOf(this.doc).map((e) => e.id));
     for (const id of [...this.selected]) if (!ids.has(id)) this.selected.delete(id);
     if (surfaceChanged) this.renderAll();
-    else {
+    else if (this.surfaceTooSmall()) {
+      this.fitted = false;
+      this.renderAll();
+    } else {
       this.renderContent();
       this.renderUi();
       this.updateBar();
@@ -1103,7 +1138,8 @@ export abstract class CanvasView<D> extends TextFileView {
   // Returns the position of a pointer event on the surface, in page units.
   protected pagePoint(e: MouseEvent | WheelEvent): Point {
     const r = this.svg ? this.svg.getBoundingClientRect() : { left: 0, top: 0 };
-    return [(e.clientX - r.left) / this.zoom, (e.clientY - r.top) / this.zoom];
+    const [ox, oy] = this.surfaceOrigin();
+    return [(e.clientX - r.left) / this.zoom + ox, (e.clientY - r.top) / this.zoom + oy];
   }
 
   // Returns the distance in pixels between the first two pointers that touch the surface.
@@ -1736,9 +1772,8 @@ export abstract class CanvasView<D> extends TextFileView {
       // The boxes of the other elements do not change during the gesture: they are measured once.
       if (this.snapCache === null || this.snapCache.doc !== this.baseDoc || this.snapCache.ids !== g.ids) this.snapCache = { doc: this.baseDoc, ids: g.ids, boxes: base.filter((el) => !g.ids.has(el.id)).map(elementBounds) };
       const others = this.snapCache.boxes;
-      const size = this.surfaceSize();
       const moving: Box = { x: g.box.x + dx, y: g.box.y + dy, w: g.box.w, h: g.box.h };
-      const snap = snapBox(moving, [...others, ...this.extraSnapTargets(), { x: 0, y: 0, w: size.w, h: size.h }], 6 / this.zoom);
+      const snap = snapBox(moving, [...others, ...this.extraSnapTargets(), ...this.snapSurface()], 6 / this.zoom);
       dx += snap.dx;
       dy += snap.dy;
       this.guideX = snap.guideX;
@@ -1894,8 +1929,9 @@ export abstract class CanvasView<D> extends TextFileView {
     const vr = svg.getBoundingClientRect();
     const left = vr.left - sr.left + s.scrollLeft;
     const top = vr.top - sr.top + s.scrollTop;
-    s.scrollLeft = left + (b.x + b.w / 2) * this.zoom - s.clientWidth / 2;
-    s.scrollTop = top + (b.y + b.h / 2) * this.zoom - s.clientHeight / 2;
+    const [ox, oy] = this.surfaceOrigin();
+    s.scrollLeft = left + (b.x - ox + b.w / 2) * this.zoom - s.clientWidth / 2;
+    s.scrollTop = top + (b.y - oy + b.h / 2) * this.zoom - s.clientHeight / 2;
   }
 
   // Sets a zoom chosen by the user, keeping the centre of the window on the same point.

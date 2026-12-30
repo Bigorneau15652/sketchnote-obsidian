@@ -3,11 +3,11 @@
 import { defaultPaletteFor, isPalette } from "./color";
 import { isSafeColor, MAX_PAGE_SIZE, MIN_PAGE_SIZE, Orientation, PageSettings, Pattern } from "./file-format";
 
-export type PresetId = `a5` | `a4` | `a3` | `wide` | `square` | `custom`;
-export const PRESET_IDS: PresetId[] = [`a5`, `a4`, `a3`, `wide`, `square`, `custom`];
+export type PresetId = `a5` | `a4` | `a3` | `wide` | `square` | `custom` | `unlimited`;
+export const PRESET_IDS: PresetId[] = [`a5`, `a4`, `a3`, `wide`, `square`, `custom`, `unlimited`];
 
 // Size in pixels (96 per inch) of each format, in portrait orientation.
-const PORTRAIT_SIZES: Record<Exclude<PresetId, `custom`>, [number, number]> = {
+const PORTRAIT_SIZES: Record<Exclude<PresetId, `custom` | `unlimited`>, [number, number]> = {
   a5: [559, 794],
   a4: [794, 1123],
   a3: [1123, 1587],
@@ -39,15 +39,16 @@ export function clampSize(value: number): number {
 
 // Returns the width and height of a format in an orientation. The custom format has no fixed size: it returns null.
 export function presetSize(id: PresetId, orientation: Orientation): [number, number] | null {
-  if (id === `custom`) return null;
+  if (id === `custom` || id === `unlimited`) return null;
   const [w, h] = PORTRAIT_SIZES[id];
   return orientation === `landscape` && w !== h ? [h, w] : [w, h];
 }
 
 // Finds the format that matches the size of a page, in either orientation. A size that matches none is custom.
 export function detectPreset(page: PageSettings): PresetId {
+  if (page.unlimited === true) return `unlimited`;
   for (const id of PRESET_IDS) {
-    if (id === `custom`) continue;
+    if (id === `custom` || id === `unlimited`) continue;
     const [w, h] = PORTRAIT_SIZES[id];
     if ((page.width === w && page.height === h) || (page.width === h && page.height === w)) return id;
   }
@@ -56,8 +57,11 @@ export function detectPreset(page: PageSettings): PresetId {
 
 // Applies a format, keeping the current orientation. Choosing custom changes nothing.
 export function changePreset(page: PageSettings, id: PresetId): PageSettings {
+  if (id === `unlimited`) return page.unlimited === true ? page : { ...page, unlimited: true };
+  const limited: PageSettings = { ...page };
+  delete limited.unlimited;
   const size = presetSize(id, page.orientation);
-  return size === null ? page : { ...page, width: size[0], height: size[1] };
+  return size === null ? limited : { ...limited, width: size[0], height: size[1] };
 }
 
 // Changes the orientation and swaps width and height when needed.

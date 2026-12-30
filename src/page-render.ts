@@ -23,11 +23,12 @@ function drawShape(shape: TileShape, parent: Element, prefix: string): void {
 }
 
 // Builds the SVG of a page at a given zoom: the page colour, the repeating tile of its style, an empty group for the elements and the editor overlay.
-export function renderPage(page: PageSettings, zoom: number): RenderedPage {
-  const { width, height } = page;
+// `area` is the part of the plane that the surface shows: the page, or the larger canvas of a page without limits.
+export function renderPage(page: PageSettings, zoom: number, area: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: page.width, h: page.height }): RenderedPage {
   const spec = backgroundSpec(page);
-  const svg = svgEl(`svg`, { class: `sketchnote-page`, width: width * zoom, height: height * zoom, viewBox: `0 0 ${width} ${height}` });
-  svgEl(`rect`, { x: 0, y: 0, width, height, fill: spec.fill }, svg);
+  const cover = { x: area.x, y: area.y, width: area.w, height: area.h };
+  const svg = svgEl(`svg`, { class: `sketchnote-page`, width: area.w * zoom, height: area.h * zoom, viewBox: `${area.x} ${area.y} ${area.w} ${area.h}` });
+  svgEl(`rect`, { ...cover, fill: spec.fill }, svg);
   counter += 1;
   const prefix = `sketchnote-${counter}`;
   const defs = svgEl(`defs`, {}, svg);
@@ -39,9 +40,10 @@ export function renderPage(page: PageSettings, zoom: number): RenderedPage {
     const id = `${prefix}-tile`;
     const tile = svgEl(`pattern`, { id, width: spec.tile, height: spec.tile, patternUnits: `userSpaceOnUse` }, defs);
     for (const shape of spec.shapes) drawShape(shape, tile, prefix);
-    svgEl(`rect`, { x: 0, y: 0, width, height, fill: `url(#${id})` }, svg);
+    svgEl(`rect`, { ...cover, fill: `url(#${id})` }, svg);
   }
-  for (const shape of spec.overlay) drawShape(shape, svg, prefix);
+  // The wipe marks and the darker border belong to a sheet: a page without limits has none.
+  if (page.unlimited !== true) for (const shape of spec.overlay) drawShape(shape, svg, prefix);
   const content = svgEl(`g`, { class: `sketchnote-content` }, svg);
   const ui = svgEl(`g`, { class: `sketchnote-ui`, "pointer-events": `none` }, svg);
   return { svg, content, ui };

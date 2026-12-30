@@ -61,7 +61,8 @@ export function followZones(own: SketchElement[], oldLayout: LayoutSettings | nu
 // Every other element is kept as it is.
 export function applySettings(doc: SketchnoteDoc, page: PageSettings, wanted: LayoutSettings | null): SketchnoteDoc {
   // The numbers of the structure are whole and inside their limits, whatever the settings that are given (a title that is not said to be left out is there).
-  const layout = wanted === null ? null : normalizeLayout(wanted);
+  // A page without limits has no structure.
+  const layout = wanted === null || page.unlimited === true ? null : normalizeLayout(wanted);
   const own = doc.elements.filter((e) => e.group !== `structure`);
   const oldSlots = doc.layout === null ? [] : buildStructure(doc.layout, doc.page).slots;
   // What is drawn in a zone follows its zone; the frames of drawing notes that a page of an earlier version may still hold follow their zones too.

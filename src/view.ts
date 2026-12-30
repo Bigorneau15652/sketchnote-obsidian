@@ -15,6 +15,8 @@ import { t } from "./i18n";
 import { buildStructure, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
 import { ZoneEditor } from "./zone-editor";
 import { PageModal } from "./page-modal";
+import { elementsBox } from "./export-plan";
+import { canvasAround, canvasHolds, homeView } from "./unlimited";
 import { slotStyle } from "./page-background";
 import { renderPage, RenderedPage } from "./page-render";
 import type { ExportServices } from "./export-service";
@@ -98,7 +100,8 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     try {
       const file = this.file;
       if (!this.api.settings().writeBesideImage || file === null || this.error !== null) return;
-      const source = this.buildExport(`all`, `white`, `#ffffff`, true);
+      // On a page without limits the paper is part of the picture (a light line on a slate must stay visible).
+      const source = this.buildExport(`all`, this.unlimited ? `page` : `white`, `#ffffff`, true);
       if (source === null) return;
       const done = await finishSvg(source, 1, this.api.exports);
       if (done.text === this.besideLast) return;
@@ -174,14 +177,50 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     return createEmptyDoc();
   }
 
+  // The canvas of a page without limits: it holds what is drawn with a wide free margin, and only grows while the page is open.
+  private canvas: Box | null = null;
+  private canvasFor = ``;
+
+  private get unlimited(): boolean {
+    return this.doc.page.unlimited === true;
+  }
+
   protected surfaceSize(): { w: number; h: number } {
-    return { w: this.doc.page.width, h: this.doc.page.height };
+    if (!this.unlimited) return { w: this.doc.page.width, h: this.doc.page.height };
+    const c = this.canvasBox();
+    return { w: c.w, h: c.h };
+  }
+
+  protected surfaceOrigin(): [number, number] {
+    if (!this.unlimited) return [0, 0];
+    const c = this.canvasBox();
+    return [c.x, c.y];
+  }
+
+  private canvasBox(): Box {
+    return this.canvas ?? (this.canvas = canvasAround(this.doc.page, elementsBox(this.doc.elements, 0), null));
+  }
+
+  protected prepareSurface(): void {
+    const key = this.file?.path ?? ``;
+    if (!this.unlimited || key !== this.canvasFor) this.canvas = null;
+    this.canvasFor = key;
+    if (this.unlimited) this.canvas = canvasAround(this.doc.page, elementsBox(this.doc.elements, 0), this.canvas);
+  }
+
+  protected surfaceTooSmall(): boolean {
+    return this.unlimited && !canvasHolds(this.canvasBox(), elementsBox(this.doc.elements, 0));
+  }
+
+  protected snapSurface(): Box[] {
+    return this.unlimited ? [] : super.snapSurface();
   }
 
   // The part of the page that fit shows: the whole page, or while a zone is drawn the zone (and what is drawn around it) with a margin.
   protected fitBox(): Box {
     const page: Box = { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
     const index = this.drawZone;
+    if (this.unlimited) return homeView(this.doc.page, elementsBox(this.doc.elements, 0));
     if (index === null || index === FREE_ZONE || this.wholePage) return page;
     const slot = this.slots[index];
     const parts: Box[] = [];
@@ -235,7 +274,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   // Draws the page, and keeps the slots of its structure (the dotted zones) for the overlay, the magnetism and the double click.
   protected renderSurface(zoom: number): RenderedPage {
     this.slots = this.doc.layout ? buildStructure(this.doc.layout, this.doc.page).slots : [];
-    return renderPage(this.doc.page, zoom);
+    return this.unlimited ? renderPage(this.doc.page, zoom, this.canvasBox()) : renderPage(this.doc.page, zoom);
   }
 
   // Draws the elements of the page. In the structure mode: everything, and the dotted outline of the empty zones unless the eye hid them. While a zone is drawn: the rest of the page,
@@ -282,7 +321,12 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   }
 
   protected exportBoxAll(): Box | null {
-    return this.doc.elements.length === 0 ? null : { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
+    if (this.doc.elements.length === 0) return null;
+    return this.unlimited ? elementsBox(this.doc.elements) : { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
+  }
+
+  protected alwaysFramed(): boolean {
+    return this.unlimited;
   }
 
   // The zones are not drawn in an export.

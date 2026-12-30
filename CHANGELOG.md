@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0
+
+English
+
+A new page format, « Unlimited »: a blank surface that goes on in every direction, with no structure. The export is framed on what is drawn, with a small margin of the colour of the paper. A structure is removed, after a confirmation, when a page takes this format. The button of the character has a new icon, different from the emojis.
+
+Français
+
+Un nouveau format de page, « Sans limite » : une surface vierge qui continue dans toutes les directions, sans structure. L'export est cadré sur le dessin, avec une petite marge de la couleur du papier. La structure est retirée, après confirmation, quand une page prend ce format. Le bouton du personnage a une nouvelle icône, différente de celle des émojis.
+
 ## 1.13.0
 
 English

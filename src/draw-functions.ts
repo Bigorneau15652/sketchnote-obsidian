@@ -160,7 +160,7 @@ export function drawFunctions(): DrawFunction[] {
     },
     {
       id: `portrait`,
-      icon: `sketchnote-face-happy`,
+      icon: `square-user`,
       name: () => t(`Personnage`),
       help: () => [
         t(`Ouvre la fenêtre du personnage, un visage en portrait robot : à gauche tous les choix en grands pictogrammes (expression, direction du visage, homme ou femme, peau, forme du visage, cheveux, chapeau, barbe et moustache, nez, lunettes, boucles d'oreilles et leurs couleurs), à droite le résultat, qui change à chaque choix. Le bouton OK pose le personnage sur la page.`),

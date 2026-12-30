@@ -58,6 +58,17 @@ export class PageModal extends Modal {
 
   // Stores a new version of the page, tells the view and draws the window again so that every field shows the new values.
   private apply(page: PageSettings, layout: LayoutSettings | null = this.layout): void {
+    // A page without limits has no structure: it is removed, after a confirmation.
+    if (page.unlimited === true && layout !== null) {
+      new ConfirmModal(
+        this.app,
+        t(`Retirer la structure ?`),
+        t(`Le format sans limite n'a pas de structure : les séparations, les flèches et les liens qu'elle a dessinés sont retirés. Ce que vous avez dessiné ou écrit reste à sa place. Le bouton Annuler de la barre du bas permet de revenir en arrière.`),
+        () => this.commitChange(page, null),
+        () => this.build(),
+      ).open();
+      return;
+    }
     if (this.losesWork(page, layout)) {
       new ConfirmModal(
         this.app,
@@ -89,19 +100,20 @@ export class PageModal extends Modal {
     new Setting(el)
       .setName(t(`Format`))
       .addDropdown((d) => {
-        const labels: Record<PresetId, string> = { a5: `A5`, a4: `A4`, a3: `A3`, wide: `16/9`, square: t(`Carré`), custom: t(`Libre`) };
+        const labels: Record<PresetId, string> = { a5: `A5`, a4: `A4`, a3: `A3`, wide: `16/9`, square: t(`Carré`), custom: t(`Libre`), unlimited: t(`Sans limite`) };
         for (const id of Object.keys(labels) as PresetId[]) d.addOption(id, labels[id]);
         d.setValue(preset).onChange((v) => this.apply(changePreset(this.page, v as PresetId)));
       });
 
-    new Setting(el)
+    const limited = this.page.unlimited !== true;
+    if (limited) new Setting(el)
       .setName(t(`Orientation`))
       .addDropdown((d) => {
         d.addOption(`portrait`, t(`Portrait`)).addOption(`landscape`, t(`Paysage`));
         d.setValue(this.page.orientation).onChange((v) => this.apply(changeOrientation(this.page, v === `landscape` ? `landscape` : `portrait`)));
       });
 
-    new Setting(el)
+    if (limited) new Setting(el)
       .setName(t(`Dimensions`))
       .setDesc(t(`En pixels, entre {0} et {1}. Une dimension modifiée à la main passe le format en libre.`, MIN_PAGE_SIZE, MAX_PAGE_SIZE))
       .addText((x) => this.sizeField(x.inputEl, `width`))
@@ -131,7 +143,7 @@ export class PageModal extends Modal {
     addColorSwatch(ink.controlEl, this.app, this.page.ink, t(`Couleur du trait par défaut`), (v) => this.apply(changeInk(this.page, v)));
 
     this.buildPaletteFields(el);
-    this.buildLayoutFields(el);
+    if (limited) this.buildLayoutFields(el);
     this.compact(el);
   }
 

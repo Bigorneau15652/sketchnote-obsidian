@@ -16,6 +16,9 @@ export interface UiState {
   zoom: number;
   pageWidth: number;
   pageHeight: number;
+  // Where the surface starts, when it is not at the origin (a page without limits).
+  originX?: number;
+  originY?: number;
   // Rectangle being dragged to select, in page coordinates.
   marquee: Box | null;
   // Positions of the magnetism guide lines.
@@ -61,8 +64,8 @@ function cornerOf(el: SketchElement): [number, number] {
 export function drawUi(ui: Element, st: UiState): void {
   clear(ui);
   const z = st.zoom;
-  for (const x of st.guideX) svgEl(`line`, { class: `sketchnote-snap-guide`, x1: x, y1: 0, x2: x, y2: st.pageHeight }, ui);
-  for (const y of st.guideY) svgEl(`line`, { class: `sketchnote-snap-guide`, x1: 0, y1: y, x2: st.pageWidth, y2: y }, ui);
+  for (const x of st.guideX) svgEl(`line`, { class: `sketchnote-snap-guide`, x1: x, y1: st.originY ?? 0, x2: x, y2: (st.originY ?? 0) + st.pageHeight }, ui);
+  for (const y of st.guideY) svgEl(`line`, { class: `sketchnote-snap-guide`, x1: st.originX ?? 0, y1: y, x2: (st.originX ?? 0) + st.pageWidth, y2: y }, ui);
   if (st.selected.length === 1 && st.selected[0].locked === true) {
     // A locked element has a frame and a padlock but no handle: nothing can be done to it until it is unlocked.
     const el = st.selected[0];

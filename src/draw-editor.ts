@@ -325,8 +325,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.renderContent();
     this.renderUi();
     this.finishEditor = openTextEditor(this.contentEl.ownerDocument, {
-      left: box.left + x * this.zoom,
-      top: box.top + y * this.zoom,
+      left: box.left + (x - this.surfaceOrigin()[0]) * this.zoom,
+      top: box.top + (y - this.surfaceOrigin()[1]) * this.zoom,
       zoom: this.zoom,
       font: fontStack(font),
       size,
@@ -380,8 +380,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.renderContent();
     this.renderUi();
     this.finishEditor = openTextEditor(this.contentEl.ownerDocument, {
-      left: origin.left + room.x * this.zoom,
-      top: origin.top + room.y * this.zoom,
+      left: origin.left + (room.x - this.surfaceOrigin()[0]) * this.zoom,
+      top: origin.top + (room.y - this.surfaceOrigin()[1]) * this.zoom,
       zoom: this.zoom,
       font: fontStack(font),
       size,
@@ -411,8 +411,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.renderContent();
     this.renderUi();
     this.finishEditor = openTextEditor(this.contentEl.ownerDocument, {
-      left: origin.left + point[0] * this.zoom,
-      top: origin.top + point[1] * this.zoom,
+      left: origin.left + (point[0] - this.surfaceOrigin()[0]) * this.zoom,
+      top: origin.top + (point[1] - this.surfaceOrigin()[1]) * this.zoom,
       zoom: this.zoom,
       font: fontStack(font),
       size,
@@ -606,8 +606,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       const r = this.svg.getBoundingClientRect();
       cx = (Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left;
       cy = (Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top;
-      cx /= this.zoom;
-      cy /= this.zoom;
+      cx = cx / this.zoom + this.surfaceOrigin()[0];
+      cy = cy / this.zoom + this.surfaceOrigin()[1];
     }
     return [cx, cy];
   }
@@ -916,8 +916,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     if (this.scroller && this.svg) {
       const sr = this.scroller.getBoundingClientRect();
       const r = this.svg.getBoundingClientRect();
-      cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom;
-      cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom;
+      cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom + this.surfaceOrigin()[0];
+      cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom + this.surfaceOrigin()[1];
     }
     const made = portraitElement(data, [cx, cy], DEFAULT_PORTRAIT_SIZE, { stroke: this.toolStyleFor(``).stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
     this.selected = new Set([made.id]);
@@ -975,8 +975,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     if (this.scroller && this.svg) {
       const sr = this.scroller.getBoundingClientRect();
       const r = this.svg.getBoundingClientRect();
-      cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom;
-      cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom;
+      cx = ((Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left) / this.zoom + this.surfaceOrigin()[0];
+      cy = ((Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top) / this.zoom + this.surfaceOrigin()[1];
     }
     const made = figureElementOf(data, pose, [cx, cy], DEFAULT_FIGURE_SIZE, { stroke: this.toolStyleFor(``).stroke, strokeWidth: line.strokeWidth, roughness: line.roughness, seed }, newId(elements));
     this.selected = new Set([made.id]);
@@ -1007,8 +1007,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       const r = this.svg.getBoundingClientRect();
       cx = (Math.max(sr.left, r.left) + Math.min(sr.right, r.right)) / 2 - r.left;
       cy = (Math.max(sr.top, r.top) + Math.min(sr.bottom, r.bottom)) / 2 - r.top;
-      cx /= this.zoom;
-      cy /= this.zoom;
+      cx = cx / this.zoom + this.surfaceOrigin()[0];
+      cy = cy / this.zoom + this.surfaceOrigin()[1];
     }
     const base = { id: newId(elements), type: `icon` as const, x: Math.round(cx - width / 2), y: Math.round(cy - height / 2), width, height, stroke: this.style.stroke, strokeWidth: this.style.strokeWidth, roughness: this.style.roughness, seed: Math.floor(Math.random() * 1000000) + 1 };
     const made: SketchElement = entry.source === `lucide` ? { ...base, icon: entry.name } : { ...base, name: entry.label, vb: data.vb, shapes: data.shapes.map((s) => ({ d: s.d, fill: s.fill, stroke: s.stroke, closed: s.closed })) };
