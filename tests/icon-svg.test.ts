@@ -111,7 +111,7 @@ test(`les dessins pleins d'un fichier de l'utilisateur gardent leur remplissage,
 });
 
 test(`ce que le plugin ne sait pas dessiner est laisse de cote et signale`, () => {
-  const svg = `<svg viewBox="0 0 24 24"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/></linearGradient></defs><path d="M0 0H10V10Z" fill="url(#g)"/><text x="1" y="2">Bonjour</text><image href="x.png"/><path d="M1 1L5 5" stroke="black" transform="rotate(45)"/><g filter="url(#f)"><use href="#a"/></g><style>.a{fill:red}</style><clipPath id="c"><rect width="5" height="5"/></clipPath></svg>`;
+  const svg = `<svg viewBox="0 0 24 24"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/></linearGradient></defs><path d="M0 0H10V10Z" fill="url(#g)"/><text x="1" y="2">Bonjour</text><image href="x.png"/><path d="M1 1L5 5" stroke="black" transform="perspective(3)"/><g filter="url(#f)"><use href="#a"/></g><style>.a{fill:red}</style><clipPath id="c"><rect width="5" height="5"/></clipPath></svg>`;
   const icon = parseIconSvg(svg);
   assert.ok(icon);
   const w = new Set(icon?.warnings);

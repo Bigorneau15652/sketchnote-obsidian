@@ -34,7 +34,7 @@ export const PLAIN: RenderOptions = { lookup: null, showZones: false, background
 
 // Returns the transform that mirrors an element in its own frame (about the middle of its box, before its rotation), or null when it is not mirrored. A line, an arrow
 // and a pen stroke have no such mirror: they are mirrored by their points.
-function flipOf(el: SketchElement): string | null {
+export function flipOf(el: SketchElement): string | null {
   if (el.type === `line` || el.type === `arrow` || el.type === `freedraw`) return null;
   if (el.flipX !== true && el.flipY !== true) return null;
   const { box } = boxOf(el);

@@ -1,29 +1,31 @@
-// The icons that can be inserted in a drawing: the icons of Lucide that Obsidian holds, and the SVG drawings that the user keeps in a folder of the vault (a sub folder is a theme).
-// The drawings of the folder are read when the window of the icons opens, and again only when a file changed.
-import { App, getIcon, getIconIds, TFile } from "obsidian";
+// The pictograms that can be inserted in a drawing: the SVG drawings that the user keeps in a folder of the vault (a sub folder is a pack). They are read when the window of the
+// pictograms opens, and again only when a file changed. The icons of Lucide that older drawings name are still read from Obsidian.
+import { App, getIcon, TFile } from "obsidian";
 import { IconData, MAX_ICON_TEXT, parseIconSvg } from "./icon-svg";
-import { lucideData, setLucideSource } from "./icon-registry";
-import { IconEntry, lucideEntries, mergeSamePictures } from "./icon-themes";
-import { tablerData, tablerEntries } from "./tabler";
+import { importIcons } from "./icon-import";
+import { MAX_PACK_FILES } from "./icon-pack";
+import type { ImportReport } from "./font-import";
+import { setLucideSource } from "./icon-registry";
+import { IconEntry, OWN_THEME } from "./icon-themes";
 
-// What the window of the icons needs.
+// What the window of the pictograms needs.
 export interface IconSource {
-  // Every icon that can be offered.
+  // Every pictogram of the folder.
   entries(): IconEntry[];
-  // The drawing of an icon, or null when it cannot be read.
+  // Its drawing, or null when it cannot be read.
   dataOf(entry: IconEntry): IconData | null;
-  // Reads the folder of the user again.
+  // Reads the folder again.
   refresh(): Promise<void>;
-  // The files of the folder of the user that cannot be used, with the reason.
+  // Copies files into the folder, then reads it again.
+  importFiles(files: File[]): Promise<ImportReport>;
+  // The files of the folder that cannot be used, with the reason.
   problems: string[];
   // The folder of the user.
   folder(): string;
 }
 
-// The theme of a drawing that is directly in the folder of the user.
-export const OWN_THEME = `Mes dessins`;
 // The most files that are read from the folder of the user.
-const MAX_FILES = 1500;
+const MAX_FILES = MAX_PACK_FILES * 2;
 
 // Reads an icon of Lucide from Obsidian: its SVG, as text, is read by the same reader as the files of the user.
 function readLucide(name: string): IconData | null {
@@ -32,23 +34,9 @@ function readLucide(name: string): IconData | null {
   return parseIconSvg(new XMLSerializer().serializeToString(svg));
 }
 
-// The text that is the same for the icons of Lucide that draw the same picture under two names: the shapes inside the svg that Obsidian gives. Null when Obsidian does not give it.
-function lucideSignature(name: string): string | null {
-  try {
-    const svg = getIcon(`lucide-${name}`) ?? getIcon(name);
-    if (!svg) return null;
-    const serializer = new XMLSerializer();
-    return Array.from(svg.children).map((child) => serializer.serializeToString(child)).join(``);
-  } catch {
-    return null;
-  }
-}
-
 export class IconStore implements IconSource {
   problems: string[] = [];
-  private lucide: IconEntry[] | null = null;
-  private tabler: IconEntry[] | null = null;
-  private mine: { entry: IconEntry; data: IconData; mtime: number }[] = [];
+  private mine: { entry: IconEntry; data: IconData }[] = [];
   private known = new Map<string, { mtime: number; entry: IconEntry | null; data: IconData | null; problem: string | null }>();
 
   constructor(private app: App, private folderOf: () => string) {}
@@ -63,18 +51,19 @@ export class IconStore implements IconSource {
     return this.folderOf();
   }
 
-  // The icons of Lucide, then the ones of the user.
   entries(): IconEntry[] {
-    if (!this.lucide) this.lucide = mergeSamePictures(lucideEntries(getIconIds()), (e) => lucideSignature(e.name));
-    if (!this.tabler) this.tabler = tablerEntries();
-    return [...this.lucide, ...this.tabler, ...this.mine.map((m) => m.entry)];
+    return this.mine.map((m) => m.entry);
   }
 
-  // The drawing of an icon.
+  // The drawing of a pictogram.
   dataOf(entry: IconEntry): IconData | null {
-    if (entry.source === `lucide`) return lucideData(entry.name);
-    if (entry.source === `tabler`) return tablerData(entry.name);
     return this.mine.find((m) => m.entry.name === entry.name)?.data ?? null;
+  }
+
+  async importFiles(files: File[]): Promise<ImportReport> {
+    const report = await importIcons(this.app, this.folderOf(), files);
+    await this.refresh();
+    return report;
   }
 
   // Reads the SVG files of the folder of the user: those that did not change since the last time are not read again.
@@ -96,7 +85,7 @@ export class IconStore implements IconSource {
     this.mine = [];
     this.problems = [];
     for (const [path, k] of this.known) {
-      if (k.entry && k.data) this.mine.push({ entry: k.entry, data: k.data, mtime: k.mtime });
+      if (k.entry && k.data) this.mine.push({ entry: k.entry, data: k.data });
       else if (k.problem) this.problems.push(`${path} : ${k.problem}`);
     }
   }
@@ -109,8 +98,8 @@ export class IconStore implements IconSource {
       const data = parseIconSvg(await this.app.vault.cachedRead(file));
       if (!data || data.shapes.length === 0) return { mtime, entry: null, data: null, problem: `aucune forme que le plugin sache dessiner` };
       const relative = file.path.slice(folder.length + 1).split(`/`);
-      const theme = relative.length > 1 ? relative[0] : OWN_THEME;
-      const entry: IconEntry = { name: file.path, source: `custom`, label: file.basename, themes: [theme] };
+      const pack = relative.length > 1 ? relative[0] : OWN_THEME;
+      const entry: IconEntry = { name: file.path, label: file.basename, pack };
       return { mtime, entry, data, problem: null };
     } catch {
       return { mtime, entry: null, data: null, problem: `fichier illisible` };

@@ -1,4 +1,4 @@
-// Reading of a zip archive, to find the font files (.ttf and .otf) that a font site gives. A file is stored as it is or compressed (deflate); the decompression is given
+// Reading of a zip archive, to find the files of a kind that it holds: the fonts that a font site gives, the SVG drawings of a bank of pictograms. A file is stored as it is or compressed (deflate); the decompression is given
 // by the caller (DecompressionStream in Obsidian). Same method as the font import of the plugin Bigorneau of the same author. No dependency on Obsidian.
 export interface ZipEntry {
   // The name of the file without its folder.
@@ -24,7 +24,20 @@ const FONT_FILE = /\.(ttf|otf)$/i;
 
 // Returns the font files of an archive. Hidden files (__MACOSX, ._name, .name) are ignored. A damaged archive gives an empty list. A file that goes over the limits is not
 // extracted: its name is added to `refused` when that list is given.
-export async function fontFilesOfZip(bytes: Uint8Array, inflate: Inflate, refused?: string[]): Promise<ZipEntry[]> {
+export function fontFilesOfZip(bytes: Uint8Array, inflate: Inflate, refused?: string[]): Promise<ZipEntry[]> {
+  return filesOfZip(bytes, inflate, { match: FONT_FILE, entries: ZIP_MAX_ENTRIES, entry: ZIP_MAX_ENTRY, total: ZIP_MAX_TOTAL }, refused);
+}
+
+// The files that are looked for, and the limits of the archive.
+export interface ZipRules {
+  match: RegExp;
+  entries: number;
+  entry: number;
+  total: number;
+}
+
+// The same for any kind of file.
+export async function filesOfZip(bytes: Uint8Array, inflate: Inflate, rules: ZipRules, refused?: string[]): Promise<ZipEntry[]> {
   // End of the central directory: signature 0x06054b50, at most 65557 bytes before the end of the file.
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
@@ -34,7 +47,7 @@ export async function fontFilesOfZip(bytes: Uint8Array, inflate: Inflate, refuse
     }
   }
   if (end < 0) return [];
-  const count = Math.min(u16(bytes, end + 10), ZIP_MAX_ENTRIES);
+  const count = Math.min(u16(bytes, end + 10), rules.entries);
   let at = u32(bytes, end + 16);
   const out: ZipEntry[] = [];
   let total = 0;
@@ -50,8 +63,8 @@ export async function fontFilesOfZip(bytes: Uint8Array, inflate: Inflate, refuse
     const path = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
     at += 46 + nameLength + extraLength + commentLength;
     const name = path.split(`/`).pop() ?? path;
-    if (!FONT_FILE.test(name) || path.startsWith(`__MACOSX/`) || name.startsWith(`.`)) continue;
-    if (compressed > ZIP_MAX_ENTRY || declared > ZIP_MAX_ENTRY || total + Math.min(declared, ZIP_MAX_ENTRY) > ZIP_MAX_TOTAL) {
+    if (!rules.match.test(name) || path.startsWith(`__MACOSX/`) || name.startsWith(`.`)) continue;
+    if (compressed > rules.entry || declared > rules.entry || total + Math.min(declared, rules.entry) > rules.total) {
       refused?.push(name);
       continue;
     }
@@ -61,8 +74,8 @@ export async function fontFilesOfZip(bytes: Uint8Array, inflate: Inflate, refuse
     try {
       let data: Uint8Array | null = null;
       if (method === 0) data = raw.slice();
-      else if (method === 8) data = await inflate(raw, ZIP_MAX_ENTRY);
-      if (data && (data.length > ZIP_MAX_ENTRY || total + data.length > ZIP_MAX_TOTAL)) {
+      else if (method === 8) data = await inflate(raw, rules.entry);
+      if (data && (data.length > rules.entry || total + data.length > rules.total)) {
         refused?.push(name);
       } else if (data) {
         total += data.length;

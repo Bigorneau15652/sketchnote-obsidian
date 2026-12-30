@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.19.0
+
+English
+
+Right click on a selection, in drawing mode: « Save as a stamp » or « Save as a pictogram » writes the SVG file in the matching folder.
+
+Français
+
+Clic droit sur une sélection, en mode dessin : « Enregistrer comme tampon » ou « Enregistrer comme picto » écrit le fichier SVG dans le dossier correspondant.
+
+## 1.18.1
+
+English
+
+Turned, mirrored or moved shapes of an SVG file (stamps and pictograms) now keep their place.
+
+Français
+
+Les formes tournées, retournées ou déplacées d'un fichier SVG (tampons et pictos) gardent maintenant leur place.
+
+## 1.18.0
+
+English
+
+The icon window now shows your own pictograms only: import SVG files or ZIP archives (an archive becomes a pack), sort by name or by pack and search. The built-in icon lists (Lucide and Tabler) are removed; icons already placed in drawings stay.
+
+Français
+
+La fenêtre des icônes ne montre plus que vos pictos : import de fichiers SVG ou d'archives ZIP (une archive devient un paquet), tri par nom ou par paquet et recherche. Les listes d'icônes fournies (Lucide et Tabler) sont retirées ; les icônes déjà placées dans les dessins restent.
+
 ## 1.17.1
 
 English

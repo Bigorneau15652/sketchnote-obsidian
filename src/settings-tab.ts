@@ -196,8 +196,8 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .addButton((button) => button.setButtonText(t(`Remettre les motifs d'origine`)).onClick(() => void this.plugin.stamps.restore().then(() => new Notice(t(`Les motifs d'origine sont dans le dossier.`)))));
 
     new Setting(containerEl)
-      .setName(t(`Dossier des icônes`))
-      .setDesc(t(`Dossier du coffre où vous rangez vos propres dessins au format SVG. Ils apparaissent dans la fenêtre des icônes, avec celles de Lucide : un sous-dossier est un thème (par exemple Chantier ou Énergie). Seules les formes sont lues, en une seule couleur : les dégradés, les images et les textes d'un SVG sont ignorés, et la fenêtre dit ce qui n'a pas pu être utilisé. Le dossier est créé s'il n'existe pas.`))
+      .setName(t(`Dossier des pictos`))
+      .setDesc(t(`Dossier du coffre de vos pictos au format SVG. Un sous-dossier est un paquet. Seules les formes sont lues, en une seule couleur. Le dossier est créé s'il n'existe pas.`))
       .addText((text) => {
         text.setPlaceholder(DEFAULT_SETTINGS.iconsFolder).setValue(this.plugin.settingsData.iconsFolder);
         text.inputEl.addEventListener(`change`, () => {

@@ -206,9 +206,9 @@ export function drawFunctions(): DrawFunction[] {
     {
       id: `icons`,
       icon: `shapes`,
-      name: () => t(`Icônes`),
+      name: () => t(`Pictos`),
       help: () => [
-        t(`Ouvre la bibliothèque d'icônes, classées par thèmes avec une recherche, et vos propres dessins SVG.`),
+        t(`Ouvre vos banques de pictos (fichiers SVG) : import de fichiers ou d'archives ZIP, paquets, tri et recherche.`),
         t(`Une icône insérée se déplace, se retourne et se colorie comme une forme. Le menu de l'icône permet de la transformer en traits modifiables un par un.`),
       ],
       tools: [],

@@ -1,6 +1,9 @@
 // The editor of drawings, shared by the view of a drawing note and by the view of a page: a column of buttons on the right, the menu of the active button (tools and properties of the
 // lines and fills), text, pictures and icons. The engine (zoom, selection, undo...) is in CanvasView; what depends on the document is given by the view that extends this class.
-import { Menu, Notice, Platform, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
+import { motifFromElements } from "./motif-svg";
+import { ensureFolder as ensureVaultFolder, safeName } from "./font-import";
+import { NameModal } from "./name-modal";
+import { Menu, Notice, Platform, setIcon, TextFileView, WorkspaceLeaf, TFile, normalizePath } from "obsidian";
 import { CanvasView, Tool } from "./canvas-view";
 import { ColorChoice, ColorModal } from "./color-modal";
 import { ConfirmModal } from "./confirm-modal";
@@ -311,6 +314,10 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       }
     }
     if (picked.some((e) => e.type === `icon` && !e.portrait && !e.figure && !e.solid)) out.push({ id: `strokes`, title: t(`Transformer en traits`), icon: `pen-line`, run: () => this.strokesFromIcons(() => undefined) });
+    if (picked.some((e) => e.type !== `text` && e.type !== `image` && e.type !== `drawing`)) {
+      out.push({ id: `asStamp`, title: t(`Enregistrer comme tampon`), icon: `sketchnote-tampon`, run: () => this.saveAsMotif(this.api.settings().stampsFolder) });
+      out.push({ id: `asIcon`, title: t(`Enregistrer comme picto`), icon: `shapes`, run: () => this.saveAsMotif(this.api.settings().iconsFolder) });
+    }
     if (picked.some((e) => e.type === `line`)) out.push({ id: `outline`, title: t(`Fermer en forme libre`), icon: `sketchnote-freeshape`, run: () => this.closeOutlines() });
     return out;
   }
@@ -847,6 +854,34 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.updateBar();
   }
 
+  // Keeps the selection as an SVG file of the folder of the stamps or of the pictograms: asks its name, then whether to replace a file of the same name.
+  protected saveAsMotif(folder: string): void {
+    const made = motifFromElements(this.selectedElements());
+    if (`problem` in made) {
+      new Notice(made.problem === `empty` ? t(`Rien à enregistrer : sélectionnez des formes ou des traits.`) : t(`Le dessin est trop détaillé pour devenir un motif : sélectionnez moins d'éléments.`));
+      return;
+    }
+    new NameModal(this.app, t(`Nom du motif`), t(`Nom du motif`), t(`Mon motif`), (name) => void this.keepMotif(folder, name, made.svg)).open();
+  }
+
+  private async keepMotif(folder: string, name: string, svg: string): Promise<void> {
+    const clean = safeName(name).replace(/^\.+/, ``).trim() || t(`Mon motif`);
+    const path = normalizePath(`${folder}/${clean}.svg`);
+    const write = async (): Promise<void> => {
+      try {
+        await ensureVaultFolder(this.app, folder);
+        const file = this.app.vault.getAbstractFileByPath(path);
+        if (file instanceof TFile) await this.app.vault.modify(file, svg);
+        else await this.app.vault.create(path, svg);
+        new Notice(t(`Motif enregistré : {0}`, path));
+      } catch (e) {
+        new Notice(t(`Impossible d'enregistrer le dessin : {0}`, e instanceof Error ? e.message : String(e)));
+      }
+    };
+    if (!this.app.vault.getAbstractFileByPath(path)) await write();
+    else new ConfirmModal(this.app, t(`Remplacer le fichier`), t(`{0} existe déjà. Le remplacer ?`, path), () => void write(), () => {}).open();
+  }
+
   // Keeps the selection as a drawing of the library: asks its name, then writes the note in the folder of the library.
   protected saveSelectionToLibrary(): void {
     const kept = libraryElements(this.elementsOf(this.doc), this.selected);
@@ -879,7 +914,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       await this.api.drawings.ensureFolder(this.api.icons.folder());
       await this.api.icons.refresh();
     } catch {
-      // The folder of the user is not available: Lucide alone is offered.
+      // The folder of the user is not available: the window says that there is nothing.
     }
     new IconModal(this.app, this.api.icons, (entry, data) => this.insertIcon(entry, data)).open();
   }
@@ -1002,7 +1037,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     if (next.some((e, i) => e !== elements[i])) this.commitElements(next);
   }
 
-  // Puts an icon in the middle of what is shown, as one change that can be undone. An icon of Lucide is kept by its name; a drawing of the user carries its shapes. It is made
+  // Puts a pictogram of the user in the middle of what is shown, as one change that can be undone. The element carries its shapes. It is made
   // with the standard look (a black line, no fill, no effect) like every new element, and selected so that the panel acts on it.
   protected insertIcon(entry: IconEntry, data: IconData): void {
     if (!this.style) return;
@@ -1022,7 +1057,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       cy = cy / this.zoom + this.surfaceOrigin()[1];
     }
     const base = { id: newId(elements), type: `icon` as const, x: Math.round(cx - width / 2), y: Math.round(cy - height / 2), width, height, stroke: this.style.stroke, strokeWidth: this.style.strokeWidth, roughness: this.style.roughness, seed: Math.floor(Math.random() * 1000000) + 1 };
-    const made: SketchElement = entry.source === `lucide` ? { ...base, icon: entry.name } : { ...base, name: entry.label, vb: data.vb, shapes: data.shapes.map((s) => ({ d: s.d, fill: s.fill, stroke: s.stroke, closed: s.closed })) };
+    const made: SketchElement = { ...base, name: entry.label, vb: data.vb, shapes: data.shapes.map((s) => ({ d: s.d, fill: s.fill, stroke: s.stroke, closed: s.closed })) };
     this.selected = new Set([made.id]);
     this.tool = `select`;
     this.commitElements([...elements, made]);

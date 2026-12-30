@@ -2,6 +2,7 @@
 // line and a fill. Only the shapes are kept (paths, circles, ellipses, rectangles, lines, polylines and polygons): the colours of the file are not (the drawing takes the colour
 // of its element), and what the plugin cannot draw (gradients, filters, images, texts, transformations) is left out and reported. The text of the file is read here, with no
 // XML parser of the page. Pure module.
+import { IDENTITY, isIdentity, Matrix, multiply, parseTransform, transformPath } from "./svg-transform";
 import { ellipsePath, isSafePath, pathToSubpaths, rectPath } from "./svg-path";
 
 // A shape of an icon.
@@ -133,20 +134,28 @@ export function parseIconSvg(text: string): IconData | null {
   else if (num(root.attrs.width) > 0 && num(root.attrs.height) > 0) vb = [0, 0, num(root.attrs.width), num(root.attrs.height)];
   const shapes: IconShape[] = [];
   // The stack of what the groups give to what they hold: whether the fill and the line exist.
-  type Inherit = { fill: boolean; stroke: boolean };
+  type Inherit = { fill: boolean; stroke: boolean; matrix: Matrix };
   const stack: Inherit[] = [];
   let skipDepth = 0;
-  const parent = (): Inherit => stack[stack.length - 1] ?? { fill: true, stroke: false };
+  const parent = (): Inherit => stack[stack.length - 1] ?? { fill: true, stroke: false, matrix: IDENTITY };
   const own = (t: Tag): Inherit => {
     const st = styleOf(t.attrs.style);
     const inh = parent();
-    return { fill: paint(st.fill ?? t.attrs.fill, inh.fill, warn), stroke: paint(st.stroke ?? t.attrs.stroke, inh.stroke, warn) };
+    // The transformation of a tag adds to the ones of its groups.
+    const local = t.attrs.transform === undefined ? IDENTITY : parseTransform(t.attrs.transform);
+    if (!local) warn(`transform`);
+    return { fill: paint(st.fill ?? t.attrs.fill, inh.fill, warn), stroke: paint(st.stroke ?? t.attrs.stroke, inh.stroke, warn), matrix: multiply(inh.matrix, local ?? IDENTITY) };
   };
   const push = (shape: Omit<IconShape, `fill` | `stroke`>, p: Inherit): void => {
     if (shapes.length >= MAX_ICON_SHAPES) return;
     if (!p.fill && !p.stroke) return;
     if (!isSafePath(shape.d)) return;
-    shapes.push({ ...shape, fill: p.fill, stroke: p.stroke });
+    if (isIdentity(p.matrix)) shapes.push({ ...shape, fill: p.fill, stroke: p.stroke });
+    else {
+      // A transformed circle or rectangle is no longer one: only its path is kept.
+      const d = transformPath(shape.d, p.matrix);
+      if (d !== null && isSafePath(d)) shapes.push({ d, closed: shape.closed, fill: p.fill, stroke: p.stroke });
+    }
   };
   const closedOf = (d: string): boolean => (pathToSubpaths(d) ?? []).some((s) => s.closed);
   for (const t of list) {
@@ -170,7 +179,6 @@ export function parseIconSvg(text: string): IconData | null {
       if (t.name === `g` || t.name === `svg` || t.name === `a`) stack.pop();
       continue;
     }
-    if (t.attrs.transform && !/^\s*(translate\(\s*0[\s,]*0?\s*\)|none)?\s*$/i.test(t.attrs.transform)) warn(`transform`);
     if (t.name === `g` || t.name === `a` || t.name === `svg`) {
       if (!t.close) stack.push(own(t));
       continue;
