@@ -645,16 +645,23 @@ export abstract class CanvasView<D> extends TextFileView {
         allLabel: this.exportPartName(),
         hasSelection: selected,
         hasContent: this.exportBoxAll() !== null,
-        build: (scope, background, color) => this.buildExport(scope, background, color),
+        canCrop: this.cropSurface() !== null,
+        build: (scope, background, color, crop) => this.buildExport(scope, background, color, crop),
         services: this.exportServices(),
       },
     ).open();
   }
 
+  // The colour of the surface when an export of everything can be framed on what is drawn instead of the whole surface, null when it cannot.
+  protected cropSurface(): string | null {
+    return null;
+  }
+
   // Draws what is exported as an SVG of its own: the surface (or nothing, or white), the elements, and the box that is exported. Returns null when there is nothing to export.
-  protected buildExport(scope: ExportScope, background: ExportBackground, color = `#ffffff`): ExportSource | null {
+  protected buildExport(scope: ExportScope, background: ExportBackground, color = `#ffffff`, crop = false): ExportSource | null {
     const list = scope === `selection` ? this.selectedElements() : this.elementsOf(this.doc);
-    const box = scope === `selection` ? elementsBox(list) : this.exportBoxAll();
+    // With `crop`, everything is framed on what is drawn, with the same margin as a selection.
+    const box = scope === `selection` || crop ? elementsBox(list) : this.exportBoxAll();
     if (!box || list.length === 0 && scope === `selection`) return null;
     const rendered = this.renderSurface(1);
     const svg = rendered.svg;
@@ -667,6 +674,9 @@ export abstract class CanvasView<D> extends TextFileView {
       if (background === `white` || background === `color`) svg.insertBefore(svgEl(`rect`, { x: box.x - 2, y: box.y - 2, width: box.w + 4, height: box.h + 4, fill: background === `color` && isHexColor(color) ? color : `#ffffff` }), svg.firstChild);
     }
     this.drawExport(list, rendered.content);
+    // The margin of a framed export can go beyond the surface: its colour is laid under it.
+    const surface = this.cropSurface();
+    if (crop && background === `page` && surface !== null) svg.insertBefore(svgEl(`rect`, { x: box.x - 2, y: box.y - 2, width: box.w + 4, height: box.h + 4, fill: surface }), svg.firstChild);
     return { svg, box };
   }
 

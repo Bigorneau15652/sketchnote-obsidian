@@ -17,12 +17,14 @@ export interface ExportHost {
   hasSelection: boolean;
   hasContent: boolean;
   // Draws what is exported (null when there is nothing).
-  build(scope: ExportScope, background: ExportBackground, color: string): ExportSource | null;
+  // True when everything can be framed on what is drawn instead of the whole surface.
+  canCrop: boolean;
+  build(scope: ExportScope, background: ExportBackground, color: string, crop: boolean): ExportSource | null;
   services: ExportServices;
 }
 
 // The choices of the last export, kept while the application runs.
-const last = { target: `png` as ExportTarget, scale: 2, background: `white` as `white` | `page` | `color`, color: DEFAULT_BACKGROUND_COLOR, transparent: false, tone: `color` as ExportTone, quality: DEFAULT_JPEG_QUALITY, paper: `a4` as Paper, printScale: `fit` as PrintScale };
+const last = { target: `png` as ExportTarget, scale: 2, background: `white` as `white` | `page` | `color`, color: DEFAULT_BACKGROUND_COLOR, transparent: false, crop: false, tone: `color` as ExportTone, quality: DEFAULT_JPEG_QUALITY, paper: `a4` as Paper, printScale: `fit` as PrintScale };
 
 export class ExportModal extends Modal {
   private part: ExportScope;
@@ -31,6 +33,7 @@ export class ExportModal extends Modal {
   private background = last.background;
   private color = last.color;
   private transparent = last.transparent;
+  private crop = last.crop;
   private tone: ExportTone = last.tone;
   private quality = last.quality;
   private paper: Paper = last.paper;
@@ -69,7 +72,7 @@ export class ExportModal extends Modal {
 
   // The key of the choices (the file that is saved depends on all of them).
   private key(): string {
-    return `${this.part}|${this.target}|${this.scale}|${this.effectiveBackground()}|${this.color}|${this.tone}|${this.quality}`;
+    return `${this.part}|${this.target}|${this.scale}|${this.effectiveBackground()}|${this.color}|${this.tone}|${this.quality}|${this.crop}`;
   }
 
   // Only a PNG or an SVG can be transparent: for the others the background chosen is used.
@@ -79,7 +82,7 @@ export class ExportModal extends Modal {
 
   // Draws what is exported with the background and the colours chosen.
   private source(): ExportSource | null {
-    const source = this.host.build(this.part, this.effectiveBackground(), this.color);
+    const source = this.host.build(this.part, this.effectiveBackground(), this.color, this.host.canCrop && this.crop && this.part === `all`);
     if (source) applyTone(source.svg, this.tone);
     return source;
   }
@@ -145,6 +148,13 @@ export class ExportModal extends Modal {
       row.createEl(`label`, { text: t(`Fond transparent`), attr: { for: `sketchnote-export-transparent` } });
       box.addEventListener(`change`, () => this.set(() => (this.transparent = box.checked)));
     }
+    if (this.host.canCrop && this.part === `all`) {
+      const row = this.form.createDiv({ cls: `sketchnote-export-check` });
+      const box = row.createEl(`input`, { attr: { type: `checkbox`, id: `sketchnote-export-crop` } });
+      box.checked = this.crop;
+      row.createEl(`label`, { text: t(`Cadrer sur le dessin`), attr: { for: `sketchnote-export-crop` } });
+      box.addEventListener(`change`, () => this.set(() => (this.crop = box.checked)));
+    }
     const toneNames: Record<ExportTone, string> = { color: t(`Couleur`), gray: t(`Niveaux de gris`), bw: t(`Noir et blanc`) };
     this.menu(t(`Couleurs`), EXPORT_TONES.map((x): [ExportTone, string] => [x, toneNames[x]]), this.tone, (v) => this.set(() => (this.tone = v)));
     this.preview = side.createEl(`img`, { cls: `sketchnote-export-preview`, attr: { alt: t(`Aperçu de l'export`) } });
@@ -182,6 +192,7 @@ export class ExportModal extends Modal {
     last.background = this.background;
     last.color = this.color;
     last.transparent = this.transparent;
+    last.crop = this.crop;
     last.tone = this.tone;
     last.quality = this.quality;
     last.paper = this.paper;

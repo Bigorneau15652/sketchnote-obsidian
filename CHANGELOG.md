@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.0
+
+English
+
+The picture written beside a page (page.sketchnote.svg) is framed on what is drawn, with a small margin, instead of the whole page: the note and the other tools that use it show the drawing only. The page keeps its format. The export window has a new box, « Frame on the drawing ».
+
+Français
+
+L'image écrite à côté d'une page (page.sketchnote.svg) est cadrée sur ce qui est dessiné, avec une petite marge, au lieu de toute la page : la note et les outils qui la reprennent n'affichent que le dessin. La page garde son format. La fenêtre d'export a une nouvelle case, « Cadrer sur le dessin ».
+
 ## 1.12.1
 
 English

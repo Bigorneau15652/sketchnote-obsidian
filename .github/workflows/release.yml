@@ -15,6 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # A release is published on the public repository only: on a private copy the run stops here and says where to go.
+      - name: Refuse a release on a private repository
+        if: ${{ github.event.repository.private }}
+        run: |
+          echo "::error title=Mauvais dépôt::Release publiée sur le dépôt privé. Publiez-la sur https://github.com/Bigorneau15652/sketchnote-obsidian/releases/new"
+          exit 1
       - uses: actions/setup-node@v4
         with:
           node-version: "20"

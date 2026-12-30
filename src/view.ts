@@ -88,13 +88,17 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     }, 1500);
   }
 
-  // Writes the picture of the whole page (SVG, white background, fonts and pictures inside) beside the file, as page.sketchnote.svg. An empty page has no picture, and a
+  protected cropSurface(): string | null {
+    return this.doc.page.background;
+  }
+
+  // Writes the picture of the page, framed on what is drawn (SVG, white background, fonts and pictures inside), beside the file, as page.sketchnote.svg. An empty page has no picture, and a
   // picture that has not changed is not written again. Any problem is left aside: the picture is a help for the export and never stops the saving of the page.
   private async writeBesideImage(): Promise<void> {
     try {
       const file = this.file;
       if (!this.api.settings().writeBesideImage || file === null || this.error !== null) return;
-      const source = this.buildExport(`all`, `white`);
+      const source = this.buildExport(`all`, `white`, `#ffffff`, true);
       if (source === null) return;
       const done = await finishSvg(source, 1, this.api.exports);
       if (done.text === this.besideLast) return;
