@@ -5,7 +5,8 @@ import { iconData } from "../src/icon-registry";
 import { elementPaths } from "../src/shape-paths";
 import { isSafePath } from "../src/svg-path";
 import { applyStyle, cleanPatch, defaultStyle } from "../src/style";
-import { cleanStampSize, DEFAULT_STAMP_SIZE, isStampId, MAX_STAMP_SIZE, MIN_STAMP_SIZE, stampElement, stampName, stampShapes, STAMP_IDS } from "../src/stamps";
+import { motifElement, motifSvg, START_MOTIFS, cleanStampSize, DEFAULT_STAMP_SIZE, isStampId, MAX_STAMP_SIZE, MIN_STAMP_SIZE, stampElement, stampName, stampShapes, STAMP_IDS } from "../src/stamps";
+import { parseIconSvg } from "../src/icon-svg";
 
 const look = { stroke: `#1a1a1a`, strokeWidth: 5, roughness: 1, seed: 7 };
 
@@ -52,13 +53,28 @@ test(`la taille est bornee et le trait reste fin sur une petite forme`, () => {
 
 test(`les reglages de la forme sont verifies`, () => {
   const style = defaultStyle(`#000000`);
-  assert.equal(style.stamp, `disc`);
+  assert.equal(style.stamp, ``);
   assert.equal(style.stampSize, DEFAULT_STAMP_SIZE);
   assert.deepEqual(cleanPatch({ stamp: `star`, stampSize: 9999 }), { stamp: `star`, stampSize: MAX_STAMP_SIZE });
-  assert.deepEqual(cleanPatch({ stamp: `licorne` as never, stampSize: NaN }), {});
+  assert.deepEqual(cleanPatch({ stamp: 3 as never, stampSize: NaN }), {});
   assert.equal(isStampId(`heart`), true);
   assert.equal(isStampId(`x`), false);
   // The shape belongs to the tool: a style change does not touch an element that is already there.
   const el = stampElement(`heart`, [0, 0], 30, `Coeur`, look, `s`);
   assert.deepEqual(applyStyle(el, { stamp: `star` }).type === `icon` ? (applyStyle(el, { stamp: `star` }) as IconElement).shapes : null, el.shapes);
+});
+
+test(`le tampon part d'une étoile et de douze autres motifs, lisibles comme des fichiers SVG`, () => {
+  assert.equal(START_MOTIFS.length, 13);
+  assert.equal(START_MOTIFS[0], `star`);
+  for (const id of START_MOTIFS) {
+    const data = parseIconSvg(motifSvg(id));
+    assert.equal(data?.shapes.length, stampShapes(id).length, id);
+    assert.equal(stampName(id).includes(`/`), false);
+  }
+});
+
+test(`un motif garde ses proportions, son grand côté étant la taille du tampon`, () => {
+  const el = motifElement({ shapes: stampShapes(`star`), vb: [0, 0, 24, 12] }, [100, 100], 40, `x`, look, `s`);
+  assert.deepEqual([el.width, el.height, el.x, el.y], [40, 20, 80, 90]);
 });

@@ -21,6 +21,8 @@ const boxed = { fill: `none`, stroke: `currentColor`, "stroke-linejoin": `round`
 const FRAME = tag(`rect`, { x: 18, y: 18, width: 64, height: 64, rx: 6, fill: `none`, stroke: `currentColor`, "stroke-width": 7 });
 
 const ICONS: Record<string, string> = {
+  // The button of the Stamp tool: a rubber stamp (a knob and its neck, the block, the print under it).
+  "sketchnote-tampon": tag(`path`, { d: `M50 6C64 6 73 15 73 27C73 38 60 43 60 53C60 59 64 62 70 64H30C36 62 40 59 40 53C40 43 27 38 27 27C27 15 36 6 50 6Z`, fill: `currentColor`, stroke: `none` }) + tag(`rect`, { x: 10, y: 63, width: 80, height: 19, rx: 6, fill: `currentColor`, stroke: `none` }) + tag(`rect`, { x: 13, y: 87, width: 74, height: 8, rx: 4, fill: `currentColor`, stroke: `none` }),
   // The button of the plugin at the top of the column of a drawing: a page and a pencil.
   "sketchnote-logo": tag(`rect`, { x: 14, y: 12, width: 52, height: 76, rx: 7, fill: `none`, stroke: `currentColor`, "stroke-width": 7 }) + tag(`path`, { d: `M27 34H53M27 50H43`, ...line, "stroke-width": 7 }) + tag(`path`, { d: `M56 80L84 36L94 43L66 87Z`, fill: `currentColor`, stroke: `currentColor`, "stroke-linejoin": `round`, "stroke-width": 4 }),
   // The pictogram of the zen mode, the same as in the plugin Bigorneau: a figure sitting cross-legged in meditation (drawn on a 24 grid, scaled to the 100 grid).

@@ -28,7 +28,8 @@ import { svgEl } from "./svg";
 import { snapBox } from "./snap";
 import { ToolStyle } from "./style";
 import { addPenPoint, CREATION_TOOLS, CreationTool, elementFromDrag, freeShapeOf, linearElement, penElement } from "./tools";
-import { stampElement, stampName } from "./stamps";
+import { motifElement, stampName, stampShapes } from "./stamps";
+import type { IconShapeData } from "./elements";
 import { figureElement } from "./figure";
 import { dragFigureJoint, jointAt } from "./figure-edit";
 import type { JointId } from "./figure";
@@ -1280,6 +1281,11 @@ export abstract class CanvasView<D> extends TextFileView {
     }, 90);
   }
 
+  // The motif that a click with the Stamp tool puts (a view reads them from the folder of the user).
+  protected motifOf(_name: string): { name: string; shapes: IconShapeData[]; vb: [number, number, number, number] } {
+    return { name: stampName(`star`), shapes: stampShapes(`star`), vb: [0, 0, 100, 100] };
+  }
+
   // The solid that a drag with the solid tool makes (a view that has the tool gives it), or null.
   protected solidFromDrag(_start: Point, _end: Point, _mods: { shift: boolean; alt: boolean }, _style: ToolStyle, _id: string, _seed: number): SketchElement | null {
     return null;
@@ -1302,7 +1308,8 @@ export abstract class CanvasView<D> extends TextFileView {
     } else if (g.tool === `solid`) {
       made = this.solidFromDrag(g.start, p, { shift: e.shiftKey, alt: e.altKey }, style, id, seed);
     } else if (g.tool === `point`) {
-      made = stampElement(style.stamp, p, style.stampSize, stampName(style.stamp), { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed }, id);
+      const motif = this.motifOf(style.stamp);
+      made = motifElement(motif, p, style.stampSize, motif.name, { stroke: style.stroke, strokeWidth: style.strokeWidth, roughness: style.roughness, seed }, id);
     } else {
       made = elementFromDrag(g.tool, g.start, p, { shift: e.shiftKey, alt: e.altKey }, style, id, seed);
     }

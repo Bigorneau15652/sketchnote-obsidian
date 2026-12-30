@@ -1,4 +1,5 @@
 // What the views need from the plugin, as an interface (so that the views do not import the plugin file, which imports them).
+import type { StampStore } from "./stamp-store";
 import type { WorkspaceLeaf } from "obsidian";
 import type { DrawingStore } from "./drawings";
 import type { ExportServices } from "./export-service";
@@ -18,6 +19,7 @@ export interface PluginApi {
   fonts: FontStore;
   // The icons that can be inserted: Lucide, and the SVG drawings of the user.
   icons: IconSource;
+  stamps: StampStore;
   // What the exports need: the folder, saving, the link in a note, the fonts and the pictures.
   exports: ExportServices;
   // Zen mode: the menus of Obsidian are hidden.

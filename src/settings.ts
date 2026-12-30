@@ -10,6 +10,8 @@ export interface SketchnoteSettings {
   fontsFolder: string;
   // Folder of the vault where the user puts the SVG drawings that are offered with the icons: a sub folder is a theme.
   iconsFolder: string;
+  // The folder of the motifs of the Stamp tool, one SVG file for one motif.
+  stampsFolder: string;
   // Folder of the vault where the pictures that are imported, dropped or pasted into a drawing are kept.
   imagesFolder: string;
   // Folder of the vault where the exported pictures (PNG, SVG, PDF) are saved.
@@ -45,7 +47,7 @@ export interface SketchnoteSettings {
   paletteStore: PaletteStore;
 }
 
-export const DEFAULT_SETTINGS: SketchnoteSettings = { fontsFolder: `Sketchnote polices`, iconsFolder: `Sketchnote icônes`, imagesFolder: `Sketchnote images`, exportsFolder: `Sketchnote exports`, libraryFolder: `Sketchnote bibliothèque`, drawButtonsOrder: [...DEFAULT_ORDER], drawButtonsHidden: [], contextPosition: `bottom`, panelLeft: -1, panelTop: -1, panelClosed: false, panelFolded: false, panelDocked: true, toolDefaults: { ...DEFAULT_TOOL_DEFAULTS }, toolKeys: { ...DEFAULT_TOOL_KEYS }, zenFullscreen: false, pageSettingsOnCreate: true, writeBesideImage: true, showInNote: true, pagesFolder: `Sketchnote pages`, paletteStore: { custom: [], edits: {} } };
+export const DEFAULT_SETTINGS: SketchnoteSettings = { fontsFolder: `Sketchnote polices`, iconsFolder: `Sketchnote icônes`, stampsFolder: `Sketchnote/Tampon`, imagesFolder: `Sketchnote images`, exportsFolder: `Sketchnote exports`, libraryFolder: `Sketchnote bibliothèque`, drawButtonsOrder: [...DEFAULT_ORDER], drawButtonsHidden: [], contextPosition: `bottom`, panelLeft: -1, panelTop: -1, panelClosed: false, panelFolded: false, panelDocked: true, toolDefaults: { ...DEFAULT_TOOL_DEFAULTS }, toolKeys: { ...DEFAULT_TOOL_KEYS }, zenFullscreen: false, pageSettingsOnCreate: true, writeBesideImage: true, showInNote: true, pagesFolder: `Sketchnote pages`, paletteStore: { custom: [], edits: {} } };
 
 // Returns a folder path of the vault in its clean form (slashes, no slash at the ends), or null when it is not acceptable: empty, with `..`, with a drive
 // letter, or with characters that a file name cannot hold. A leading slash (`/dessin`) is accepted and means the root of the vault.
@@ -68,7 +70,7 @@ function readPlace(value: unknown): number {
 export function readSettings(raw: unknown): SketchnoteSettings {
   const r = typeof raw === `object` && raw !== null ? (raw as Record<string, unknown>) : {};
   const known = drawFunctions().map((f) => f.id as string);
-  return { fontsFolder: normalizeFolder(r.fontsFolder) ?? DEFAULT_SETTINGS.fontsFolder, iconsFolder: normalizeFolder(r.iconsFolder) ?? DEFAULT_SETTINGS.iconsFolder, imagesFolder: normalizeFolder(r.imagesFolder) ?? DEFAULT_SETTINGS.imagesFolder, exportsFolder: normalizeFolder(r.exportsFolder) ?? DEFAULT_SETTINGS.exportsFolder, libraryFolder: normalizeFolder(r.libraryFolder) ?? DEFAULT_SETTINGS.libraryFolder,
+  return { fontsFolder: normalizeFolder(r.fontsFolder) ?? DEFAULT_SETTINGS.fontsFolder, iconsFolder: normalizeFolder(r.iconsFolder) ?? DEFAULT_SETTINGS.iconsFolder, stampsFolder: normalizeFolder(r.stampsFolder) ?? DEFAULT_SETTINGS.stampsFolder, imagesFolder: normalizeFolder(r.imagesFolder) ?? DEFAULT_SETTINGS.imagesFolder, exportsFolder: normalizeFolder(r.exportsFolder) ?? DEFAULT_SETTINGS.exportsFolder, libraryFolder: normalizeFolder(r.libraryFolder) ?? DEFAULT_SETTINGS.libraryFolder,
     drawButtonsOrder: readOrder(r.drawButtonsOrder, known),
     drawButtonsHidden: readHidden(r.drawButtonsHidden, known),
     contextPosition: r.contextPosition === `top` ? `top` : `bottom`,

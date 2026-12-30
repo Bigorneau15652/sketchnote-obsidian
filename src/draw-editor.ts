@@ -55,7 +55,8 @@ import { newId } from "./elements";
 import { MIN_ERASE_SIZE } from "./erase-data";
 import { effectiveToolKeys, isFunctionKeyId, isKeyTool, KEY_TOOLS, keyTable, ToolKeys } from "./tool-keys";
 import { commandHotkeyText, functionCommandId } from "./hotkeys";
-import { MIN_STAMP_SIZE, STAMP_IDS, stampName, StampId } from "./stamps";
+import { MIN_STAMP_SIZE } from "./stamps";
+import type { Motif } from "./stamp-store";
 import { DEFAULT_PORTRAIT, DEFAULT_PORTRAIT_LOOK, DEFAULT_PORTRAIT_SIZE, PortraitData, portraitElement, withPortrait } from "./portrait";
 import { PortraitWindow } from "./portrait-window";
 import { FigureWindow } from "./figure-window";
@@ -1333,7 +1334,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       case `festoon`:
         return { showChoice: true, values: [...FESTOON_FORMS], icon: (v) => bubbleFormIcon(v as ShapeForm), name: (v) => formName(v as ShapeForm), read: (s) => s.festoonForm, write: (v) => ({ festoonForm: v as FestoonForm }) };
       case `point`:
-        return { showChoice: true, values: [...STAMP_IDS], icon: (v) => `sketchnote-stamp-${v}`, name: (v) => stampName(v as StampId), read: (s) => s.stamp, write: (v) => ({ stamp: v as StampId }) };
+        return { showChoice: false, values: this.api.stamps.list().map((m) => m.name), icon: (v) => this.api.stamps.find(v).icon, name: (v) => v, read: (s) => this.api.stamps.find(s.stamp).name, write: (v) => ({ stamp: v }) };
       case `eraser`:
         return {
           showChoice: false,
@@ -1575,7 +1576,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.sections.length = 0;
     // The Point tool and the eraser: only the sizes are here, the shape of the point and the tip of the eraser are chosen in the floating menu of their button.
     const stampSec = this.section(props, `stamp`);
-    this.sectionIcon(stampSec, `sketchnote-stamp-star`, t(`Forme du point`));
+    this.sectionIcon(stampSec, `sketchnote-tampon`, t(`Motif du tampon`));
     this.slider(stampSec, t(`Taille`), t(`Taille de la forme`), MIN_STAMP_SIZE, 120, 1, (st) => st.stampSize, (v) => ({ stampSize: v }));
 
 
@@ -2211,6 +2212,10 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     return this.style ? this.toolStyleFor(tool) : null;
   }
 
+  protected motifOf(name: string): Motif {
+    return this.api.stamps.find(name);
+  }
+
   protected eraserTip(): { size: number; square: boolean } | null {
     return this.tool === `eraser` && this.style ? { size: this.style.eraseSize, square: this.style.eraseShape === `square` } : null;
   }
@@ -2356,7 +2361,7 @@ function formName(form: ShapeForm): string {
 // The forms that a function offers in its floating menu.
 interface Variants {
   values: string[];
-  // Whether the button of the function shows the pictogram of the choice that is made (the eraser keeps its own, the tips are only in the floating menu).
+  // Whether the button of the function shows the pictogram of the choice that is made (the eraser and the stamp keep their own, their choices are only in the floating menu).
   showChoice: boolean;
   icon: (value: string) => string;
   name: (value: string) => string;
@@ -2375,7 +2380,7 @@ function headName(kind: Head): string {
     none: t(`Aucune`),
     arrow: t(`Flèche`),
     triangle: t(`Triangle`),
-    dot: t(`Point`),
+    dot: t(`Tampon`),
     bar: t(`Barre`),
     diamond: t(`Losange`),
     feather: t(`Empennage`),

@@ -1,4 +1,5 @@
 // Entry point of the plugin: registers the views of a sketchnote and of a drawing, the commands, the settings and the follow-up of the drawing notes.
+import { StampStore } from "./stamp-store";
 import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
 import { CanvasView } from "./canvas-view";
 import { drawFunctions } from "./draw-functions";
@@ -30,6 +31,7 @@ export default class SketchnotePlugin extends Plugin {
   drawings!: DrawingStore;
   fonts!: FontStore;
   icons!: IconStore;
+  stamps!: StampStore;
   private readonly origins = new Map<string, WorkspaceLeaf>();
   // The window that asks the name of a sketchnote created in a note is open, and the moment when a name was last given: a second request right after is ignored.
   private nameWindowOpen = false;
@@ -68,6 +70,16 @@ export default class SketchnotePlugin extends Plugin {
     this.fonts = new FontStore(this.app, () => this.settingsData.fontsFolder);
     this.icons = new IconStore(this.app, () => this.settingsData.iconsFolder);
     this.icons.start();
+    this.stamps = new StampStore(this.app, () => this.settingsData.stampsFolder);
+    this.app.workspace.onLayoutReady(() => void this.stamps.start());
+    const motifsChanged = (path: string): void => void (this.stamps.holds(path) && this.stamps.refresh());
+    this.registerEvent(this.app.vault.on(`create`, (file) => motifsChanged(file.path)));
+    this.registerEvent(this.app.vault.on(`modify`, (file) => motifsChanged(file.path)));
+    this.registerEvent(this.app.vault.on(`delete`, (file) => motifsChanged(file.path)));
+    this.registerEvent(this.app.vault.on(`rename`, (file, oldPath) => {
+      motifsChanged(file.path);
+      motifsChanged(oldPath);
+    }));
     this.zen = new ZenMode({ app: this.app, origins: this.origins, settings: () => this.settingsData, changeSettings: (patch) => this.changeSettings(patch), registerEvent: (ref) => this.registerEvent(ref) });
     // The pictures of the drawings are found in the vault by their path.
     setImageResolver((path) => {
@@ -75,7 +87,7 @@ export default class SketchnotePlugin extends Plugin {
       return file instanceof TFile ? this.app.vault.getResourcePath(file) : null;
     });
     const exportServices = new ExportServiceImpl(this.app, () => this.settingsData.exportsFolder, this.fonts);
-    const api: PluginApi = { drawings: this.drawings, fonts: this.fonts, icons: this.icons, exports: exportServices, zen: this.zen, settings: () => this.settingsData, updateSettings: (patch) => this.changeSettings(patch), onSettings: (listener) => this.listenSettings(listener), origins: this.origins };
+    const api: PluginApi = { drawings: this.drawings, fonts: this.fonts, icons: this.icons, stamps: this.stamps, exports: exportServices, zen: this.zen, settings: () => this.settingsData, updateSettings: (patch) => this.changeSettings(patch), onSettings: (listener) => this.listenSettings(listener), origins: this.origins };
     this.registerView(VIEW_TYPE, (leaf) => new SketchnoteView(leaf, api));
     this.registerExtensions([`sketchnote`], VIEW_TYPE);
     this.addCommand({ id: `toggle-zen`, name: t(`Mode zen`), callback: () => void this.zen.toggle() });

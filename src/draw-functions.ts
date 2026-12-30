@@ -148,10 +148,10 @@ export function drawFunctions(): DrawFunction[] {
     },
     {
       id: `point`,
-      icon: `dot`,
-      name: () => t(`Point`),
+      icon: `sketchnote-tampon`,
+      name: () => t(`Tampon`),
       help: () => [
-        t(`Pose une petite forme d'un clic : un disque, une croix, une étoile, un cœur, une note de musique, un soleil et bien d'autres. Le menu flottant à côté du bouton choisit la forme, le menu du bas sa taille.`),
+        t(`Pose un motif d'un clic. Le menu à côté du bouton choisit le motif, la fenêtre des réglages sa taille et sa couleur. Les motifs sont les fichiers SVG du dossier du tampon : ajoutez-en, remplacez-les ou effacez-les.`),
         t(`La forme se déplace, se redimensionne, se tourne et se colore ensuite comme une icône.`),
       ],
       tools: [`point`],

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.17.1
+
+English
+
+The button of the Stamp tool shows a rubber stamp.
+
+Français
+
+Le bouton de l'outil Tampon représente un tampon.
+
+## 1.17.0
+
+English
+
+The Point tool becomes the Stamp tool. Its motifs are the SVG files of the folder `Sketchnote/Tampon` (it can be changed in the settings): add, replace or delete them. It starts with thirteen motifs, the star first, and a button restores them.
+
+Français
+
+L'outil Point devient l'outil Tampon. Ses motifs sont les fichiers SVG du dossier `Sketchnote/Tampon` (modifiable dans les réglages) : ajoutez-en, remplacez-les ou effacez-les. Il démarre avec treize motifs, l'étoile en premier, et un bouton les remet en place.
+
 ## 1.16.1
 
 English

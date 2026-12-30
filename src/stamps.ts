@@ -26,6 +26,8 @@ export const STAMP_IDS = [
   `drop`,
   `moon`,
   `shooting`,
+  `exclamation`,
+  `question`,
 ] as const;
 export type StampId = (typeof STAMP_IDS)[number];
 
@@ -91,7 +93,24 @@ const SHAPES: Record<StampId, IconShapeData[]> = {
   drop: [solid(`M50,8 C50,8 18,46 18,64 C18,82 32,92 50,92 C68,92 82,82 82,64 C82,46 50,8 50,8 Z`)],
   moon: [solid(`M62,10 C34,16 20,40 26,64 C32,84 54,94 76,88 C54,80 44,58 52,34 C54,24 58,16 62,10 Z`)],
   shooting: [solid(polygon(starPoints(70, 34, 24, 10, 5))), outline(`M50,52 L10,90 M42,36 L8,56 M64,58 L38,92`)],
+  exclamation: [outline(`M50,10 L50,62`), solid(circle(50, 84, 9))],
+  question: [outline(`M28,32 C28,4 72,4 72,32 C72,48 50,46 50,64`), solid(circle(50, 84, 9))],
 };
+
+// The motifs that the folder of the stamps starts with; the first one is the one of the tool when nothing was chosen.
+export const START_MOTIFS: StampId[] = [`star`, `disc`, `square`, `triangle`, `diamond`, `check`, `cross`, `arrow`, `heart`, `exclamation`, `question`, `sharp`, `moon`];
+
+const Q = String.fromCharCode(34);
+
+function tag(name: string, attrs: Record<string, string | number>): string {
+  return `<${name} ${Object.entries(attrs).map(([k, v]) => `${k}=${Q}${v}${Q}`).join(` `)}/>`;
+}
+
+// The text of the SVG file of a motif: the colour is the one of the text, so that the file shows well anywhere.
+export function motifSvg(id: StampId): string {
+  const paths = SHAPES[id].map((s) => (s.fill ? tag(`path`, { d: s.d, fill: `currentColor`, stroke: `none` }) : tag(`path`, { d: s.d, fill: `none`, stroke: `currentColor`, "stroke-width": 8, "stroke-linecap": `round`, "stroke-linejoin": `round` })));
+  return `<svg xmlns=${Q}http://www.w3.org/2000/svg${Q} viewBox=${Q}0 0 100 100${Q}>\n${paths.join(`\n`)}\n</svg>\n`;
+}
 
 // Returns the shapes of a stamp (a copy: the caller may keep them in an element).
 export function stampShapes(id: StampId): IconShapeData[] {
@@ -100,18 +119,33 @@ export function stampShapes(id: StampId): IconShapeData[] {
 
 // Builds the element that a click with the Point tool puts at a point: a disc is the ellipse that the tool always made, the other shapes are icons that keep their own shapes. The line
 // is not thicker than a part of the size of the shape, so that a small shape stays readable.
-export function stampElement(id: StampId, center: Point, size: number, name: string, look: { stroke: string; strokeWidth: number; roughness: number; seed: number }, elementId: string): IconElement {
+export function stampElement(id: StampId, center: Point, size: number, name: string, look: StampLook, elementId: string): IconElement {
+  return motifElement({ shapes: stampShapes(id), vb: [0, 0, 100, 100] }, center, size, name, look, elementId);
+}
+
+export interface StampLook {
+  stroke: string;
+  strokeWidth: number;
+  roughness: number;
+  seed: number;
+}
+
+// The same for any motif: its larger side is the size of the stamp, its proportions are kept.
+export function motifElement(motif: { shapes: IconShapeData[]; vb: [number, number, number, number] }, center: Point, size: number, name: string, look: StampLook, elementId: string): IconElement {
   const side = cleanStampSize(size);
+  const [, , w, h] = motif.vb;
+  const width = r1((side * w) / Math.max(w, h));
+  const height = r1((side * h) / Math.max(w, h));
   return {
     id: elementId,
     type: `icon`,
-    x: r1(center[0] - side / 2),
-    y: r1(center[1] - side / 2),
-    width: side,
-    height: side,
+    x: r1(center[0] - width / 2),
+    y: r1(center[1] - height / 2),
+    width,
+    height,
     name,
-    vb: [0, 0, 100, 100],
-    shapes: stampShapes(id),
+    vb: [...motif.vb],
+    shapes: motif.shapes.map((s) => ({ ...s })),
     stroke: look.stroke,
     strokeWidth: Math.max(1, Math.min(look.strokeWidth, side / 8)),
     roughness: look.roughness,
@@ -144,6 +178,8 @@ export function stampName(id: StampId): string {
     drop: t(`Goutte`),
     moon: t(`Croissant de lune`),
     shooting: t(`Étoile filante`),
+    exclamation: t(`Point d'exclamation`),
+    question: t(`Point d'interrogation`),
   };
   return names[id];
 }
