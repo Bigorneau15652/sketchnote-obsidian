@@ -1,6 +1,6 @@
 // The .sketchnote file format: one JSON document that holds the page, its structure and all its elements.
 // This file has no dependency on Obsidian, so it is tested without the application.
-import { Frame, readFrames } from "./presentation";
+import { Frame, readFrames, readTransition, Transition } from "./presentation";
 import { PagePicture, readPagePicture } from "./page-picture";
 import { defaultPaletteFor, isPalette, isSafeColor } from "./color";
 import { ElementsResult, readElements, SketchElement } from "./elements";
@@ -44,6 +44,13 @@ export interface SketchnoteDoc {
   elements: SketchElement[];
   // The views of the presentation, in the order they are shown. They are never drawn in an export.
   frames?: Frame[];
+  // The whole page is shown again between two slides of the presentation.
+  overviewBetween?: true;
+  // The show starts or ends with the whole page.
+  overviewFirst?: true;
+  // How the show goes from one slide to the next (a zoom and move when there is nothing).
+  transition?: Transition;
+  overviewLast?: true;
 }
 
 export type ParseResult = { ok: true; doc: SketchnoteDoc } | { ok: false; error: string };
@@ -115,7 +122,7 @@ export function parseSketchnote(text: string): ParseResult {
   }
   const frames = raw.frames === undefined ? [] : readFrames(raw.frames);
   if (frames === null) return { ok: false, error: t(`La présentation du sketchnote est invalide.`) };
-  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements, ...(frames.length > 0 ? { frames } : {}) } };
+  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements, ...(frames.length > 0 ? { frames } : {}), ...(raw.overviewBetween === true ? { overviewBetween: true as const } : {}), ...(raw.overviewFirst === true ? { overviewFirst: true as const } : {}), ...(raw.overviewLast === true ? { overviewLast: true as const } : {}), ...(readTransition(raw.transition) ? { transition: readTransition(raw.transition)! } : {}) } };
 }
 
 // Writes a document as the text of a .sketchnote file.

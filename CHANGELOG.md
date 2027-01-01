@@ -1,5 +1,75 @@
 # Changelog
 
+## 1.35.1
+
+English
+
+The push transition goes to the left.
+
+Français
+
+La transition par glissement pousse vers la gauche.
+
+## 1.35.0
+
+English
+
+New transition between slides, push to the right; the hard cut is now called Appear.
+
+Français
+
+Nouvelle transition « Glisser vers la droite » ; « Coupure franche » s'appelle désormais « Apparaître ».
+
+## 1.34.0
+
+English
+
+Transitions between slides: zoom and move, direct glide, fade or hard cut, with their duration, for the whole presentation or for one slide.
+
+Français
+
+Transitions entre les diapos : zoom et déplacement, glissement direct, fondu ou coupure franche, avec leur durée, pour toute la présentation ou pour une diapo.
+
+## 1.33.1
+
+English
+
+The side of a slide animation is chosen with small square buttons that bear an arrow.
+
+Français
+
+Le côté d'une animation se choisit avec des petits carrés fléchés.
+
+## 1.33.0
+
+English
+
+An "Animations" menu for each slide, like a slide show: appear, fade, slide from a side or zoom, entrance or exit, on click or on time, with duration and delay, order by dragging and a preview. Both menus can be made wider or narrower. On an animated slide a click goes on instead of zooming.
+
+Français
+
+Un menu « Animations » par diapo : apparaître, fondu, glissement depuis un côté ou zoom, en entrée ou en sortie, au clic ou au minutage, avec durée et délai, ordre par glisser et aperçu. Les deux menus s'élargissent ou se rétrécissent. Sur une diapo animée, un clic avance au lieu de zoomer.
+
+## 1.32.0
+
+English
+
+Slides: Ctrl + click takes a drawing out of the selected slide or puts it back, "Animate" makes drawings appear one by one, and the show can start and end with the whole page.
+
+Français
+
+Diapos : Ctrl + clic retire un dessin de la diapo sélectionnée ou le remet, « Animer » fait apparaître les dessins un à un et la présentation peut commencer et finir par la vue globale.
+
+## 1.31.0
+
+English
+
+Presentation: the frames are now called slides, the whole page can be shown again before each slide, and the panel of the slides can be moved and folded.
+
+Français
+
+Présentation : les cadres s'appellent des diapos, la page entière peut être revue avant chaque diapo et le panneau des diapos se déplace et se réduit.
+
 ## 1.30.0
 
 English

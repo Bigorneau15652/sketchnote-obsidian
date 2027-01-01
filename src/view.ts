@@ -60,6 +60,8 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   // The frames of the presentation, and the function that ends the show that is running.
   private frameEditor: FrameEditor | null = null;
   private endShow: (() => void) | null = null;
+  // While the picture of a show is made, each element is drawn in a group of its own that bears its id.
+  private tagElements = false;
 
   // Creates the view inside a workspace leaf, with the services of the plugin.
   constructor(leaf: WorkspaceLeaf, api: PluginApi) {
@@ -283,6 +285,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
         return framesFromZones(page, zones, ratio);
       },
       present: (from) => this.present(from),
+      playSlide: (slide) => this.present(0, slide),
     });
     this.frameEditor.attach(this.scroller, this.contentEl);
     this.zoneEditor = new ZoneEditor({
@@ -325,11 +328,14 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   }
 
   // Shows the presentation of the page on the whole screen, from a frame. Public: the command of the palette calls it.
-  present(from = 0): void {
-    const frames = this.doc.frames ?? [];
+  present(from = 0, preview: number | null = null): void {
+    const all = this.doc.frames ?? [];
+    const frames = preview === null ? all : all.slice(preview, preview + 1);
+    this.tagElements = true;
     const source = this.buildExport(`all`, `page`);
+    this.tagElements = false;
     if (frames.length === 0 || !source) {
-      new Notice(t(`Ajoutez au moins un cadre et un dessin pour présenter.`));
+      new Notice(t(`Ajoutez au moins une diapo et un dessin pour présenter.`));
       return;
     }
     this.endShow?.();
@@ -337,11 +343,13 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       svg: source.svg,
       page: source.box,
       frames,
-      boxAt: (x, y) => {
-        const hit = [...this.doc.elements].reverse().find((e) => e.group !== `structure` && hitElement(e, [x, y], 4));
+      boxAt: (x, y, hidden) => {
+        const hit = [...this.doc.elements].reverse().find((e) => e.group !== `structure` && !hidden.includes(e.id) && hitElement(e, [x, y], 4));
         return hit ? elementBounds(hit) : null;
       },
       background: this.doc.page.background,
+      overview: preview === null ? { transition: this.doc.transition, between: this.doc.overviewBetween === true, first: this.doc.overviewFirst === true, last: this.doc.overviewLast === true } : {},
+      preview: preview === null ? undefined : this.contentEl,
       closed: () => {
         this.endShow = null;
         this.contentEl.focus({ preventScroll: true });
@@ -412,7 +420,9 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
 
   // The zones are not drawn in an export.
   protected drawExport(list: SketchElement[], group: SVGElement): void {
-    drawElements(list, group, { lookup: (path) => this.api.drawings.lookup(path), showZones: false, background: this.doc.page.background, ink: this.doc.page.ink });
+    const options = { lookup: (path: string) => this.api.drawings.lookup(path), showZones: false, background: this.doc.page.background, ink: this.doc.page.ink };
+    if (!this.tagElements) drawElements(list, group, options);
+    else for (const el of list) drawElements([el], svgEl(`g`, { "data-element": el.id }, group), options);
   }
 
   protected exportPartName(): string {

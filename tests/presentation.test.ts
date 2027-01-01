@@ -1,7 +1,7 @@
 // Tests of the frames of a presentation and of the movement of the camera.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cameraView, frameAround, framesFromZones, moveFrame, newFrameId, readFrames, tracedFrame } from "../src/presentation";
+import { cameraView, frameAround, framesFromZones, moveFrame, newFrameId, readFrames, showSteps, readTransition, setAnims, slideSteps, toggleHidden, tracedFrame } from "../src/presentation";
 import { createEmptyDoc, parseSketchnote, serializeSketchnote } from "../src/file-format";
 
 const frame = { id: `f1`, x: 0, y: 0, w: 160, h: 90 };
@@ -42,4 +42,55 @@ test(`les cadres sont enregistres avec la page, et un cadre faux est refuse`, ()
   assert.deepEqual(read.ok && read.doc.frames, doc.frames);
   assert.equal(readFrames([{ ...frame, w: -1 }]), null);
   assert.equal(parseSketchnote(serializeSketchnote({ ...doc, frames: [frame, frame] })).ok, false);
+});
+
+const page = { x: 0, y: 0, w: 1000, h: 500 };
+const all = { x: -50, y: 0, w: 1100, h: 600 };
+const small = { x: 0, y: 0, w: 100, h: 50 };
+
+test(`la page entiere revient entre deux diapos quand on le demande, sauf apres une vue d'ensemble`, () => {
+  assert.deepEqual(showSteps([all, small, small], page, { between: true }).map((s) => [s.view === page, s.slide]), [[false, 0], [false, 1], [true, 1], [false, 2]]);
+  assert.equal(showSteps([all, small, small], page).length, 3);
+});
+
+test(`la vue globale ouvre et ferme la presentation, sans doubler une diapo qui montre deja tout`, () => {
+  assert.deepEqual(showSteps([small], page, { first: true, last: true }).map((s) => s.slide), [-1, 0, -1]);
+  assert.deepEqual(showSteps([all], page, { first: true, last: true }).map((s) => s.slide), [0]);
+});
+
+const anim = (ids: string[], more: Record<string, unknown> = {}) => ({ ids, effect: `fade` as const, start: `click` as const, duration: 1, delay: 0, ...more });
+
+test(`un element qui entre est cache avant son clic, un element qui sort reste visible jusque-la`, () => {
+  const steps = slideSteps({ hidden: [`x`], anims: [anim([`a`]), anim([`b`, `c`]), anim([`d`], { exit: true })] });
+  assert.deepEqual(steps.map((s) => s.hidden.sort()), [[`a`, `b`, `c`, `x`], [`b`, `c`, `x`], [`x`], [`d`, `x`]]);
+});
+
+test(`avec et apres le precedent s'enchainent sans clic, avec leur delai`, () => {
+  const steps = slideSteps({ anims: [anim([`a`], { start: `after` }), anim([`b`]), anim([`c`], { start: `with`, delay: 0.5 }), anim([`d`], { start: `after`, delay: 1 })] });
+  assert.equal(steps.length, 2);
+  assert.deepEqual(steps[0].play.map((p) => p.at), [0]);
+  assert.deepEqual(steps[1].play.map((p) => p.at), [0, 0.5, 2.5]);
+});
+
+test(`les anciennes apparitions une a une deviennent des fondus au clic`, () => {
+  const frames = readFrames([{ id: `f1`, ...small, steps: [[`a`]] }]);
+  assert.deepEqual(frames?.[0].anims, [{ ids: [`a`], effect: `fade`, start: `click`, duration: 0.4, delay: 0 }]);
+  assert.equal(readFrames([{ id: `f1`, ...small, anims: [{ ids: [`a`], effect: `boom`, start: `click` }] }]), null);
+});
+
+test(`retirer et animer un element s'excluent`, () => {
+  const animated = setAnims({ id: `f1`, ...small, hidden: [`a`] }, [anim([`a`]), anim([`b`])]);
+  assert.equal(animated.hidden, undefined);
+  const out = toggleHidden(animated, [`a`]);
+  assert.deepEqual([out.hidden, out.anims?.map((a) => a.ids)], [[`a`], [[`b`]]]);
+  assert.equal(toggleHidden(out, [`a`]).hidden, undefined);
+});
+
+test(`chaque diapo garde sa transition, les autres suivent celle de la presentation`, () => {
+  const fade = { effect: `fade` as const, duration: 2 };
+  const glide = { effect: `glide` as const, duration: 1 };
+  const steps = showSteps([{ ...small, transition: fade }, small], page, { transition: glide, last: true });
+  assert.deepEqual(steps.map((s) => s.transition), [fade, glide, glide]);
+  assert.deepEqual(readTransition({ effect: `zoom`, duration: 99 }), { effect: `zoom`, duration: 3 });
+  assert.equal(readTransition({ effect: `spin`, duration: 1 }), null);
 });

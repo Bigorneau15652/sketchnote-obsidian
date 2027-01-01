@@ -2307,3 +2307,22 @@ body.sketchnote-zen .workspace-tab-header-container {
 .sketchnote-show-bar { position: absolute; width: max-content; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #202228; color: #ffffff; opacity: 0; pointer-events: none; max-width: calc(100% - 16px); }
 .sketchnote-show-bar.is-on { opacity: 0.92; pointer-events: auto; }
 .sketchnote-show-bar button { background: #353842; color: #ffffff; }
+
+.sketchnote-frames-head { cursor: move; touch-action: none; user-select: none; }
+.sketchnote-frames-corner { display: flex; gap: 4px; cursor: default; }
+.sketchnote-frames-between { display: flex; align-items: center; gap: 6px; }
+
+/* The content of the selected slide: what is left out, and the order of what appears. */
+.sketchnote-frame-out { fill: #d6332a22; stroke: #d6332a; }
+.sketchnote-frame-step { fill: #d97706; }
+.sketchnote-show.is-preview { position: absolute; z-index: 40; }
+.sketchnote-frames-grab { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; touch-action: none; }
+.sketchnote-frames-grab:hover { background: var(--background-modifier-hover); }
+.sketchnote-frames-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+.sketchnote-frames-fields > div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.sketchnote-frames-fields input[type=range] { flex: 1; min-width: 60px; }
+.sketchnote-frames-row { flex-wrap: wrap; }
+.sketchnote-frames-anim { flex: 1; min-width: 120px; cursor: pointer; }
+.sketchnote-frames-anim small { display: block; color: var(--text-muted); }
+.sketchnote-frame-picked { fill: none; stroke: #7c3aed; }
+.sketchnote-frames-panel button.sketchnote-frames-arrow { width: 34px; height: 34px; padding: 0; font-size: 18px; }
