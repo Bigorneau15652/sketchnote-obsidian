@@ -169,7 +169,19 @@ export interface FreedrawElement extends BaseElement, Strokes, Fills, BrushField
 
 // A text written inside a shape (a rectangle, an ellipse or a diamond). It belongs to the shape: it moves, turns, is copied and deleted with it. It is centred in the
 // shape (the middle of the part inside), wraps to the width of that part and takes its colour from the fill. The size is one of the sizes of texts.
-export interface ShapeLabel extends TextFormat {
+export interface TextLooks {
+  warp?: WarpKind;
+  warpAmount?: number;
+  vertical?: boolean;
+  relief?: number;
+  reliefLight?: number;
+  reliefReach?: number;
+  reliefTone?: number;
+}
+
+export interface ShapeLabel extends TextFormat, TextLooks {
+  // The rotation of the text inside its shape, in degrees (the shape itself does not turn).
+  angle?: number;
   // The colour of the letters, when one was chosen (otherwise it suits the fill, or it is the one of the line).
   color?: string;
   text: string;
@@ -591,6 +603,22 @@ function readBorder(value: Record<string, unknown>, withRadius: boolean): { bord
   return out;
 }
 
+// Reads the distortion, the vertical writing and the relief of a text (a text of its own or the text of a shape). Returns null when a value is not valid.
+function readTextLooks(value: Record<string, unknown>): TextLooks | null {
+  if (value.warp !== undefined && !isWarpKind(value.warp)) return null;
+  if (value.warpAmount !== undefined && (typeof value.warpAmount !== `number` || !Number.isFinite(value.warpAmount) || Math.abs(value.warpAmount) > MAX_WARP_AMOUNT)) return null;
+  if (value.vertical !== undefined && typeof value.vertical !== `boolean`) return null;
+  if (value.relief !== undefined && (typeof value.relief !== `number` || !Number.isFinite(value.relief) || value.relief < 0 || value.relief > MAX_RELIEF)) return null;
+  if (value.reliefLight !== undefined && (typeof value.reliefLight !== `number` || !Number.isFinite(value.reliefLight) || value.reliefLight < 0 || value.reliefLight > 360)) return null;
+  if (value.reliefReach !== undefined && (typeof value.reliefReach !== `number` || !Number.isFinite(value.reliefReach) || value.reliefReach < 0 || value.reliefReach > 100)) return null;
+  if (value.reliefTone !== undefined && (typeof value.reliefTone !== `number` || !Number.isFinite(value.reliefTone) || Math.abs(value.reliefTone) > MAX_RELIEF_TONE)) return null;
+  // The light and the tone only mean something with a relief, and the usual ones are not kept.
+  const reliefFields = typeof value.relief === `number` && value.relief > 0 ? { relief: Math.round(value.relief), ...(typeof value.reliefLight === `number` && Math.round(value.reliefLight) !== DEFAULT_RELIEF_LIGHT ? { reliefLight: Math.round(value.reliefLight) } : {}), ...(typeof value.reliefReach === `number` && Math.round(value.reliefReach) !== DEFAULT_RELIEF_REACH ? { reliefReach: Math.round(value.reliefReach) } : {}), ...(typeof value.reliefTone === `number` && Math.round(value.reliefTone) !== 0 ? { reliefTone: Math.round(value.reliefTone) } : {}) } : {};
+  // The strength only means something with a distortion, and the usual one is not kept.
+  const warpFields = value.warp === undefined ? {} : { warp: value.warp, ...(typeof value.warpAmount === `number` && value.warpAmount !== DEFAULT_WARP_AMOUNT ? { warpAmount: value.warpAmount } : {}) };
+  return { ...warpFields, ...reliefFields, ...(value.vertical === true ? { vertical: true as const } : {}) } as TextLooks;
+}
+
 // Reads the optional label of a shape: a text, a font, a size and an alignment. Returns null when it is present and wrong, undefined when absent.
 function readLabel(value: unknown): ShapeLabel | undefined | null {
   if (value === undefined) return undefined;
@@ -600,8 +628,10 @@ function readLabel(value: unknown): ShapeLabel | undefined | null {
   if (typeof size !== `number` || !Number.isFinite(size) || size < MIN_FONT_SIZE || size > MAX_FONT_SIZE) return null;
   if (align !== undefined && !TEXT_ALIGNS.includes(align as TextAlign)) return null;
   const format = readFormat(value);
-  if (format === null || (value.color !== undefined && !isSafeColor(value.color))) return null;
-  return { text, font, size, ...(align === undefined ? {} : { align: align as TextAlign }), ...format, ...(value.color !== undefined ? { color: value.color as string } : {}) };
+  const looks = readTextLooks(value);
+  const angle = readAngle(value.angle);
+  if (format === null || looks === null || angle === null || (value.color !== undefined && !isSafeColor(value.color))) return null;
+  return { text, font, size, ...(align === undefined ? {} : { align: align as TextAlign }), ...format, ...looks, ...(angle === 0 ? {} : { angle }), ...(value.color !== undefined ? { color: value.color as string } : {}) };
 }
 
 // Reads one element and copies only its known fields. Returns null when it is not valid.
@@ -639,20 +669,11 @@ function readElement(value: unknown): SketchElement | null {
     const angle = readAngle(value.angle);
     if (angle === null) return null;
     if (value.zone !== undefined && typeof value.zone !== `boolean`) return null;
-    if (value.warp !== undefined && !isWarpKind(value.warp)) return null;
-    if (value.warpAmount !== undefined && (typeof value.warpAmount !== `number` || !Number.isFinite(value.warpAmount) || Math.abs(value.warpAmount) > MAX_WARP_AMOUNT)) return null;
-    if (value.vertical !== undefined && typeof value.vertical !== `boolean`) return null;
-    if (value.relief !== undefined && (typeof value.relief !== `number` || !Number.isFinite(value.relief) || value.relief < 0 || value.relief > MAX_RELIEF)) return null;
-    if (value.reliefLight !== undefined && (typeof value.reliefLight !== `number` || !Number.isFinite(value.reliefLight) || value.reliefLight < 0 || value.reliefLight > 360)) return null;
-    if (value.reliefReach !== undefined && (typeof value.reliefReach !== `number` || !Number.isFinite(value.reliefReach) || value.reliefReach < 0 || value.reliefReach > 100)) return null;
-    if (value.reliefTone !== undefined && (typeof value.reliefTone !== `number` || !Number.isFinite(value.reliefTone) || Math.abs(value.reliefTone) > MAX_RELIEF_TONE)) return null;
-    // The light and the tone only mean something with a relief, and the usual ones are not kept.
-    const reliefFields = typeof value.relief === `number` && value.relief > 0 ? { relief: Math.round(value.relief), ...(typeof value.reliefLight === `number` && Math.round(value.reliefLight) !== DEFAULT_RELIEF_LIGHT ? { reliefLight: Math.round(value.reliefLight) } : {}), ...(typeof value.reliefReach === `number` && Math.round(value.reliefReach) !== DEFAULT_RELIEF_REACH ? { reliefReach: Math.round(value.reliefReach) } : {}), ...(typeof value.reliefTone === `number` && Math.round(value.reliefTone) !== 0 ? { reliefTone: Math.round(value.reliefTone) } : {}) } : {};
-    // The strength only means something with a distortion, and the usual one is not kept.
-    const warpFields = value.warp === undefined ? {} : { warp: value.warp, ...(typeof value.warpAmount === `number` && value.warpAmount !== DEFAULT_WARP_AMOUNT ? { warpAmount: value.warpAmount } : {}) };
+    const looks = readTextLooks(value);
+    if (looks === null) return null;
     const format = readFormat(value);
     if (format === null) return null;
-    return { ...head, type, x, y, width, height, ...format, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...warpFields, ...reliefFields, ...(value.vertical === true ? { vertical: true as const } : {}), ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
+    return { ...head, type, x, y, width, height, ...format, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...looks, ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
   }
   const { stroke, strokeWidth } = value;
   if (!isSafeColor(stroke)) return null;

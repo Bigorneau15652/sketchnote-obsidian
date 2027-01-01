@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.26.0
+
+English
+
+The selected elements (shapes, texts, pictures, groups) can be aligned (left, centre, right, top, middle, bottom) and spread with the same space between them, horizontally or vertically, with the new button of the bottom bar.
+
+Français
+
+Les éléments sélectionnés (formes, textes, images, groupes) peuvent être alignés (gauche, centre, droite, haut, milieu, bas) et distribués avec le même espace entre eux, à l'horizontale ou à la verticale, avec le nouveau bouton de la barre du bas.
+
+## 1.25.0
+
+English
+
+The text written in a shape can be distorted, written vertically, given a 3D relief and turned inside the shape, without turning the shape.
+
+Français
+
+Le texte écrit dans une forme peut être déformé, écrit à la verticale, mis en relief 3D et pivoté dans la forme, sans faire pivoter la forme.
+
 ## 1.24.0
 
 English

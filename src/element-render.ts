@@ -1,5 +1,6 @@
 // Draws the elements of a page or of a drawing into an SVG group. Built with the DOM only: nothing is ever parsed from text.
 // A hand drawn or clean line comes from shape-paths; a frame of a drawing shows the drawing it points to, fitted to its width.
+import type { ShapeLabel } from "./elements";
 import { casedText, formatAttributes } from "./text-format";
 import { DEFAULT_WARP_AMOUNT, glyphTransform, layoutWarp } from "./text-warp";
 import { DEFAULT_RELIEF_LIGHT, DEFAULT_RELIEF_REACH, reliefLayers, sideColor } from "./text-relief";
@@ -12,6 +13,7 @@ import { fontStack } from "./fonts";
 import { labelColor, labelLayout, LabeledShape, lineLabelLayout } from "./labels";
 import { measureLine } from "./measure";
 import { keepSpaces, lineMiddle, textLines, wrapLines } from "./text-layout";
+import { refitText } from "./text-layout";
 import { contentBox, fitInFrame, SketchdrawDoc } from "./drawing-file";
 import { slotStyle } from "./page-background";
 import { elementPaths } from "./shape-paths";
@@ -146,12 +148,30 @@ function drawLabel(el: LabeledShape, parent: Element, ink: string): void {
   const label = el.label;
   if (!label) return;
   const layout = labelLayout(el, label, measureLine);
+  // The rotation turns the text about the middle of the room it has in the shape.
+  const cx = layout.box.x + layout.box.w / 2;
+  const cy = layout.box.y + layout.box.h / 2;
+  const holder = label.angle ? svgEl(`g`, { transform: `rotate(${label.angle} ${cx} ${cy})` }, parent) : parent;
+  if (label.warp !== undefined || label.vertical === true || (label.relief ?? 0) > 0) {
+    drawText(labelAsText(el, label, layout, labelColor(el, ink)), holder);
+    return;
+  }
   const anchor = layout.align === `center` ? `middle` : layout.align === `right` ? `end` : `start`;
-  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, parent);
+  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, holder);
   layout.lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
     row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), label);
   });
+}
+
+// Returns the text of a shape as a text of its own, placed where the shape writes it, so that it can be distorted, written vertically or given a relief.
+function labelAsText(el: LabeledShape, label: ShapeLabel, layout: ReturnType<typeof labelLayout>, colour: string): TextElement {
+  const { box, align } = layout;
+  const base: TextElement = { ...label, id: el.id, type: `text`, x: box.x, y: box.y, width: box.w, height: box.h, stroke: colour, text: label.vertical === true ? label.text : layout.lines.join(`\n`), align };
+  delete base.angle;
+  const fitted = refitText(base, measureLine);
+  const x = align === `left` ? box.x : align === `right` ? box.x + box.w - fitted.width : box.x + (box.w - fitted.width) / 2;
+  return { ...fitted, x, y: box.y + (box.h - fitted.height) / 2 };
 }
 
 // Draws a text: its relief (copies of the letters pushed away from the light, in the colour of the sides) when it has one, then the text itself.

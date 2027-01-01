@@ -43,3 +43,16 @@ test(`la mise en forme et la couleur sont relues, une valeur fausse refuse le fi
   assert.deepEqual((read as { elements: RectElement[] }).elements[0].label, (styled as RectElement).label);
   assert.equal(readElements([{ ...styled, label: { text: `a`, font: `caveat`, size: 32, color: `url(x)` } }]).ok, false);
 });
+
+test(`le texte d'une forme se deforme, se releve et pivote sans toucher a la forme`, () => {
+  const done = applyStyle(box, { warp: `arc`, relief: 6, vertical: true, textAngle: 30 }) as RectElement;
+  assert.equal(done.label?.warp, `arc`);
+  assert.equal(done.label?.relief, 6);
+  assert.equal(done.label?.angle, 30);
+  assert.equal(done.angle, undefined);
+  assert.equal(`warp` in done, false);
+  const read = readElements(JSON.parse(JSON.stringify([done])));
+  assert.deepEqual((read as { elements: RectElement[] }).elements[0].label, done.label);
+  const back = applyStyle(done, { warp: `none`, relief: 0, vertical: false, textAngle: 0 }) as RectElement;
+  assert.deepEqual(back.label, box.label);
+});

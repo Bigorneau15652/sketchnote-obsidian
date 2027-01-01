@@ -1,6 +1,17 @@
 // English translations: the French text is the key. Every text passed to t() in the code must be listed here (a test checks it).
 // Variable values are written {0}, {1}... as in the French text.
 const PAIRS: [string, string][] = [
+  [`Aligner et distribuer`, `Align and distribute`],
+  [`Aligner à gauche`, `Align left`],
+  [`Aligner au centre (verticalement)`, `Align centres (vertically)`],
+  [`Aligner à droite`, `Align right`],
+  [`Aligner en haut`, `Align top`],
+  [`Aligner au milieu (horizontalement)`, `Align middles (horizontally)`],
+  [`Aligner en bas`, `Align bottom`],
+  [`Distribuer horizontalement`, `Distribute horizontally`],
+  [`Distribuer verticalement`, `Distribute vertically`],
+  [`Rotation du texte dans la forme`, `Rotation of the text inside the shape`],
+  [`Rotation du texte dans la forme, en degrés : la forme ne tourne pas`, `Rotation of the text inside the shape, in degrees: the shape does not turn`],
   [`Gras`, `Bold`],
   [`Italique`, `Italic`],
   [`Casse normale`, `Normal case`],

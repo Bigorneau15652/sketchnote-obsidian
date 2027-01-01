@@ -1,6 +1,6 @@
 {
   "name": "sketchnote",
-  "version": "1.24.0",
+  "version": "1.26.0",
   "description": "Obsidian plugin to draw sketchnotes: one page that mixes drawings and handwritten text.",
   "main": "main.js",
   "scripts": {

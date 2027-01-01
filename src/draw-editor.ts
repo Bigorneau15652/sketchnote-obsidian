@@ -1910,6 +1910,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     const warpRow = warpSec.createDiv({ cls: `sketchdraw-row` });
     this.dropdown(warpRow, t(`Déformation du texte`), [`none`, ...WARP_KINDS] as (WarpKind | `none`)[], (v) => `sketchnote-warp-${v}`, warpName, (s) => s.warp, (v) => ({ warp: v }), true);
     this.slider(warpSec, t(`Intensité`), t(`Intensité de la déformation : d'un sens à l'autre, 0 pour aucune`), -100, 100, 5, (s) => Math.round(s.warpAmount * 100), (v) => ({ warpAmount: v / 100 }), (s) => s.warp !== `none`);
+    // The text of a shape turns on its own, without the shape (a text of its own is turned with its handle).
+    this.slider(warpSec, t(`Rotation du texte dans la forme`), t(`Rotation du texte dans la forme, en degrés : la forme ne tourne pas`), -180, 180, 5, (s) => s.textAngle, (v) => ({ textAngle: v }), () => panelKinds(this.tool, this.selectedElements()).has(`shape-text`));
     this.checkbox(warpSec, `align-vertical-space-around`, t(`Texte vertical`), (s) => s.vertical, (on) => ({ vertical: on }), true);
     // The relief (3D) of the text: its thickness, where the light comes from (the relief goes the other way) and how the colour of the sides is moved from its automatic shade.
     this.slider(warpSec, t(`Épaisseur 3D`), t(`Épaisseur du relief des lettres, en pixels (0 pour aucun)`), 0, 30, 1, (s) => s.relief, (v) => ({ relief: v }));

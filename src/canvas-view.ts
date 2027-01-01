@@ -10,6 +10,7 @@ import { resizeCursor } from "./cursors";
 import type { ContextAction } from "./context-menu";
 import { canUngroup, expandToGroups, groupAction, groupElements, topGroupId, ungroupElements } from "./groups";
 import { flipElements } from "./flip";
+import { AlignMode, alignElements, alignUnits, spreadElements } from "./align";
 import { anyLocked, freeIds, isLocked, lockAction, lockElements } from "./lock";
 import { measureLine } from "./measure";
 import { refitText } from "./text-layout";
@@ -126,6 +127,7 @@ export abstract class CanvasView<D> extends TextFileView {
   private restoreButton: HTMLButtonElement | null = null;
   private saveButton: HTMLButtonElement | null = null;
   private groupIcon = ``;
+  private alignButton: HTMLButtonElement | null = null;
   private lockSelectionButton: HTMLButtonElement | null = null;
   private lockIcon = ``;
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -368,6 +370,7 @@ export abstract class CanvasView<D> extends TextFileView {
     this.button(levels, `arrow-down`, t(`Descendre d'un niveau`), () => this.reorderSelection(`down`));
     this.button(levels, `arrow-up`, t(`Monter d'un niveau`), () => this.reorderSelection(`up`));
     this.button(levels, `bring-to-front`, t(`Mettre au premier plan`), () => this.reorderSelection(`front`));
+    this.alignButton = this.button(levels, `align-start-vertical`, t(`Aligner et distribuer`), () => this.openAlignMenu());
     const row = actions.createDiv({ cls: `sketchnote-bar-block` });
     row.setAttribute(`aria-label`, t(`Actions`));
     this.groupButton = this.button(row, `group`, t(`Grouper`), () => this.toggleGroup());
@@ -401,6 +404,35 @@ export abstract class CanvasView<D> extends TextFileView {
     if (this.restoreButton) this.restoreButton.disabled = !this.selectedElements().some((e) => e.erase !== undefined && e.locked !== true);
     this.updateCursor();
     this.onSelectionChanged();
+  }
+
+  // The menu that aligns the selected elements with each other, or spreads them with the same space between them.
+  private openAlignMenu(): void {
+    const count = alignUnits(this.elementsOf(this.doc), this.selected, this.editingGroup).length;
+    const menu = new Menu();
+    const add = (title: string, icon: string, enabled: boolean, change: (elements: SketchElement[]) => SketchElement[]): void => {
+      menu.addItem((i) => {
+        i.setTitle(title).setIcon(icon).setDisabled(!enabled).onClick(() => {
+          const elements = this.elementsOf(this.doc);
+          const next = change(elements);
+          if (next.some((el, k) => el !== elements[k])) this.commitElements(next);
+          this.contentEl.focus({ preventScroll: true });
+        });
+      });
+    };
+    const align = (title: string, icon: string, mode: AlignMode): void => add(title, icon, count > 1, (els) => alignElements(els, this.selected, mode, this.editingGroup));
+    align(t(`Aligner à gauche`), `align-start-vertical`, `left`);
+    align(t(`Aligner au centre (verticalement)`), `align-center-vertical`, `center`);
+    align(t(`Aligner à droite`), `align-end-vertical`, `right`);
+    menu.addSeparator();
+    align(t(`Aligner en haut`), `align-start-horizontal`, `top`);
+    align(t(`Aligner au milieu (horizontalement)`), `align-center-horizontal`, `middle`);
+    align(t(`Aligner en bas`), `align-end-horizontal`, `bottom`);
+    menu.addSeparator();
+    add(t(`Distribuer horizontalement`), `align-horizontal-distribute-center`, count > 2, (els) => spreadElements(els, this.selected, `horizontal`, this.editingGroup));
+    add(t(`Distribuer verticalement`), `align-vertical-distribute-center`, count > 2, (els) => spreadElements(els, this.selected, `vertical`, this.editingGroup));
+    const at = this.alignButton?.getBoundingClientRect();
+    menu.showAtPosition({ x: at?.left ?? 0, y: at?.top ?? 0 });
   }
 
   // Shows what the group button does for the selection: the group pictogram to group several elements, the ungroup pictogram when a group is selected, and nothing

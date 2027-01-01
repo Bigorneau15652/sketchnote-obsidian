@@ -32,7 +32,7 @@ function kindsOf(elements: SketchElement[]): Set<string> {
       if (e.type === `icon`) return e.portrait ? [`portrait`] : e.solid ? (e.solid.warp ? [`icon`, `solid`, `deformed`] : [`icon`, `solid`]) : [`icon`];
       if (e.type === `image`) return [`image`];
       // A bubble or a festoon is a rectangle with a form: it has the settings of a shape, and the choice of its form instead of the corners.
-      if (e.type === `rect` && e.form !== undefined) return e.label ? [isBubbleForm(e.form) ? `bubble` : `festoon`, `text`] : [isBubbleForm(e.form) ? `bubble` : `festoon`];
+      if (e.type === `rect` && e.form !== undefined) return e.label ? [isBubbleForm(e.form) ? `bubble` : `festoon`, `text`, `shape-text`] : [isBubbleForm(e.form) ? `bubble` : `festoon`];
       const labelled = (e.type === `rect` || e.type === `ellipse` || e.type === `diamond` || e.type === `triangle` || e.type === `line` || e.type === `arrow`) && e.label;
       // A line that comes back to its start is a closed shape: it can have a fill.
       const closed = e.type === `line` && isClosedLine(e.points) ? [`line-closed`] : [];
@@ -42,7 +42,9 @@ function kindsOf(elements: SketchElement[]): Set<string> {
       const arrowFill = e.type === `arrow` ? [`arrow-fill`] : [];
       // A rectangle that has the points of its outline is a free shape: it has no border of its own and no rounded corners.
       const kind = e.type === `rect` && e.poly !== undefined ? `freeshape` : e.type;
-      return labelled ? [kind, `text`, ...closed, ...arrowFill, ...deformed] : [kind, ...closed, ...arrowFill, ...deformed];
+      // The text written in a shape can also be distorted, written vertically, given a relief and turned; the text of a line cannot.
+      const inShape = e.type === `line` || e.type === `arrow` ? [] : [`shape-text`];
+      return labelled ? [kind, `text`, ...inShape, ...closed, ...arrowFill, ...deformed] : [kind, ...closed, ...arrowFill, ...deformed];
     }),
   );
 }
@@ -102,7 +104,7 @@ export function sectionShown(section: PanelSection, kinds: Set<string>): boolean
     case `text`:
       return kinds.has(`text`);
     case `warp`:
-      return kinds.has(`free-text`);
+      return kinds.has(`free-text`) || kinds.has(`shape-text`);
     case `icon`:
       return kinds.has(`icon`) || kinds.has(`portrait`);
     case `image`:
