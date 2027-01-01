@@ -28,6 +28,8 @@ export const STAMP_IDS = [
   `shooting`,
   `exclamation`,
   `question`,
+  `pin`,
+  `pushpin`,
 ] as const;
 export type StampId = (typeof STAMP_IDS)[number];
 
@@ -95,10 +97,13 @@ const SHAPES: Record<StampId, IconShapeData[]> = {
   shooting: [solid(polygon(starPoints(70, 34, 24, 10, 5))), outline(`M50,52 L10,90 M42,36 L8,56 M64,58 L38,92`)],
   exclamation: [outline(`M50,10 L50,62`), solid(circle(50, 84, 9))],
   question: [outline(`M28,32 C28,4 72,4 72,32 C72,48 50,46 50,64`), solid(circle(50, 84, 9))],
+  // The marker of a map, with its round hole (drawn the other way round), and a drawing pin.
+  pin: [solid(`M50,96 C50,96 18,60 18,38 C18,20 32,6 50,6 C68,6 82,20 82,38 C82,60 50,96 50,96 Z M63,38 A13,13 0 1 0 37,38 A13,13 0 1 0 63,38 Z`)],
+  pushpin: [solid(`M32,8 L68,8 L68,18 L61,20 L63,44 C73,48 79,55 79,64 L21,64 C21,55 27,48 37,44 L39,20 L32,18 Z`), outline(`M50,64 L50,94`)],
 };
 
 // The motifs that the folder of the stamps starts with; the first one is the one of the tool when nothing was chosen.
-export const START_MOTIFS: StampId[] = [`star`, `disc`, `square`, `triangle`, `diamond`, `check`, `cross`, `arrow`, `heart`, `exclamation`, `question`, `sharp`, `moon`];
+export const START_MOTIFS: StampId[] = [`star`, `disc`, `square`, `triangle`, `diamond`, `check`, `cross`, `arrow`, `heart`, `exclamation`, `question`, `sharp`, `moon`, `pin`, `pushpin`];
 
 const Q = String.fromCharCode(34);
 
@@ -180,6 +185,8 @@ export function stampName(id: StampId): string {
     shooting: t(`Étoile filante`),
     exclamation: t(`Point d'exclamation`),
     question: t(`Point d'interrogation`),
+    pin: t(`Repère`),
+    pushpin: t(`Punaise`),
   };
   return names[id];
 }

@@ -1,5 +1,6 @@
 // The text written inside a shape: the part of the shape that holds it, its colour and its lines. Pure module: the width of a piece of text is given by the caller (the browser
 // measures it), so this is tested without a page.
+import { numberTextSize } from "./numbers";
 import type { TextFormat } from "./text-format";
 import { drawnPoints } from "./curves";
 import type { ArrowElement, DiamondElement, EllipseElement, LineElement, Point, RectElement, ShapeLabel, SketchElement, TriangleElement } from "./elements";
@@ -72,13 +73,21 @@ export interface LabelLayout {
   anchorX: number;
 }
 
+function numberLabelSize(el: LabeledShape, length: number): number {
+  const [w, h] = el.type === `ellipse` ? [2 * el.rx, 2 * el.ry] : [el.width, el.height];
+  return numberTextSize(w, h, length, el.type === `triangle` || (el.type === `rect` && el.form === `marker`));
+}
+
 export function labelLayout(el: LabeledShape, label: ShapeLabel, measure: (line: string, font: string, size: number, format?: TextFormat) => number): LabelLayout {
   const box = labelBox(el);
-  const lines = wrapLines(label.text, box.w, (line) => measure(line, label.font, label.size, label));
-  const lineHeight = label.size * LINE_HEIGHT;
+  // A number fills its shape (it grows with it) and stays on one line.
+  const marked = el.num !== undefined;
+  const size = marked ? numberLabelSize(el, label.text.length) : label.size;
+  const lines = marked ? [label.text] : wrapLines(label.text, box.w, (line) => measure(line, label.font, size, label));
+  const lineHeight = size * LINE_HEIGHT;
   const align = label.align ?? `center`;
   const anchorX = align === `left` ? box.x : align === `right` ? box.x + box.w : box.x + box.w / 2;
-  return { lines, box, top: box.y + (box.h - lines.length * lineHeight) / 2, size: label.size, lineHeight, align, anchorX };
+  return { lines, box, top: box.y + (box.h - lines.length * lineHeight) / 2, size, lineHeight, align, anchorX };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------- the text of a line

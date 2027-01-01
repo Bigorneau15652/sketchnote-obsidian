@@ -1,5 +1,7 @@
 // The engine shared by the view of a page and the view of a drawing: zoom and pan, selection, move, resize, rotate, creation of elements with the tools,
 // undo and redo, keyboard shortcuts, and the bottom bar. A subclass says what the document is, how its surface is drawn and which tools it offers.
+import { DEFAULT_NUMBER_SPEC, nextValue, numberElement, NumberSpec, readingOrder, withValue } from "./numbers";
+import { NumberAction, NumberModal } from "./number-modal";
 import { drawElement, PLAIN } from "./element-render";
 import { Menu, Notice, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
 import { newId, SketchElement } from "./elements";
@@ -622,6 +624,11 @@ export abstract class CanvasView<D> extends TextFileView {
 
   // One press of Escape does one thing (see escape-step.ts): it ends what is going on, from the most specific to the most general. The drawing mode is never left by Escape.
   private onEscape(): void {
+    if (this.placingNumbers) {
+      this.placingNumbers = false;
+      this.renderUi();
+      return;
+    }
     const step = escapeStep({ multi: this.multi !== null, pointEdit: this.pointEdit !== null, gesture: this.gesture !== null, tool: this.tool, selected: this.selected.size, editingGroup: this.editingGroup !== null });
     if (step === `multi`) {
       // The line ends (a free shape closes) and the tool that selects comes back at once, with the new shape selected.
@@ -900,6 +907,92 @@ export abstract class CanvasView<D> extends TextFileView {
     if (!next) return;
     this.doc = this.restoreFrom(next, this.doc);
     this.afterChange(true);
+  }
+
+  // The look of the numbers, as it was last chosen, and whether a click places the next one.
+  private numberSpec: NumberSpec = { ...DEFAULT_NUMBER_SPEC };
+  private placingNumbers = false;
+
+  // The colours of the page (the editor of the drawings gives its palette).
+  protected paletteOf(): string[] {
+    return [`#000000`];
+  }
+
+  // The places of the numbers of the zones of the page (none outside a page with a structure).
+  protected numberSpots(_size: number): { at: [number, number]; slot: number }[] {
+    return [];
+  }
+
+  // Opens the window of the numbers. Public: the command of the palette calls it.
+  openNumbers(): void {
+    const numbers = this.numberTargets();
+    new NumberModal(this.app, {
+      spec: this.numberSpec,
+      palette: this.paletteOf(),
+      zones: this.numberSpots(this.numberSpec.size).length,
+      numbers: numbers.length,
+      selected: numbers.filter((e) => this.selected.has(e.id)).length,
+      run: (action, spec) => this.runNumbers(action, spec),
+    }).open();
+  }
+
+  // The numbers that an action changes: the selected ones, or all of them when none is selected.
+  private numberTargets(): SketchElement[] {
+    const all = this.elementsOf(this.doc).filter((e) => `num` in e && e.num !== undefined && e.locked !== true);
+    const picked = all.filter((e) => this.selected.has(e.id));
+    return picked.length > 0 ? picked : all;
+  }
+
+  private makeNumber(value: number, at: [number, number], id: string): SketchElement {
+    const palette = this.paletteOf();
+    return numberElement(this.numberSpec, value, at, id, this.style?.font ?? `caveat`, palette[0] ?? `#000000`, palette);
+  }
+
+  private runNumbers(action: NumberAction, spec: NumberSpec): void {
+    this.numberSpec = spec;
+    const elements = this.elementsOf(this.doc);
+    if (action === `place`) {
+      this.placingNumbers = true;
+      this.tool = `select`;
+      new Notice(t(`Cliquez pour poser les numéros, puis appuyez sur Échap pour terminer.`));
+      this.renderUi();
+      return;
+    }
+    if (action === `zones`) {
+      // The numbers that the zones already had are replaced; the other numbers stay.
+      const spots = this.numberSpots(spec.size);
+      const zones = new Set(spots.map((s) => s.slot));
+      const next = elements.filter((e) => !(`num` in e && e.num !== undefined && e.slot !== undefined && zones.has(e.slot) && e.locked !== true));
+      spots.forEach((spot, i) => next.push({ ...this.makeNumber(spec.start + i, spot.at, newId(next)), slot: spot.slot }));
+      this.commitElements(next);
+      return;
+    }
+    const targets = this.numberTargets();
+    const changed = new Map<string, SketchElement>();
+    if (action === `apply`) {
+      for (const old of targets) {
+        if (!(`num` in old) || !old.num) continue;
+        const box = elementBounds(old);
+        const made = this.makeNumber(old.num.value, [box.x + box.w / 2, box.y + box.h / 2], old.id);
+        changed.set(old.id, { ...made, ...(old.slot !== undefined ? { slot: old.slot } : {}), ...(old.group !== undefined ? { group: old.group } : {}), ...(old.opacity !== undefined ? { opacity: old.opacity } : {}), ...(old.shadow ? { shadow: old.shadow } : {}) });
+      }
+    } else {
+      const order = readingOrder(targets.map((e) => {
+        const box = elementBounds(e);
+        return { id: e.id, x: box.x, y: box.y, h: box.h };
+      }));
+      order.forEach((id, i) => {
+        const old = targets.find((e) => e.id === id);
+        if (old) changed.set(id, withValue(old, spec.start + i));
+      });
+    }
+    this.commitElements(elements.map((e) => changed.get(e.id) ?? e));
+  }
+
+  // Places the next number where the pointer is pressed.
+  private placeNumber(at: [number, number]): void {
+    const elements = this.elementsOf(this.doc);
+    this.commitElements([...elements, this.makeNumber(nextValue(elements, this.numberSpec.start), at, newId(elements))]);
   }
 
   // Returns the selected elements, in drawing order.
@@ -1272,6 +1365,11 @@ export abstract class CanvasView<D> extends TextFileView {
       return;
     }
     const p = this.pagePoint(e);
+    if (this.placingNumbers && this.tool === `select`) {
+      this.baseDoc = null;
+      this.placeNumber(p);
+      return;
+    }
     if (this.multi) {
       this.baseDoc = null;
       this.multiClick(p, e.shiftKey, e.timeStamp);

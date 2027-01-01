@@ -13,7 +13,7 @@ import { DrawingElement, SketchElement } from "./elements";
 import { createEmptyDoc, PageSettings, parseSketchnote, serializeSketchnote, SketchnoteDoc } from "./file-format";
 import { Box, hitElement, unionBox } from "./geometry";
 import { t } from "./i18n";
-import { buildStructure, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
+import { buildStructure, hasTitleOption, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
 import { ZoneEditor } from "./zone-editor";
 import { PageModal } from "./page-modal";
 import { BackgroundModal } from "./background-modal";
@@ -357,6 +357,16 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     return this.api.exports;
   }
 
+  // A number sits in the top left corner of its zone (in the top middle of a round one).
+  protected numberSpots(size: number): { at: [number, number]; slot: number }[] {
+    const pad = size / 2 + 6;
+    const spots = this.slots.map((s, slot): { at: [number, number]; slot: number } => ({ at: [s.shape === `ellipse` ? s.x + s.width / 2 : s.x + pad, s.y + pad], slot }));
+    // The zone of the title (the top one, or the centre of a radial or popcorn structure) is not a drawing: it takes no number.
+    const layout = this.doc.layout;
+    const titled = layout !== null && (layout.type === `radial` || layout.type === `popcorn` || (hasTitleOption(layout.type) && layout.title));
+    return titled ? spots.slice(1) : spots;
+  }
+
   protected extraSnapTargets(): Box[] {
     return this.slots.map((s) => ({ x: s.x, y: s.y, w: s.width, h: s.height }));
   }
@@ -487,6 +497,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     this.addButton = this.button(structure, `sketchnote-zone-trace`, t(`Tracer une zone`), () => this.zoneEditor?.toggleAdding());
     this.toolButton(structure, `select`, `mouse-pointer-2`, t(`Sélectionner`));
     this.toolButton(structure, `hand`, `hand`, t(`Main : déplacer la page`));
+    this.button(structure, `list-ordered`, t(`Numéros`), () => this.openNumbers());
     this.button(structure, `wallpaper`, t(`Fond`), () => this.openBackground());
     this.button(structure, `download`, t(`Exporter`), () => this.openExport());
     const draw = bar.createDiv({ cls: `sketchnote-draw-buttons` });

@@ -11,7 +11,7 @@ import { eraseCaps, eraseLine, erasePagePoints, SOFT_BLUR, SOFT_WIDTH } from "./
 import { boxOf, elementBounds } from "./geometry";
 import { fontStack } from "./fonts";
 import { labelColor, labelLayout, LabeledShape, lineLabelLayout } from "./labels";
-import { measureLine, measureInk, TIGHT_BASELINE } from "./measure";
+import { measureLine, measureInk, TIGHT_BASELINE, capHeight, measureLean } from "./measure";
 import { keepSpaces, lineMiddle, textLines, wrapLines, inkRange } from "./text-layout";
 import { refitText } from "./text-layout";
 import { contentBox, fitInFrame, SketchdrawDoc } from "./drawing-file";
@@ -157,9 +157,12 @@ function drawLabel(el: LabeledShape, parent: Element, ink: string): void {
     return;
   }
   const anchor = layout.align === `center` ? `middle` : layout.align === `right` ? `end` : `start`;
-  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, holder);
+  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": layout.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `alphabetic`, style: `white-space:pre`, ...formatAttributes(label) }, holder);
+  // The text is centred by what is seen: the capitals sit about the middle of the room, and a centred line does not lean to one side.
+  const cap = capHeight(label.font, layout.size, label);
   layout.lines.forEach((line, i) => {
-    const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
+    const lean = layout.align === `center` ? measureLean(line, label.font, layout.size, label) : 0;
+    const row = svgEl(`tspan`, { x: layout.anchorX - lean, y: layout.top + lineMiddle(i, layout.size) + cap / 2 }, text);
     row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), label);
   });
 }

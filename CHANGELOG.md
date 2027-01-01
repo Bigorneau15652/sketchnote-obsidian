@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.29.0
+
+English
+
+Numbers (1, 2, 3 - a, b, c - A, B, C - I, II, III) in a round, square, hexagon, octagon, triangle, marker or without a frame. The zones of a structure are numbered at once, or a number is placed at each click. They can be moved, given another look and numbered again.
+
+Français
+
+Numéros (1, 2, 3 - a, b, c - A, B, C - I, II, III) dans un rond, un carré, un hexagone, un octogone, un triangle, un repère ou sans cadre. Les zones d'une structure se numérotent d'un coup, ou un numéro se pose à chaque clic. Ils se déplacent, changent d'aspect et se renumérotent.
+
+## 1.28.0
+
+English
+
+The text written in a shape is centred on what is seen, even with a slanted hand writing. Two new stamps: a map marker and a drawing pin.
+
+Français
+
+Le texte écrit dans une forme est centré sur ce que l'on voit, même avec une écriture penchée. Deux nouveaux tampons : un repère et une punaise.
+
 ## 1.27.2
 
 English

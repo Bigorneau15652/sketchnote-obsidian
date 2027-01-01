@@ -25,3 +25,20 @@ export function measureInk(line: string, font: string, size: number, format?: Te
   const box = context.measureText(casedText(line, format));
   return { up: box.actualBoundingBoxAscent - TIGHT_BASELINE * size, down: box.actualBoundingBoxDescent + TIGHT_BASELINE * size };
 }
+
+// Returns how far to the right of its advance a line is drawn (a slanted hand writing leans), in page units: moving the line back by as much centres its ink.
+export function measureLean(line: string, font: string, size: number, format?: TextFormat): number {
+  const width = measureLine(line, font, size, format);
+  if (!context || line.trim() === ``) return 0;
+  context.textAlign = `left`;
+  const box = context.measureText(casedText(line, format));
+  return (box.actualBoundingBoxRight - box.actualBoundingBoxLeft - width) / 2;
+}
+
+// Returns the height of the capital letters of a font above the baseline: a text centred on it looks centred, whatever the metrics of the font.
+export function capHeight(font: string, size: number, format?: TextFormat): number {
+  measureLine(`H`, font, size, format);
+  if (!context) return size * 0.7;
+  context.textBaseline = `alphabetic`;
+  return context.measureText(`H`).actualBoundingBoxAscent;
+}

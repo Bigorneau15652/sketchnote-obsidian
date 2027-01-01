@@ -3,6 +3,7 @@
 import { readFormat, TextFormat } from "./text-format";
 import { hasControlChar } from "./text-safety";
 import { isSafeColor } from "./color";
+import { NumberMark, readNumberMark } from "./numbers";
 import { BRUSH_PARAMS, BrushFields, BrushKind, fieldsOf, isBrush, isParamValue, sparseParams } from "./brushes";
 import { isClosedStroke, MAX_REGULARITY } from "./tidy";
 import { DEFAULT_WARP_AMOUNT, isWarpKind, MAX_WARP_AMOUNT, WarpKind } from "./text-warp";
@@ -133,6 +134,8 @@ export interface LineElement extends BaseElement, Strokes, Fills, BrushFields {
   rounded?: boolean;
   // A text in the middle of the line, which cuts the line around it so that it can be read.
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   // How much the line is tapered: 0 for a line of constant width (absent), up to 1 for a line that is as wide as set at its start and ends in a point at its end.
   taper?: number;
 }
@@ -146,6 +149,8 @@ export interface ArrowElement extends BaseElement, Strokes, Fills, BrushFields {
   points: Point[];
   rounded?: boolean;
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   taper?: number;
   startHead?: Head;
   endHead?: Head;
@@ -202,6 +207,8 @@ export interface RectElement extends BaseElement, Strokes, Fills {
   radius?: number;
   border?: Border;
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   // The points of the outline when the shape was deformed with Ctrl, as parts of its box (see shape-poly.ts). Absent for a shape that has its usual outline.
   poly?: Point[];
   // The numbers of the points of the outline that are rounded (the outline is a smooth curve around them); the other points are corners. Needs `poly`.
@@ -221,6 +228,8 @@ export interface EllipseElement extends BaseElement, Strokes, Fills {
   angle?: number;
   border?: Border;
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   // The points of the outline when the shape was deformed with Ctrl, as parts of its box (see shape-poly.ts). Absent for a shape that has its usual outline.
   poly?: Point[];
   // The numbers of the points of the outline that are rounded (the outline is a smooth curve around them); the other points are corners. Needs `poly`.
@@ -237,6 +246,8 @@ export interface TriangleElement extends BaseElement, Strokes, Fills {
   angle?: number;
   border?: Border;
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   // The points of the outline when the shape was deformed with Ctrl, as parts of its box (see shape-poly.ts). Absent for a shape that has its usual outline.
   poly?: Point[];
   // The numbers of the points of the outline that are rounded (the outline is a smooth curve around them); the other points are corners. Needs `poly`.
@@ -252,6 +263,8 @@ export interface DiamondElement extends BaseElement, Strokes, Fills {
   angle?: number;
   border?: Border;
   label?: ShapeLabel;
+  // A number that marks a drawing (see numbers.ts).
+  num?: NumberMark;
   // The points of the outline when the shape was deformed with Ctrl, as parts of its box (see shape-poly.ts). Absent for a shape that has its usual outline.
   poly?: Point[];
   // The numbers of the points of the outline that are rounded (the outline is a smooth curve around them); the other points are corners. Needs `poly`.
@@ -797,7 +810,9 @@ function readElement(value: unknown): SketchElement | null {
   if (border === null) return null;
   const label = readLabel(value.label);
   if (label === null) return null;
-  const labelField = label ? { label } : {};
+  const num = value.num === undefined ? undefined : readNumberMark(value.num);
+  if (num === null) return null;
+  const labelField = { ...(label ? { label } : {}), ...(num ? { num } : {}) };
   const poly = readPoly(value.poly);
   if (poly === null) return null;
   const smooth = readSmooth(value.smooth, poly ? poly.length : undefined);

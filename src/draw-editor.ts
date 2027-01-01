@@ -1674,6 +1674,11 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       this.openFigure(null);
       return;
     }
+    // The numbers have a window of their own: the active function and the tool stay as they were.
+    if (fn.opens === `numbers`) {
+      this.openNumbers();
+      return;
+    }
     this.activeFn = fn.id;
     if (fn.tools.length > 0 && !fn.tools.includes(this.tool)) this.setTool(fn.tools[0] as Tool);
     this.lastTool = this.tool;
@@ -2562,6 +2567,9 @@ function formName(form: ShapeForm): string {
     flag: t(`Drapeau à queue d'aronde`),
     seal: t(`Sceau`),
     cloud: t(`Nuage irrégulier`),
+    regular: t(`Hexagone`),
+    octagon: t(`Octogone`),
+    marker: t(`Repère`),
   };
   return names[form];
 }

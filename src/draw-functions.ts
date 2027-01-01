@@ -4,7 +4,7 @@
 import { t } from "./i18n";
 import type { PanelSection } from "./panel-kinds";
 
-export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `highlighter` | `point` | `figure` | `portrait` | `eraser` | `text` | `icons` | `images` | `emoji` | `library` | `display` | `export`;
+export type DrawFunctionId = `select` | `hand` | `rect` | `diamond` | `ellipse` | `triangle` | `freeform` | `bubble` | `festoon` | `solid` | `arrow` | `line` | `pen` | `highlighter` | `point` | `figure` | `portrait` | `eraser` | `text` | `numbers` | `icons` | `images` | `emoji` | `library` | `display` | `export`;
 
 export interface DrawFunction {
   id: DrawFunctionId;
@@ -18,7 +18,7 @@ export interface DrawFunction {
   // The parts of the properties that its menu shows (the ones that do not concern the selection or the tool are left out).
   sections: PanelSection[];
   // A function that opens a window when it is clicked instead of showing a menu.
-  opens?: `icons` | `images` | `emoji` | `library` | `export` | `portrait` | `figure`;
+  opens?: `numbers` | `icons` | `images` | `emoji` | `library` | `export` | `portrait` | `figure`;
 }
 
 const CONTENT: PanelSection[] = [`colour`, `fill`, `transparency`, `brush`, `width`, `dash`, `look`, `regularity`, `border`, `corners`, `bubbleform`, `festoonform`, `solid`, `edges`, `taper`, `heads`, `text`, `warp`, `icon`, `image`, `deform`, `outline`, `smooth`, `effects`];
@@ -228,6 +228,18 @@ export function drawFunctions(): DrawFunction[] {
       opens: `images`,
     },
     {
+      id: `numbers`,
+      icon: `list-ordered`,
+      name: () => t(`Numéros`),
+      help: () => [
+        t(`Ouvre la fenêtre des numéros : choisissez la numérotation, la forme, la taille et les couleurs, puis numérotez les zones de la page ou posez les numéros un par un à chaque clic. Échap termine la pose.`),
+        t(`Un numéro se déplace comme une forme. Sélectionnez-en un ou plusieurs, puis rouvrez cette fenêtre pour leur donner une autre forme, taille ou couleur, ou pour les renuméroter dans l'ordre de lecture.`),
+      ],
+      tools: [],
+      sections: [],
+      opens: `numbers`,
+    },
+    {
       id: `emoji`,
       icon: `smile`,
       name: () => t(`Émojis`),
@@ -291,7 +303,7 @@ export const isSeparator = (id: string): boolean => /^sep:\d+$/.test(id);
 
 // The usual order: the tools (each one its own button), then the windows, then what acts on the drawing. The colours, the line and the effects have no button: they are in the menu of
 // the tool, or of the selected element.
-export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `highlighter`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
+export const DEFAULT_ORDER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `highlighter`, `point`, `figure`, `portrait`, `eraser`, `text`, `numbers`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
 
 // The usual order of the versions before the highlighter: it takes the new button at its place.
 const BEFORE_HIGHLIGHTER: string[] = [`select`, `hand`, `sep:1`, `rect`, `diamond`, `ellipse`, `triangle`, `freeform`, `bubble`, `festoon`, `solid`, `sep:2`, `arrow`, `line`, `pen`, `point`, `figure`, `portrait`, `eraser`, `text`, `sep:3`, `icons`, `images`, `emoji`, `library`, `sep:4`, `display`, `export`];
@@ -317,8 +329,10 @@ export function isOrderEntry(value: unknown, known: string[]): value is string {
 // Reads a saved order: the entries that are known, once each, then the functions that are missing (a function added by a later version) after the others. A wrong value gives the usual order.
 export function readOrder(value: unknown, known: string[]): string[] {
   if (!Array.isArray(value)) return [...DEFAULT_ORDER];
+  // The older usual orders are compared without the buttons that came after them.
+  const before = value.filter((id) => id !== `numbers`).join(`,`);
   // The usual order of the versions before the bubbles and the festoons: it takes the new buttons at their place.
-  if (value.join(`,`) === BEFORE_BUBBLES.join(`,`) || value.join(`,`) === BEFORE_ERASER.join(`,`) || value.join(`,`) === BEFORE_LIBRARY.join(`,`) || value.join(`,`) === BEFORE_FIGURE.join(`,`) || value.join(`,`) === BEFORE_PORTRAIT.join(`,`) || value.join(`,`) === BEFORE_SOLID.join(`,`) || value.join(`,`) === BEFORE_FREEFORM.join(`,`) || value.join(`,`) === BEFORE_EMOJI.join(`,`) || value.join(`,`) === BEFORE_HIGHLIGHTER.join(`,`)) return [...DEFAULT_ORDER];
+  if (before === BEFORE_BUBBLES.join(`,`) || before === BEFORE_ERASER.join(`,`) || before === BEFORE_LIBRARY.join(`,`) || before === BEFORE_FIGURE.join(`,`) || before === BEFORE_PORTRAIT.join(`,`) || before === BEFORE_SOLID.join(`,`) || before === BEFORE_FREEFORM.join(`,`) || before === BEFORE_EMOJI.join(`,`) || before === BEFORE_HIGHLIGHTER.join(`,`)) return [...DEFAULT_ORDER];
   // An order saved when the tools were grouped (Draw, Shapes, Lines and arrows) has nothing to keep: each tool has its own button now, so the usual order is used.
   if (value.some((id) => id === `draw` || id === `shapes` || id === `lines` || id === `organise`)) return [...DEFAULT_ORDER];
   const out: string[] = [];
@@ -326,6 +340,9 @@ export function readOrder(value: unknown, known: string[]): string[] {
     if (!isOrderEntry(entry, known) || (!isSeparator(entry) && out.includes(entry)) || (isSeparator(entry) && out.includes(entry))) continue;
     out.push(entry);
   }
+  // The numbers, added after the others, take their place after the text.
+  const text = out.indexOf(`text`);
+  if (known.includes(`numbers`) && !out.includes(`numbers`) && text >= 0 && out[text + 1] === `sep:3`) out.splice(text + 1, 0, `numbers`);
   for (const id of known) if (!out.includes(id)) out.push(id);
   return out;
 }

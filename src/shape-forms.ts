@@ -9,7 +9,11 @@ export type BubbleForm = (typeof BUBBLE_FORMS)[number];
 export const FESTOON_FORMS = [`ribbon`, `notched`, `wave`, `scallop`, `plaque`, `tag`, `pennant`, `pointer`, `hexagon`, `flag`, `seal`, `cloud`] as const;
 export type FestoonForm = (typeof FESTOON_FORMS)[number];
 
-export type ShapeForm = BubbleForm | FestoonForm;
+// The outlines of the numbers only: they are not in the menus of the forms.
+export const NUMBER_FORMS = [`regular`, `octagon`, `marker`] as const;
+export type NumberForm = (typeof NUMBER_FORMS)[number];
+
+export type ShapeForm = BubbleForm | FestoonForm | NumberForm;
 
 export function isBubbleForm(value: unknown): value is BubbleForm {
   return typeof value === `string` && (BUBBLE_FORMS as readonly string[]).includes(value);
@@ -19,8 +23,12 @@ export function isFestoonForm(value: unknown): value is FestoonForm {
   return typeof value === `string` && (FESTOON_FORMS as readonly string[]).includes(value);
 }
 
+export function isNumberForm(value: unknown): value is NumberForm {
+  return typeof value === `string` && (NUMBER_FORMS as readonly string[]).includes(value);
+}
+
 export function isShapeForm(value: unknown): value is ShapeForm {
-  return isBubbleForm(value) || isFestoonForm(value);
+  return isBubbleForm(value) || isFestoonForm(value) || isNumberForm(value);
 }
 
 // The tail of a bubble is a point, written as a part of the width and of the height of the box from its centre (so it follows the box when it is moved, resized or turned). The usual
@@ -282,11 +290,26 @@ function festoonOutlines(form: FestoonForm, x: number, y: number, w: number, h: 
   }
 }
 
+// The outline of the shape of a number: a hexagon and an octagon with equal sides in a square box, and the marker of a map (a round head over a point).
+function numberOutline(form: NumberForm, x: number, y: number, w: number, h: number): Outline {
+  if (form === `regular`) return inBox([[0.25, 0.04], [0.75, 0.04], [1, 0.5], [0.75, 0.96], [0.25, 0.96], [0, 0.5]], x, y, w, h);
+  if (form === `octagon`) return inBox([[0.29, 0], [0.71, 0], [1, 0.29], [1, 0.71], [0.71, 1], [0.29, 1], [0, 0.71], [0, 0.29]], x, y, w, h);
+  const out: Outline = [];
+  const [cx, cy, rx, ry] = [x + w / 2, y + h * 0.4, w / 2, h * 0.4];
+  for (let i = 0; i <= 40; i++) {
+    const a = Math.PI * (0.75 + (1.5 * i) / 40);
+    out.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+  }
+  out.push([x + w / 2, y + h]);
+  return out;
+}
+
 // Returns the data of the closed path of a form in the box x, y, w, h. A bubble takes the tail given as a part of the box from its centre (the usual tail when it is absent). Both
 // the box and the tail can be grown by a distance, to draw the other lines of a border outside the first one.
 export function formPath(form: ShapeForm, x: number, y: number, w: number, h: number, tail: Tail = DEFAULT_TAIL, grow = 0): string {
   const [gx, gy, gw, gh] = [x - grow, y - grow, w + 2 * grow, h + 2 * grow];
   if (isFestoonForm(form)) return pathOf(festoonOutlines(form, gx, gy, gw, gh));
+  if (isNumberForm(form)) return pathOf([numberOutline(form, gx, gy, gw, gh)]);
   const centre: Point = [gx + gw / 2, gy + gh / 2];
   const tip: Point = [x + w / 2 + tail[0] * w, y + h / 2 + tail[1] * h];
   switch (form) {
@@ -312,6 +335,12 @@ export function formRoom(form: ShapeForm): { x: number; y: number; w: number; h:
       return { x: 0.17, y: 0.17, w: 0.66, h: 0.66 };
     case `shout`:
       return { x: 0.2, y: 0.2, w: 0.6, h: 0.6 };
+    case `regular`:
+      return { x: 0.12, y: 0.12, w: 0.76, h: 0.76 };
+    case `octagon`:
+      return { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+    case `marker`:
+      return { x: 0.1, y: 0.08, w: 0.8, h: 0.64 };
     case `ribbon`:
       return { x: 0.1, y: 0.06, w: 0.8, h: 0.66 };
     case `notched`:

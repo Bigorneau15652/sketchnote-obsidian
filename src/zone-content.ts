@@ -12,6 +12,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 // Returns the elements of a zone, in drawing order.
 // A frame of a drawing note (the drawings of the previous versions) has a slot too, but it is not content of a zone: it is brought into the page.
+const isNumber = (e: SketchElement): boolean => `num` in e && e.num !== undefined;
 const inZone = (e: SketchElement): boolean => e.slot !== undefined && e.type !== `drawing`;
 
 export function elementsOfZone(elements: SketchElement[], index: number): SketchElement[] {
@@ -20,7 +21,7 @@ export function elementsOfZone(elements: SketchElement[], index: number): Sketch
 
 // Tells whether a zone has something drawn in it.
 export function zoneIsEmpty(elements: SketchElement[], index: number): boolean {
-  return !elements.some((e) => inZone(e) && e.slot === index);
+  return !elements.some((e) => inZone(e) && e.slot === index && !isNumber(e));
 }
 
 // Returns the box that holds what is drawn in a zone, or null when the zone is empty.
@@ -31,7 +32,8 @@ export function zoneBounds(elements: SketchElement[], index: number): Box | null
 // Returns a set of ids widened to every element of the zones that those elements belong to: a click on a drawing of a zone selects the whole zone.
 export function expandToZones(elements: SketchElement[], ids: Set<string>): Set<string> {
   const zones = new Set<number>();
-  for (const el of elements) if (ids.has(el.id) && inZone(el) && el.slot !== undefined) zones.add(el.slot);
+  // A number is selected on its own, so that it can be moved and changed; it still goes with its zone when a drawing of that zone is selected.
+  for (const el of elements) if (ids.has(el.id) && inZone(el) && el.slot !== undefined && !isNumber(el)) zones.add(el.slot);
   if (zones.size === 0) return new Set(ids);
   const out = new Set(ids);
   for (const el of elements) if (inZone(el) && el.slot !== undefined && zones.has(el.slot)) out.add(el.id);

@@ -64,8 +64,8 @@ test(`les reglages de la forme sont verifies`, () => {
   assert.deepEqual(applyStyle(el, { stamp: `star` }).type === `icon` ? (applyStyle(el, { stamp: `star` }) as IconElement).shapes : null, el.shapes);
 });
 
-test(`le tampon part d'une étoile et de douze autres motifs, lisibles comme des fichiers SVG`, () => {
-  assert.equal(START_MOTIFS.length, 13);
+test(`le tampon part d'une étoile et de quatorze autres motifs, lisibles comme des fichiers SVG`, () => {
+  assert.equal(START_MOTIFS.length, 15);
   assert.equal(START_MOTIFS[0], `star`);
   for (const id of START_MOTIFS) {
     const data = parseIconSvg(motifSvg(id));
