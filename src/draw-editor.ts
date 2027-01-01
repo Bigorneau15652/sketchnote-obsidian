@@ -1,6 +1,7 @@
 import { motifElement } from "./stamps";
 // The editor of drawings, shared by the view of a drawing note and by the view of a page: a column of buttons on the right, the menu of the active button (tools and properties of the
 // lines and fills), text, pictures and icons. The engine (zoom, selection, undo...) is in CanvasView; what depends on the document is given by the view that extends this class.
+import { measureInk } from "./measure";
 import type { ShapeLabel } from "./elements";
 import { formatFrom } from "./text-format";
 import { generalEntries, GeneralEntry } from "./general-menu";
@@ -32,7 +33,7 @@ import { BORDER_KINDS, BorderKind, CORNER_RADII, effectFields, SHADOW_MAX_BLUR, 
 import { ArrowElement, IconElement, ImageElement, MAX_ROUGHNESS, Head, HEADS, LineElement, Point, SketchElement, TextElement, FILL_STYLES, FillStyle } from "./elements";
 import { fontStack } from "./fonts";
 import { openTextEditor } from "./text-editor";
-import { refitText, wrapLines } from "./text-layout";
+import { fitZone, refitText, wrapLines, inkRange, tighten } from "./text-layout";
 import { Box, rotatePoint } from "./geometry";
 import { brightness } from "./page-background";
 import { currentLang, t } from "./i18n";
@@ -341,7 +342,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     // A text zone is written in its own box; any other text starts at the point (the click is in the middle of the first line).
     const zoneBox: Box | undefined = el?.zone === true ? { x: el.x, y: el.y, w: el.width, h: el.height } : dragged;
     const x = zoneBox ? zoneBox.x : el ? el.x : at[0];
-    const y = zoneBox ? zoneBox.y : el ? el.y : at[1] - (size * 1.25) / 2;
+    const y = zoneBox ? zoneBox.y : el ? (el.tight ? el.y - inkRange(el, measureInk).top : el.y) : at[1] - (size * 1.25) / 2;
     const box = this.svg.getBoundingClientRect();
     this.editingText = el ? el.id : null;
     this.selected = el ? new Set([el.id]) : new Set();
@@ -374,10 +375,15 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean === ``) {
         this.selected = new Set();
         this.commitElements(this.elementsOf(this.doc).filter((e) => e.id !== el.id));
-      } else if (clean !== el.text) this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === el.id ? refitText({ ...el, text: clean }, measure) : e)));
-      else this.renderContent();
+      } else {
+        // A short text written in a large zone gets a frame close to its letters (also when it is only opened and closed).
+        const next = tighten(fitZone(clean === el.text ? el : refitText({ ...el, text: clean }, measure, measureInk), measure), measureInk);
+        if (next !== el) this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === el.id ? next : e)));
+        else this.renderContent();
+      }
     } else if (clean !== ``) {
-      const made = dragged ? refitText(zoneElement(dragged, clean, style, newId(this.elementsOf(this.doc))), measure) : textElement(at, clean, style, newId(this.elementsOf(this.doc)), measure);
+      const id = newId(this.elementsOf(this.doc));
+      const made = tighten(dragged ? fitZone(refitText(zoneElement(dragged, clean, style, id), measure), measure) : textElement(at, clean, style, id, measure), measureInk);
       this.commitElements([...this.elementsOf(this.doc), made]);
       this.selected = new Set([made.id]);
       // A text ends with the Select tool, so that it can be moved right away (the shapes and the pen stay chosen).
@@ -2477,7 +2483,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     }
     if (this.selected.size > 0) {
       // A text takes the size of its box again when its font or its size changed.
-      const next = applyStyleToIds(this.elementsOf(this.doc), this.selected, clean).map((e) => (e.type === `text` ? refitText(e, this.api.fonts.measure) : e));
+      const next = applyStyleToIds(this.elementsOf(this.doc), this.selected, clean).map((e) => (e.type === `text` ? refitText(e, this.api.fonts.measure, measureInk) : e));
       if (next.some((e, i) => e !== this.elementsOf(this.doc)[i])) this.commitElements(next);
     }
     this.lastPanel = ``;

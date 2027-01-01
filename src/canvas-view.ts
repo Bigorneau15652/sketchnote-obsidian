@@ -1433,8 +1433,9 @@ export abstract class CanvasView<D> extends TextFileView {
     const hit = this.hitAt(p, touch);
     if (hit) {
       this.leaveGroupIfOutside(hit);
-      if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        // Shift or Ctrl (Cmd on a Mac) adds or removes an element, or a whole group, from the selection.
+      // Shift on an element that is already selected starts a move along one axis (a touchpad often gives a press with no movement first: it must not lose the selection).
+      if (e.ctrlKey || e.metaKey || (e.shiftKey && !this.selected.has(hit.id))) {
+        // Shift adds an element, Ctrl (Cmd on a Mac) adds or removes one, or a whole group, from the selection.
         const unit = this.expandSelection(new Set([hit.id]));
         const adding = !this.selected.has(hit.id);
         for (const id of unit) {
@@ -1859,6 +1860,10 @@ export abstract class CanvasView<D> extends TextFileView {
     g.moved = true;
     let dx = p[0] - g.start[0];
     let dy = p[1] - g.start[1];
+    // With Shift, the elements stay on the horizontal or the vertical of where they started, as the pointer went further in one direction or the other.
+    const locked: `x` | `y` | null = e.shiftKey ? (Math.abs(dx) >= Math.abs(dy) ? `y` : `x`) : null;
+    if (locked === `x`) dx = 0;
+    if (locked === `y`) dy = 0;
     this.guideX = [];
     this.guideY = [];
     const base = this.elementsOf(this.baseDoc);
@@ -1868,10 +1873,11 @@ export abstract class CanvasView<D> extends TextFileView {
       const others = this.snapCache.boxes;
       const moving: Box = { x: g.box.x + dx, y: g.box.y + dy, w: g.box.w, h: g.box.h };
       const snap = snapBox(moving, [...others, ...this.extraSnapTargets(), ...this.snapSurface()], 6 / this.zoom);
-      dx += snap.dx;
-      dy += snap.dy;
-      this.guideX = snap.guideX;
-      this.guideY = snap.guideY;
+      // The magnetism never pulls the elements off the line that Shift keeps them on.
+      if (locked !== `x`) dx += snap.dx;
+      if (locked !== `y`) dy += snap.dy;
+      this.guideX = locked === `x` ? [] : snap.guideX;
+      this.guideY = locked === `y` ? [] : snap.guideY;
     }
     this.doc = this.withElements(this.baseDoc, base.map((el) => (g.ids.has(el.id) ? translate(el, dx, dy) : el)));
     this.requestContent();

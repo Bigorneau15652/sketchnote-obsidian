@@ -279,6 +279,8 @@ export interface DrawingElement extends BaseElement {
 export type TextAlign = `left` | `center` | `right`;
 export const TEXT_ALIGNS: TextAlign[] = [`left`, `center`, `right`];
 export interface TextElement extends BaseElement, TextFormat {
+  // The box follows the ink of the letters instead of the height of the lines (a text of its own, not a zone).
+  tight?: true;
   type: `text`;
   x: number;
   y: number;
@@ -673,7 +675,7 @@ function readElement(value: unknown): SketchElement | null {
     if (looks === null) return null;
     const format = readFormat(value);
     if (format === null) return null;
-    return { ...head, type, x, y, width, height, ...format, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...looks, ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
+    return { ...head, type, x, y, width, height, ...(value.tight === true ? { tight: true as const } : {}), ...format, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...looks, ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
   }
   const { stroke, strokeWidth } = value;
   if (!isSafeColor(stroke)) return null;

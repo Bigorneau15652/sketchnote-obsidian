@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.27.2
+
+English
+
+The frame of a text now fits its letters at the top as well as at the bottom, whatever the font.
+
+Français
+
+Le cadre d'un texte colle désormais à ses lettres en haut comme en bas, quelle que soit la police.
+
+## 1.27.1
+
+English
+
+Shift pressed on a selected element no longer takes it out of the selection (Ctrl does), which made moving along one axis hard with a touchpad. The frame of a text now follows the ink of its letters in height.
+
+Français
+
+Maj enfoncée sur un élément sélectionné ne le retire plus de la sélection (Ctrl le fait), ce qui gênait le déplacement sur un axe avec un pavé tactile. Le cadre d'un texte suit désormais la hauteur réelle des lettres.
+
+## 1.27.0
+
+English
+
+With Shift held down, the elements being moved stay on the horizontal or the vertical of where they started. A short text written in a large text zone now gets a frame close to its letters.
+
+Français
+
+Avec la touche Maj enfoncée, les éléments déplacés restent à l'horizontale ou à la verticale de leur point de départ. Un texte court écrit dans une grande zone de texte reçoit désormais un cadre proche de ses lettres.
+
 ## 1.26.0
 
 English

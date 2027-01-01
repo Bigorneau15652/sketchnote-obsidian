@@ -39,7 +39,7 @@ export function layoutText(text: string, size: number, measure: (line: string) =
 }
 
 // Returns a text with the size of its box measured again (after a change of its text, its font or its size). Its top left corner stays where it is.
-export function refitText(el: TextElement, measure: (line: string, font: string, size: number, format?: TextFormat) => number): TextElement {
+export function refitText(el: TextElement, measure: (line: string, font: string, size: number, format?: TextFormat) => number, ink?: InkMeasure): TextElement {
   // A text with a distortion or written vertically has the box of its letters once they are placed.
   if (el.warp !== undefined || el.vertical === true) {
     const layout = layoutWarp(
@@ -56,6 +56,10 @@ export function refitText(el: TextElement, measure: (line: string, font: string,
     return { ...el, height: Math.round(Math.max(1, rows) * el.size * LINE_HEIGHT * 100) / 100 };
   }
   const box = layoutText(el.text, el.size, (line) => measure(line, el.font, el.size, el));
+  if (el.tight === true && ink) {
+    const range = inkRange(el, ink);
+    return { ...el, width: box.width, height: round(range.bottom - range.top) };
+  }
   return { ...el, width: box.width, height: box.height };
 }
 
@@ -95,4 +99,59 @@ export function wrapLines(text: string, maxWidth: number, measure: (line: string
     out.push(line);
   }
   return out;
+}
+
+// A text zone whose lines are all shorter than its width becomes an ordinary text as wide as its letters, so that its frame stays close to them. The letters do not move. A zone
+// whose text wraps stays a zone, as does a distorted or vertical one.
+export function fitZone(el: TextElement, measure: (line: string, font: string, size: number, format?: TextFormat) => number): TextElement {
+  if (el.zone !== true || el.warp !== undefined || el.vertical === true) return el;
+  const line = (s: string): number => measure(s, el.font, el.size, el);
+  if (wrapLines(el.text, el.width, line).length !== textLines(el.text).length) return el;
+  const { width } = layoutText(el.text, el.size, line);
+  if (width >= el.width) return el;
+  const offset = el.align === `center` ? (el.width - width) / 2 : el.align === `right` ? el.width - width : 0;
+  // A turned text turns about the middle of its box: the new box is moved so that the letters stay where they were.
+  const slide = offset + width / 2 - el.width / 2;
+  const turn = ((el.angle ?? 0) * Math.PI) / 180;
+  const { zone: _zone, ...rest } = el;
+  void _zone;
+  return { ...rest, x: round(el.x + offset + slide * (Math.cos(turn) - 1)), y: round(el.y + slide * Math.sin(turn)), width };
+}
+
+// How far the ink of a line goes above and below the middle of the line.
+export type InkMeasure = (line: string, font: string, size: number, format?: TextFormat) => { up: number; down: number };
+
+// A little room left around the letters, as a part of their size.
+const INK_PAD = 0.03;
+
+// Returns where the ink of a text starts and ends, from the top of its first line box.
+export function inkRange(el: TextElement, ink: InkMeasure): { top: number; bottom: number } {
+  let top = Infinity;
+  let bottom = -Infinity;
+  textLines(el.text).forEach((line, i) => {
+    if (line.trim() === ``) return;
+    const { up, down } = ink(line, el.font, el.size, el);
+    top = Math.min(top, lineMiddle(i, el.size) - up);
+    bottom = Math.max(bottom, lineMiddle(i, el.size) + down);
+  });
+  if (top > bottom) return { top: 0, bottom: textLines(el.text).length * el.size * LINE_HEIGHT };
+  return { top: top - el.size * INK_PAD, bottom: bottom + el.size * INK_PAD };
+}
+
+// Gives a text of its own a box that follows its letters, which do not move. Zones, distorted and vertical texts keep their box.
+export function tighten(el: TextElement, ink: InkMeasure): TextElement {
+  if (el.zone === true || el.warp !== undefined || el.vertical === true) return el;
+  const range = inkRange(el, ink);
+  const height = round(range.bottom - range.top);
+  // A text that is tight already keeps its place: only its height may have to follow its letters.
+  if (el.tight === true && Math.abs(height - el.height) < 0.5) return el;
+  const top = el.tight === true ? 0 : range.top;
+  // A turned text turns about the middle of its box: the new box is moved so that the letters stay where they were.
+  const slide = top + height / 2 - el.height / 2;
+  const turn = ((el.angle ?? 0) * Math.PI) / 180;
+  return { ...el, tight: true, x: round(el.x - slide * Math.sin(turn)), y: round(el.y + top + slide * (Math.cos(turn) - 1)), height };
+}
+
+function round(n: number): number {
+  return Math.round(n * 100) / 100;
 }

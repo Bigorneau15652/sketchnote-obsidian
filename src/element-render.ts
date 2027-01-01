@@ -11,8 +11,8 @@ import { eraseCaps, eraseLine, erasePagePoints, SOFT_BLUR, SOFT_WIDTH } from "./
 import { boxOf, elementBounds } from "./geometry";
 import { fontStack } from "./fonts";
 import { labelColor, labelLayout, LabeledShape, lineLabelLayout } from "./labels";
-import { measureLine } from "./measure";
-import { keepSpaces, lineMiddle, textLines, wrapLines } from "./text-layout";
+import { measureLine, measureInk, TIGHT_BASELINE } from "./measure";
+import { keepSpaces, lineMiddle, textLines, wrapLines, inkRange } from "./text-layout";
 import { refitText } from "./text-layout";
 import { contentBox, fitInFrame, SketchdrawDoc } from "./drawing-file";
 import { slotStyle } from "./page-background";
@@ -207,8 +207,12 @@ function drawTextOnce(el: TextElement, parent: Element, colour: string, cls: str
   const group = svgEl(`text`, { class: cls, "font-family": fontStack(el.font), "font-size": el.size, fill: colour, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(el) }, holder);
   // A text zone wraps its lines to its width; any other text keeps its own lines.
   const lines = el.zone === true ? wrapLines(el.text, el.width, (line) => measureLine(line, el.font, el.size, el)) : textLines(el.text);
+  // The box of a tight text starts at the ink: the lines start a little higher.
+  const tight = el.tight === true && el.zone !== true;
+  const origin = tight ? el.y - inkRange(el, measureInk).top + TIGHT_BASELINE * el.size : el.y;
+  if (tight) group.setAttribute(`dominant-baseline`, `alphabetic`);
   lines.forEach((line, i) => {
-    const row = svgEl(`tspan`, { x, y: el.y + lineMiddle(i, el.size) }, group);
+    const row = svgEl(`tspan`, { x, y: origin + lineMiddle(i, el.size) }, group);
     row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), el);
   });
 }

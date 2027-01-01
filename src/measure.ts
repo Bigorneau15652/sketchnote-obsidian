@@ -12,3 +12,16 @@ export function measureLine(line: string, font: string, size: number, format?: T
   context.fontVariantCaps = format?.casing === `smallcaps` ? `small-caps` : `normal`;
   return context.measureText(line === `` ? ` ` : casedText(line, format)).width;
 }
+
+// Where the baseline of a tight text is, below the middle of its line, as a part of the size. The ink is measured from that baseline and the line is drawn on it: the two cannot
+// disagree, whatever the metrics of the font (the `middle` of the canvas and the `central` of the SVG are not the same for every font).
+export const TIGHT_BASELINE = 0.3;
+
+// Returns how far the ink of a line goes above and below its middle, in page units.
+export function measureInk(line: string, font: string, size: number, format?: TextFormat): { up: number; down: number } {
+  measureLine(line, font, size, format);
+  if (!context) return { up: size / 2, down: size / 2 };
+  context.textBaseline = `alphabetic`;
+  const box = context.measureText(casedText(line, format));
+  return { up: box.actualBoundingBoxAscent - TIGHT_BASELINE * size, down: box.actualBoundingBoxDescent + TIGHT_BASELINE * size };
+}
