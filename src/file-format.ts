@@ -1,6 +1,6 @@
 // The .sketchnote file format: one JSON document that holds the page, its structure and all its elements.
 // This file has no dependency on Obsidian, so it is tested without the application.
-import { Frame, readFrames, readTransition, Transition } from "./presentation";
+import { Frame, readFrames, readTransition, Transition, MAX_NOTES } from "./presentation";
 import { PagePicture, readPagePicture } from "./page-picture";
 import { defaultPaletteFor, isPalette, isSafeColor } from "./color";
 import { ElementsResult, readElements, SketchElement } from "./elements";
@@ -51,6 +51,9 @@ export interface SketchnoteDoc {
   // How the show goes from one slide to the next (a zoom and move when there is nothing).
   transition?: Transition;
   overviewLast?: true;
+  // What the speaker reads on the whole page, at the start and at the end.
+  introNotes?: string;
+  outroNotes?: string;
 }
 
 export type ParseResult = { ok: true; doc: SketchnoteDoc } | { ok: false; error: string };
@@ -101,6 +104,9 @@ function readPage(value: unknown): PageSettings | null {
 }
 
 // Reads the text of a .sketchnote file. Every field is checked and copied, so nothing unchecked from the file reaches the rest of the plugin.
+// The notes of the whole page; anything that is not a text of a reasonable length is left out.
+const readNotes = (value: unknown): string | undefined => typeof value === `string` && value.length <= MAX_NOTES ? value : undefined;
+
 export function parseSketchnote(text: string): ParseResult {
   if (text.length > MAX_FILE_CHARS) return { ok: false, error: t(`Le fichier est trop volumineux.`) };
   if (text.trim() === ``) return { ok: false, error: t(`Le fichier est vide ou n'est pas du JSON valide.`) };
@@ -122,7 +128,7 @@ export function parseSketchnote(text: string): ParseResult {
   }
   const frames = raw.frames === undefined ? [] : readFrames(raw.frames);
   if (frames === null) return { ok: false, error: t(`La présentation du sketchnote est invalide.`) };
-  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements, ...(frames.length > 0 ? { frames } : {}), ...(raw.overviewBetween === true ? { overviewBetween: true as const } : {}), ...(raw.overviewFirst === true ? { overviewFirst: true as const } : {}), ...(raw.overviewLast === true ? { overviewLast: true as const } : {}), ...(readTransition(raw.transition) ? { transition: readTransition(raw.transition)! } : {}) } };
+  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements, ...(frames.length > 0 ? { frames } : {}), ...(raw.overviewBetween === true ? { overviewBetween: true as const } : {}), ...(raw.overviewFirst === true ? { overviewFirst: true as const } : {}), ...(raw.overviewLast === true ? { overviewLast: true as const } : {}), ...(readNotes(raw.introNotes) ? { introNotes: readNotes(raw.introNotes) } : {}), ...(readNotes(raw.outroNotes) ? { outroNotes: readNotes(raw.outroNotes) } : {}), ...(readTransition(raw.transition) ? { transition: readTransition(raw.transition)! } : {}) } };
 }
 
 // Writes a document as the text of a .sketchnote file.

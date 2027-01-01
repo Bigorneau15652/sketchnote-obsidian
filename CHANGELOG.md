@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.41.0
+
+English
+
+While arranging the slides, the pointer becomes a hand over a slide, which is moved from its inside and resized by its four corners; the drawings stay fixed.
+
+Français
+
+Dans la gestion des diapos, une main apparaît au survol d'une diapo : elle se déplace depuis l'intérieur et se redimensionne par ses quatre coins ; les dessins restent fixes.
+
+## 1.40.0
+
+English
+
+Notes for the introduction and the conclusion (whole page); the close button is at the top right.
+
+Français
+
+Notes d'introduction et de conclusion (vues globales) ; la croix de fermeture est en haut à droite.
+
+## 1.39.0
+
+English
+
+The buttons of the presentation are icons, with first and last slide; the number of the slide stands out in a frame.
+
+Français
+
+Les boutons de la présentation sont des icônes, avec première et dernière diapo ; le numéro de la diapo ressort dans un cadre.
+
+## 1.38.0
+
+English
+
+The notes of a slide can be written on the screen of the speaker during the presentation.
+
+Français
+
+Les notes d'une diapo se saisissent directement sur l'écran présentateur pendant la présentation.
+
+## 1.37.1
+
+English
+
+The Push transition follows the direction: to the left going on, to the right going back.
+
+Français
+
+La transition « Glisser » suit le sens : vers la gauche en avançant, vers la droite en revenant.
+
+## 1.37.0
+
+English
+
+With one screen, the N key switches between what the audience sees and the screen of the speaker; a drawing left out of a slide now leaves after the transition.
+
+Français
+
+Avec un seul écran, la touche N passe de la vue du public à l'écran présentateur ; un dessin retiré d'une diapo disparaît désormais après la transition.
+
+## 1.36.1
+
+English
+
+Smaller menus for the slides and the animations, to fit a small screen.
+
+Français
+
+Menus des diapos et des animations plus compacts, pour les petits écrans.
+
+## 1.36.0
+
+English
+
+Present with notes: a second window for the audience and the screen of the speaker, with the current and next slide, notes for each slide, a timer, the time, the laser pointer and the black screen.
+
+Français
+
+Présenter avec notes : une seconde fenêtre pour le public et l'écran présentateur, avec la diapo en cours et la suivante, des notes par diapo, un chronomètre, l'heure, le pointeur laser et l'écran noir.
+
 ## 1.35.1
 
 English

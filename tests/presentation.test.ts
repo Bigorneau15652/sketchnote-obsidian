@@ -1,4 +1,5 @@
 // Tests of the frames of a presentation and of the movement of the camera.
+import { createEmptyDoc, parseSketchnote, serializeSketchnote } from "../src/file-format";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cameraView, frameAround, framesFromZones, moveFrame, newFrameId, readFrames, showSteps, readTransition, setAnims, slideSteps, toggleHidden, tracedFrame } from "../src/presentation";
@@ -93,4 +94,12 @@ test(`chaque diapo garde sa transition, les autres suivent celle de la presentat
   assert.deepEqual(steps.map((s) => s.transition), [fade, glide, glide]);
   assert.deepEqual(readTransition({ effect: `zoom`, duration: 99 }), { effect: `zoom`, duration: 3 });
   assert.equal(readTransition({ effect: `spin`, duration: 1 }), null);
+});
+
+test(`les notes d'introduction et de conclusion sont gardées dans le fichier`, () => {
+  const doc = { ...createEmptyDoc(), introNotes: `Bienvenue`, outroNotes: `Merci` };
+  const read = parseSketchnote(serializeSketchnote(doc));
+  assert.ok(read.ok);
+  assert.equal(read.doc.introNotes, `Bienvenue`);
+  assert.equal(read.doc.outroNotes, `Merci`);
 });

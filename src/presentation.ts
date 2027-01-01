@@ -7,6 +7,8 @@ export interface Frame {
   w: number;
   h: number;
   title?: string;
+  // What the speaker reads while the slide is shown.
+  notes?: string;
   // The ids of the elements that are not shown while this slide is shown.
   hidden?: string[];
   // The animations of the slide, in their order.
@@ -69,6 +71,7 @@ export interface View {
 }
 
 export const MAX_FRAMES = 200;
+export const MAX_NOTES = 5000;
 export const MIN_FRAME_WIDTH = 40;
 export const FRAME_RATIOS = [`16:9`, `4:3`] as const;
 export type FrameRatio = (typeof FRAME_RATIOS)[number];
@@ -103,10 +106,11 @@ export function readFrames(value: unknown): Frame[] | null {
   const out: Frame[] = [];
   for (const item of value) {
     if (typeof item !== `object` || item === null) return null;
-    const { id, x, y, w, h, title, hidden, steps, anims, transition } = item as Record<string, unknown>;
+    const { id, x, y, w, h, title, notes, hidden, steps, anims, transition } = item as Record<string, unknown>;
     if (typeof id !== `string` || id === `` || id.length > 40 || seen.has(id)) return null;
     if (!isNumber(x) || !isNumber(y) || !isNumber(w) || !isNumber(h) || w <= 0 || h <= 0) return null;
     if (title !== undefined && (typeof title !== `string` || title.length > 120)) return null;
+    if (notes !== undefined && (typeof notes !== `string` || notes.length > MAX_NOTES)) return null;
     seen.add(id);
     const arrival = transition === undefined ? null : readTransition(transition);
     if (transition !== undefined && !arrival) return null;
@@ -115,7 +119,7 @@ export function readFrames(value: unknown): Frame[] | null {
     if (steps !== undefined && (!Array.isArray(steps) || steps.length > MAX_ANIMS || !steps.every(isIds))) return null;
     const list = anims !== undefined ? readAnims(anims) : ((steps ?? []) as string[][]).filter((s) => s.length > 0).map((ids): Anim => ({ ids, effect: `fade`, start: `click`, duration: 0.4, delay: 0 }));
     if (!list) return null;
-    out.push({ id, x, y, w, h, ...(title ? { title } : {}), ...(hidden && hidden.length > 0 ? { hidden } : {}), ...(list.length > 0 ? { anims: list } : {}), ...(arrival ? { transition: arrival } : {}) });
+    out.push({ id, x, y, w, h, ...(title ? { title } : {}), ...(notes ? { notes } : {}), ...(hidden && hidden.length > 0 ? { hidden } : {}), ...(list.length > 0 ? { anims: list } : {}), ...(arrival ? { transition: arrival } : {}) });
   }
   return out;
 }

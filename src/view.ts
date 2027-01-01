@@ -3,10 +3,11 @@
 // and the menus of the drawing appear, the rest of the page stays visible but faded, and what is drawn belongs to the zone. Escape or the back button returns to the structure.
 // The editing (tools, menus, properties) is in DrawEditor and the engine (zoom, selection, undo...) in CanvasView; this file adds what is specific to a page.
 import { openShow } from "./present";
+import { openPresenter, PresenterControl } from "./presenter";
 import { framesFromZones } from "./presentation";
 import { FrameEditor } from "./frame-editor";
 import type { GeneralEntry } from "./general-menu";
-import { Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, setIcon, TFile, WorkspaceLeaf, Platform } from "obsidian";
 import { Tool } from "./canvas-view";
 import { backdropOpacity, BACKDROP_MAX_FADE, BackdropSettings, cleanBackdrop, DEFAULT_BACKDROP } from "./backdrop";
 import { DrawEditor } from "./draw-editor";
@@ -264,6 +265,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       zoom: () => this.zoom,
       point: (e) => this.pagePoint(e),
       active: () => this.drawZone === null && this.error === null,
+      panning: () => this.spaceDown || this.tool === `hand`,
       preview: (doc) => {
         this.doc = doc;
       },
@@ -285,6 +287,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
         return framesFromZones(page, zones, ratio);
       },
       present: (from) => this.present(from),
+      presentWithNotes: () => this.presentWithNotes(),
       playSlide: (slide) => this.present(0, slide),
     });
     this.frameEditor.attach(this.scroller, this.contentEl);
@@ -339,7 +342,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       return;
     }
     this.endShow?.();
-    this.endShow = openShow(this.contentEl.ownerDocument, {
+    const show = openShow(this.contentEl.ownerDocument, {
       svg: source.svg,
       page: source.box,
       frames,
@@ -350,11 +353,94 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       background: this.doc.page.background,
       overview: preview === null ? { transition: this.doc.transition, between: this.doc.overviewBetween === true, first: this.doc.overviewFirst === true, last: this.doc.overviewLast === true } : {},
       preview: preview === null ? undefined : this.contentEl,
+      saveNote: (slide, text) => this.saveNote(frames, slide, text),
+      globalNotes: [this.doc.introNotes ?? ``, this.doc.outroNotes ?? ``],
       closed: () => {
         this.endShow = null;
         this.contentEl.focus({ preventScroll: true });
       },
     }, from);
+    this.endShow = () => show.close();
+  }
+
+  // Keeps the notes written during the presentation: those of a slide, then of the introduction and of the conclusion.
+  private saveNote(shown: { id: string }[], slide: number, text: string): void {
+    if (slide >= shown.length) {
+      const key = slide === shown.length ? `introNotes` : `outroNotes`;
+      const doc = { ...this.doc };
+      if (text === ``) delete doc[key];
+      else doc[key] = text;
+      this.commit(doc);
+      return;
+    }
+    const frames = (this.doc.frames ?? []).map((f) => {
+      if (f.id !== shown[slide]?.id) return f;
+      const { notes: _n, ...rest } = f;
+      void _n;
+      return text === `` ? rest : { ...rest, notes: text };
+    });
+    this.commit({ ...this.doc, frames });
+  }
+
+  // Shows the presentation in a second window, for the projector, and the screen of the speaker in this one.
+  presentWithNotes(): void {
+    if (!Platform.isDesktopApp) {
+      new Notice(t(`La seconde fenêtre n'existe que sur ordinateur : la présentation s'ouvre sur cet écran.`));
+      this.present();
+      return;
+    }
+    const frames = this.doc.frames ?? [];
+    const draw = () => {
+      this.tagElements = true;
+      const source = this.buildExport(`all`, `page`);
+      this.tagElements = false;
+      return source;
+    };
+    const mine = frames.length > 0 ? draw() : null;
+    const theirs = mine ? draw() : null;
+    if (!mine || !theirs) {
+      new Notice(t(`Ajoutez au moins une diapo et un dessin pour présenter.`));
+      return;
+    }
+    this.endShow?.();
+    const leaf = this.app.workspace.openPopoutLeaf();
+    const other = leaf.view.containerEl.ownerDocument;
+    this.api.fonts.copyTo(other);
+    let speaker: PresenterControl | null = null;
+    let ended = false;
+    const end = (): void => {
+      if (ended) return;
+      ended = true;
+      this.endShow = null;
+      speaker?.close();
+      show.close();
+      leaf.detach();
+      this.contentEl.focus({ preventScroll: true });
+    };
+    const show = openShow(other, {
+      svg: theirs.svg,
+      page: theirs.box,
+      frames,
+      boxAt: () => null,
+      background: this.doc.page.background,
+      overview: { transition: this.doc.transition, between: this.doc.overviewBetween === true, first: this.doc.overviewFirst === true, last: this.doc.overviewLast === true },
+      audience: true,
+      changed: () => speaker?.refresh(),
+      closed: () => end(),
+    });
+    speaker = openPresenter(this.contentEl.ownerDocument, {
+      svg: mine.svg,
+      page: mine.box,
+      show,
+      notes: [...frames.map((f) => f.notes ?? ``), this.doc.introNotes ?? ``, this.doc.outroNotes ?? ``],
+      saveNote: (slide, text) => this.saveNote(frames, slide, text),
+      titles: frames.map((f) => f.title ?? ``),
+      background: this.doc.page.background,
+      closed: () => end(),
+    });
+    this.endShow = end;
+    // The speaker closed the window of the audience by hand.
+    other.defaultView?.addEventListener(`pagehide`, () => end());
   }
 
   // Draws the page, and keeps the slots of its structure (the dotted zones) for the overlay, the magnetism and the double click.

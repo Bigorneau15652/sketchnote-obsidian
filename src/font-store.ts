@@ -26,6 +26,8 @@ export class FontStore {
   // Files of the fonts folder that cannot be used (collection, WOFF, damaged file), with the reason.
   problems: string[] = [];
   private faces: FontFace[] = [];
+  // The bytes of each face, to give them to another window of the application.
+  private sources = new WeakMap<FontFace, { family: string; bytes: Uint8Array }>();
   // The file of each imported font, to carry it into an exported SVG.
   private files = new Map<string, TFile>();
   private signature = ``;
@@ -77,9 +79,27 @@ export class FontStore {
       if (this.destroyed) return false;
       activeDocument.fonts.add(face);
       this.faces.push(face);
+      this.sources.set(face, { family, bytes });
       return true;
     } catch {
       return false;
+    }
+  }
+
+  // Registers the fonts in the document of another window (each window has its own).
+  copyTo(target: Document): void {
+    const Face = (target.defaultView as (Window & { FontFace: typeof FontFace }) | null)?.FontFace;
+    if (!Face) return;
+    for (const known of this.faces) {
+      const source = this.sources.get(known);
+      if (!source) continue;
+      try {
+        const face = new Face(source.family, source.bytes.slice() as unknown as BufferSource);
+        target.fonts.add(face);
+        void face.load().catch(() => undefined);
+      } catch {
+        // The window shows another font in place of this one.
+      }
     }
   }
 

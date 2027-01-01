@@ -2326,3 +2326,57 @@ body.sketchnote-zen .workspace-tab-header-container {
 .sketchnote-frames-anim small { display: block; color: var(--text-muted); }
 .sketchnote-frame-picked { fill: none; stroke: #7c3aed; }
 .sketchnote-frames-panel button.sketchnote-frames-arrow { width: 34px; height: 34px; padding: 0; font-size: 18px; }
+
+/* The window of the audience, and the screen of the speaker. */
+.sketchnote-show.is-audience .sketchnote-show-bar { display: none; }
+.sketchnote-show-hint { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 8px; background: #202228; color: #ffffff; text-align: center; }
+.sketchnote-frames-notes { width: 100%; resize: vertical; }
+.sketchnote-presenter { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #17181c; color: #ffffff; outline: none; }
+.sketchnote-presenter-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sketchnote-presenter-top button { background: #353842; color: #ffffff; }
+.sketchnote-presenter-top button.mod-cta { background: #7c3aed; }
+.sketchnote-presenter-count { margin-left: auto; padding: 2px 12px; border: 2px solid #ffffff; border-radius: 8px; color: #ffffff; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sketchnote-presenter-number { font-size: 28px; font-weight: bold; }
+.sketchnote-presenter-title { margin-left: 8px; color: #b9bcc6; }
+.sketchnote-show-bar .sketchnote-presenter-count { margin: 0 4px; }
+.sketchnote-presenter-top button.sketchnote-presenter-button, .sketchnote-show-bar button.sketchnote-presenter-button { min-width: 36px; height: 34px; padding: 0 8px; }
+.sketchnote-presenter-timer { font-size: 20px; font-variant-numeric: tabular-nums; margin: 0 8px; }
+.sketchnote-presenter-main { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.sketchnote-presenter-current { flex: 2 1 300px; min-height: 0; cursor: pointer; }
+.sketchnote-presenter-current.is-black { opacity: 0.25; }
+.sketchnote-presenter-current.has-laser { cursor: crosshair; }
+.sketchnote-presenter-current svg, .sketchnote-presenter-next svg { display: block; }
+.sketchnote-presenter-side { flex: 1 1 220px; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.sketchnote-presenter-label { color: #b9bcc6; }
+.sketchnote-presenter-next { height: 30%; }
+.sketchnote-presenter-end { padding: 16px; color: #b9bcc6; }
+.sketchnote-presenter-notes { width: 100%; resize: none; border: 1px solid #353842; color: #ffffff; font-family: inherit; flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; font-size: 18px; line-height: 1.5; background: #202228; border-radius: 8px; padding: 10px; }
+
+/* The menus of the slides are small, to fit a small screen. */
+.sketchnote-frames-panel { gap: 5px; padding: 6px 8px 6px 12px; font-size: var(--font-ui-smaller); }
+.sketchnote-frames-panel button, .sketchnote-frames-panel select, .sketchnote-frames-panel input[type=text] { height: 24px; padding: 0 6px; font-size: var(--font-ui-smaller); }
+.sketchnote-frames-panel button.sketchnote-frames-arrow { width: 26px; height: 26px; padding: 0; font-size: 15px; }
+.sketchnote-frames-panel button svg { width: 14px; height: 14px; }
+.sketchnote-frames-panel select { max-width: 100%; padding-right: 20px; }
+.sketchnote-frames-panel .sketchnote-frames-tools { align-items: center; gap: 4px; }
+.sketchnote-frames-panel .sketchnote-frames-fields { gap: 4px 6px; }
+.sketchnote-frames-panel .sketchnote-frames-row { flex-wrap: nowrap; gap: 2px; }
+.sketchnote-frames-panel .sketchnote-frames-row button { padding: 0 4px; }
+.sketchnote-frames-panel .sketchnote-frames-grip { min-width: 1.6em; }
+.sketchnote-frames-panel .sketchnote-frames-anim { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sketchnote-frames-panel textarea { font-size: var(--font-ui-smaller); }
+.sketchnote-frames-panel .sketchnote-frames-fields { grid-template-columns: auto minmax(0, 1fr); }
+.sketchnote-frames-panel .sketchnote-frames-fields > div { min-width: 0; }
+.sketchnote-frames-panel .sketchnote-frames-fields select { width: 100%; min-width: 0; }
+.sketchnote-frames-panel .sketchnote-frames-fields input[type=range] { width: 0; min-width: 40px; }
+.sketchnote-presenter { cursor: default; text-align: left; }
+.sketchnote-frames-panel .sketchnote-frames-tools button { min-width: 30px; }
+
+/* Arranging the slides: the corners, and the pointer that says what a press would do. */
+.sketchnote-frame-handle { fill: #4a7ab5; }
+.sketchnote-frame-handle.is-selected { fill: #7c3aed; }
+[data-slide-cursor="grab"], [data-slide-cursor="grab"] * { cursor: grab !important; }
+[data-slide-cursor="grabbing"], [data-slide-cursor="grabbing"] * { cursor: grabbing !important; }
+[data-slide-cursor="nwse"], [data-slide-cursor="nwse"] * { cursor: nwse-resize !important; }
+[data-slide-cursor="nesw"], [data-slide-cursor="nesw"] * { cursor: nesw-resize !important; }
+[data-slide-cursor="trace"], [data-slide-cursor="trace"] * { cursor: crosshair !important; }

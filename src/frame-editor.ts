@@ -1,11 +1,12 @@
 // The frames of the presentation, in the structure mode of a page: the panel that lists them (add, order by dragging, title, delete, present) and their outlines on the page (traced,
 // moved and resized by dragging). Like the editor of the zones, it listens to the pointer before the view does and keeps the events that it uses to itself.
+import { setIcon } from "obsidian";
 import type { Point } from "./elements";
 import type { SketchnoteDoc } from "./file-format";
 import { t } from "./i18n";
 import { elementBounds, hitElement } from "./geometry";
 import { expandToGroups } from "./groups";
-import { Anim, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
+import { Anim, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MAX_NOTES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
 import { svgEl } from "./svg";
 
 export interface FrameHost {
@@ -18,16 +19,20 @@ export interface FrameHost {
   preview(doc: SketchnoteDoc): void;
   commit(base: SketchnoteDoc, next: SketchnoteDoc): void;
   redrawUi(): void;
+  // True while a press moves the page (the hand, or the space bar).
+  panning(): boolean;
   // The frames of the page and of its zones, made from the structure.
   zoneFrames(ratio: number): Frame[];
   present(from: number): void;
+  presentWithNotes(): void;
   // Plays the animations of one slide over the page.
   playSlide(slide: number): void;
 }
 
 type Gesture =
   | { kind: `trace`; pointerId: number; start: Point; current: Point }
-  | { kind: `move` | `resize`; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean };
+  | { kind: `move`; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean }
+  | { kind: `resize`; corner: [number, number]; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean };
 
 export class FrameEditor {
   open = false;
@@ -42,7 +47,7 @@ export class FrameEditor {
   private row: number | null = null;
   private draft: Omit<Anim, `ids`> = { effect: `fade`, side: `left`, start: `click`, duration: 0.5, delay: 0 };
   // The widths chosen for the two menus.
-  private widths = { slides: 300, anim: 340 };
+  private widths = { slides: 240, anim: 250 };
   private panel: HTMLElement | null = null;
   private listed = ``;
   // The panel reduced to its title, and where it was dragged to (null: its usual place, top right).
@@ -53,6 +58,10 @@ export class FrameEditor {
 
   attach(scroller: HTMLElement, keys: HTMLElement): void {
     scroller.addEventListener(`pointerdown`, (e) => this.down(e), true);
+    // While the slides are arranged the drawings are fixed: a double click does not open them either.
+    scroller.addEventListener(`dblclick`, (e) => {
+      if (this.editing()) this.stop(e);
+    }, true);
     scroller.addEventListener(`pointermove`, (e) => this.move(e), true);
     scroller.addEventListener(`pointerup`, (e) => this.up(e), true);
     scroller.addEventListener(`pointercancel`, (e) => this.up(e), true);
@@ -120,8 +129,44 @@ export class FrameEditor {
     return hit ? [...expandToGroups(elements, new Set([hit.id]), null)] : [];
   }
 
+  // The slide that a press at a point takes, and how: by one of its corners to resize it, by its inside to move it.
+  private grab(p: Point, reach: number): { frame: Frame; corner: [number, number] | null } | null {
+    const chosen = this.chosen();
+    const frames = [...this.frames()].reverse();
+    if (chosen) frames.unshift(chosen);
+    for (const frame of frames) {
+      for (const corner of [[1, 1], [0, 0], [1, 0], [0, 1]] as [number, number][]) {
+        if (Math.hypot(p[0] - frame.x - corner[0] * frame.w, p[1] - frame.y - corner[1] * frame.h) <= reach * 1.4) return { frame, corner };
+      }
+    }
+    const holds = (f: Frame): boolean => p[0] >= f.x - reach && p[0] <= f.x + f.w + reach && p[1] >= f.y - reach && p[1] <= f.y + f.h + reach;
+    // The selected slide first, else the smallest one there, so that a slide inside another stays within reach.
+    const frame = chosen && holds(chosen) ? chosen : this.frames().filter(holds).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    return frame ? { frame, corner: null } : null;
+  }
+
+  // Shows what a press would do here.
+  private cursor(name: string): void {
+    const scroller = this.host.scroller();
+    if (!scroller) return;
+    if (name === ``) delete scroller.dataset.slideCursor;
+    else scroller.dataset.slideCursor = name;
+  }
+
+  private hover(p: Point, reach: number): void {
+    if (!this.editing() || this.animating) this.cursor(``);
+    else if (this.tracing) this.cursor(`trace`);
+    else {
+      const taken = this.grab(p, reach);
+      this.cursor(!taken ? `` : !taken.corner ? `grab` : taken.corner[0] === taken.corner[1] ? `nwse` : `nesw`);
+    }
+  }
+
   private down(e: PointerEvent): void {
     if (!this.editing() || e.button !== 0) return;
+    if (this.panel?.contains(e.target as Node)) return;
+    // With the hand (or the space bar) the page is moved, as usual.
+    if (this.host.panning()) return;
     const p = this.host.point(e);
     const slide = this.chosen();
     // In the menu of the animations a click picks a drawing (Ctrl, Cmd or Shift: several). In the list of the slides, Ctrl or Cmd takes a drawing out of the slide.
@@ -140,27 +185,21 @@ export class FrameEditor {
     let gesture: Gesture | null = null;
     if (this.tracing) gesture = { kind: `trace`, pointerId: e.pointerId, start: p, current: p };
     else {
-      const chosen = this.frames().find((f) => f.id === this.selected);
-      if (chosen && Math.hypot(p[0] - chosen.x - chosen.w, p[1] - chosen.y - chosen.h) <= reach * 1.4) gesture = { kind: `resize`, pointerId: e.pointerId, id: chosen.id, start: p, frame: chosen, base: this.host.doc(), moved: false };
-      else {
-        // A frame is taken by its border or by its number: the drawings inside it stay within reach.
-        const hit = [...this.frames()].reverse().find((f) => {
-          const badge = Math.hypot(p[0] - f.x, p[1] - f.y) <= reach * 1.6;
-          const inOuter = p[0] >= f.x - reach && p[0] <= f.x + f.w + reach && p[1] >= f.y - reach && p[1] <= f.y + f.h + reach;
-          const inInner = p[0] > f.x + reach && p[0] < f.x + f.w - reach && p[1] > f.y + reach && p[1] < f.y + f.h - reach;
-          return badge || (inOuter && !inInner);
-        });
-        if (hit) {
-          this.selected = hit.id;
-          gesture = { kind: `move`, pointerId: e.pointerId, id: hit.id, start: p, frame: hit, base: this.host.doc(), moved: false };
-        } else if (this.selected !== null) {
-          this.selected = null;
-          this.host.redrawUi();
-        }
+      const taken = this.grab(p, reach);
+      if (taken) {
+        const { frame, corner } = taken;
+        this.selected = frame.id;
+        const common = { pointerId: e.pointerId, id: frame.id, start: p, frame, base: this.host.doc(), moved: false };
+        gesture = corner ? { kind: `resize`, corner, ...common } : { kind: `move`, ...common };
+        if (!corner) this.cursor(`grabbing`);
+      } else if (this.selected !== null) {
+        this.selected = null;
+        this.host.redrawUi();
       }
     }
-    if (!gesture) return;
+    // The drawings never move while the slides are arranged.
     this.stop(e);
+    if (!gesture) return;
     try {
       this.host.scroller()?.setPointerCapture(e.pointerId);
     } catch {
@@ -172,7 +211,11 @@ export class FrameEditor {
 
   private move(e: PointerEvent): void {
     const g = this.gesture;
-    if (!g || g.pointerId !== e.pointerId) return;
+    if (!g) {
+      if (this.editing() && !this.host.panning()) this.hover(this.host.point(e), (e.pointerType === `touch` ? 18 : 10) * this.unit());
+      return;
+    }
+    if (g.pointerId !== e.pointerId) return;
     this.stop(e);
     const p = this.host.point(e);
     if (g.kind === `trace`) {
@@ -182,9 +225,18 @@ export class FrameEditor {
     }
     if (!g.moved && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) * this.host.zoom() < 3) return;
     g.moved = true;
-    const ratio = g.frame.w / g.frame.h;
-    const w = Math.max(MIN_FRAME_WIDTH, p[0] - g.frame.x, (p[1] - g.frame.y) * ratio);
-    const next: Frame = g.kind === `move` ? { ...g.frame, x: Math.round(g.frame.x + p[0] - g.start[0]), y: Math.round(g.frame.y + p[1] - g.start[1]) } : { ...g.frame, w: Math.round(w), h: Math.round((w / ratio) * 100) / 100 };
+    let next: Frame;
+    if (g.kind === `move`) next = { ...g.frame, x: Math.round(g.frame.x + p[0] - g.start[0]), y: Math.round(g.frame.y + p[1] - g.start[1]) };
+    else {
+      // The opposite corner stays where it is, and the slide keeps its proportions.
+      const [cx, cy] = g.corner;
+      const ratio = g.frame.w / g.frame.h;
+      const ax = g.frame.x + (1 - cx) * g.frame.w;
+      const ay = g.frame.y + (1 - cy) * g.frame.h;
+      const w = Math.round(Math.max(MIN_FRAME_WIDTH, (p[0] - ax) * (cx ? 1 : -1), (p[1] - ay) * (cy ? 1 : -1) * ratio));
+      const h = Math.round((w / ratio) * 100) / 100;
+      next = { ...g.frame, x: cx ? ax : ax - w, y: cy ? ay : ay - h, w, h };
+    }
     this.host.preview({ ...g.base, frames: (g.base.frames ?? []).map((f) => (f.id === g.id ? next : f)) });
     this.host.redrawUi();
   }
@@ -248,6 +300,7 @@ export class FrameEditor {
       this.row = null;
     }
     this.drawPanel();
+    if (!this.editing() || this.animating) this.cursor(``);
     if (!ui || !this.editing()) return;
     const u = this.unit();
     this.frames().forEach((f, i) => {
@@ -257,7 +310,8 @@ export class FrameEditor {
       svgEl(`circle`, { class: `sketchnote-frame-badge`, cx: f.x, cy: f.y, r: 11 * u, "pointer-events": `none` }, ui);
       const label = svgEl(`text`, { class: `sketchnote-frame-number`, x: f.x, y: f.y + 4.5 * u, "font-size": 13 * u, "text-anchor": `middle`, "pointer-events": `none` }, ui);
       label.textContent = String(i + 1);
-      if (chosen) svgEl(`rect`, { class: `sketchnote-frame-badge`, x: f.x + f.w - 6 * u, y: f.y + f.h - 6 * u, width: 12 * u, height: 12 * u, "pointer-events": `none` }, ui);
+      // A handle at each corner; the number is the one of the top left corner.
+      for (const [cx, cy] of [[1, 0], [0, 1], [1, 1]]) svgEl(`rect`, { class: chosen ? `sketchnote-frame-handle is-selected` : `sketchnote-frame-handle`, x: f.x + cx * f.w - 5 * u, y: f.y + cy * f.h - 5 * u, width: 10 * u, height: 10 * u, "pointer-events": `none` }, ui);
     });
     this.drawContent(ui);
     const g = this.gesture;
@@ -345,11 +399,11 @@ export class FrameEditor {
   }
 
   private drawAnimations(panel: HTMLElement, button: (parent: HTMLElement, label: string, text: string, run: () => void, cls?: string) => HTMLButtonElement): void {
-    button(panel, t(`Retour aux diapos`), t(`← Diapos`), () => {
+    setIcon(button(panel, t(`Retour aux diapos`), ``, () => {
       this.animating = false;
       this.host.redrawUi();
-    });
-    panel.createDiv({ cls: `sketchnote-frames-hint`, text: this.picked.size > 0 ? t(`Sélection : {0} dessin(s)`, this.picked.size) : t(`Cliquez un dessin sur la page (Ctrl + clic pour en prendre plusieurs).`) });
+    }), `arrow-left`);
+    panel.createDiv({ cls: `sketchnote-frames-hint`, text: this.picked.size > 0 ? t(`{0} dessin(s)`, this.picked.size) : t(`Cliquez un dessin.`) });
     const fields = panel.createDiv({ cls: `sketchnote-frames-fields` });
     const field = (name: string): HTMLElement => {
       fields.createSpan({ text: name });
@@ -386,15 +440,15 @@ export class FrameEditor {
     if (d.effect !== `appear`) slider(t(`Durée`), MIN_DURATION, MAX_DURATION, d.duration, (v) => this.set({ duration: v }));
     choice(t(`Départ`), STARTS.map((s) => [s, this.startName(s)]), d.start, (v) => this.set({ start: v as Start }));
     slider(t(`Délai`), 0, MAX_DELAY, d.delay, (v) => this.set({ delay: v }));
-    const add = button(panel, t(`Ajouter l'animation`), t(`Ajouter l'animation`), () => {
+    const add = button(panel, t(`Ajouter l'animation`), ``, () => {
       const ids = this.host.doc().elements.map((el) => el.id).filter((id) => this.picked.has(id));
       const at = this.anims().length;
       this.storeAnims([...this.anims(), { ids, ...this.draft }]);
       this.row = at;
       this.host.redrawUi();
     }, `mod-cta`);
+    setIcon(add, `plus`);
     add.disabled = this.picked.size === 0;
-    panel.createDiv({ text: t(`Ordre`) });
     const list = panel.createDiv({ cls: `sketchnote-frames-list` });
     const move = (from: number, to: number): void => {
       this.row = null;
@@ -402,7 +456,7 @@ export class FrameEditor {
     };
     this.anims().forEach((anim, i) => {
       const row = list.createDiv({ cls: i === this.row ? `sketchnote-frames-row is-selected` : `sketchnote-frames-row` });
-      const grip = row.createSpan({ cls: `sketchnote-frames-grip`, text: `${i + 1} ⋮⋮` });
+      const grip = row.createSpan({ cls: `sketchnote-frames-grip`, text: String(i + 1) });
       grip.draggable = true;
       grip.addEventListener(`dragstart`, (e) => e.dataTransfer?.setData(`text/plain`, String(i)));
       row.addEventListener(`dragover`, (e) => e.preventDefault());
@@ -426,7 +480,7 @@ export class FrameEditor {
       button(row, t(`Supprimer`), `×`, () => this.removeRow(i));
     });
     const index = this.frames().findIndex((f) => f.id === this.selected);
-    button(panel, t(`Aperçu de la diapo`), t(`▶ Aperçu de la diapo`), () => this.host.playSlide(index));
+    setIcon(button(panel, t(`Aperçu de la diapo`), ``, () => this.host.playSlide(index)), `play`);
   }
 
   // The menu is made wider or narrower by its left edge; its right edge stays where it is.
@@ -440,7 +494,7 @@ export class FrameEditor {
       const [x, width, left] = [e.clientX, panel.offsetWidth, panel.offsetLeft];
       grab.setPointerCapture(e.pointerId);
       const move = (m: PointerEvent): void => {
-        const next = Math.max(240, Math.min(640, width + x - m.clientX));
+        const next = Math.max(190, Math.min(640, width + x - m.clientX));
         this.widths[key] = next;
         panel.style.width = `${next}px`;
         if (this.place) {
@@ -490,10 +544,28 @@ export class FrameEditor {
   }
 
   private transitionName(effect: TransitionEffect): string {
-    return { zoom: t(`Zoom et déplacement`), glide: t(`Glissement direct`), push: t(`Glisser vers la gauche`), fade: t(`Fondu`), cut: t(`Apparaître`) }[effect];
+    return { zoom: t(`Zoom et déplacement`), glide: t(`Glissement direct`), push: t(`Glisser`), fade: t(`Fondu`), cut: t(`Apparaître`) }[effect];
   }
 
   // The choice of a transition and of its duration. `value` null: as for the whole presentation (only offered for one slide).
+  // The notes of the whole page, at the start or at the end.
+  private globalNotes(panel: HTMLElement, key: `introNotes` | `outroNotes`, name: string): void {
+    const field = panel.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
+    field.value = this.host.doc()[key] ?? ``;
+    field.maxLength = MAX_NOTES;
+    field.rows = 2;
+    field.placeholder = name;
+    field.setAttribute(`aria-label`, name);
+    field.addEventListener(`change`, () => {
+      const doc = this.host.doc();
+      const next = { ...doc };
+      const value = field.value.trim();
+      if (value === ``) delete next[key];
+      else next[key] = value;
+      this.host.commit(doc, next);
+    });
+  }
+
   private transitionFields(panel: HTMLElement, name: string, value: Transition | null, optional: boolean, run: (transition: Transition | null) => void): void {
     const fields = panel.createDiv({ cls: `sketchnote-frames-fields` });
     fields.createSpan({ text: name });
@@ -564,7 +636,7 @@ export class FrameEditor {
     panel.empty();
     if (!shown) return;
     const head = panel.createDiv({ cls: `sketchnote-frames-head` });
-    head.createSpan({ text: this.animating ? t(`Animations de la diapo {0}`, this.frames().findIndex((f) => f.id === this.selected) + 1) : t(`Présentation`) });
+    head.createSpan({ text: this.animating ? t(`Animer la diapo {0}`, this.frames().findIndex((f) => f.id === this.selected) + 1) : t(`Diapos`) });
     const button = (parent: HTMLElement, label: string, text: string, run: () => void, cls = ``): HTMLButtonElement => {
       const b = parent.createEl(`button`, { text, cls });
       b.setAttribute(`aria-label`, label);
@@ -585,11 +657,20 @@ export class FrameEditor {
       return;
     }
     const tools = panel.createDiv({ cls: `sketchnote-frames-tools` });
-    button(tools, t(`Tracer une diapo`), t(`Tracer une diapo`), () => {
+    const icon = (parent: HTMLElement, name: string, label: string, run: () => void, cls = ``): void => {
+      const b = button(parent, label, ``, run, cls);
+      setIcon(b, name);
+    };
+    icon(tools, `square-dashed`, t(`Tracer une diapo (faites glisser sur la page)`), () => {
       this.tracing = !this.tracing;
       this.selected = null;
       this.host.redrawUi();
     }, this.tracing ? `mod-cta` : ``);
+    icon(tools, `layout-grid`, t(`Une diapo par zone`), () => {
+      // The frames that were there are replaced; Ctrl + Z brings them back.
+      this.selected = null;
+      this.store(this.host.zoneFrames(ratioValue(this.ratio)));
+    });
     const ratio = tools.createEl(`select`, { cls: `dropdown` });
     ratio.setAttribute(`aria-label`, t(`Format des diapos`));
     for (const r of FRAME_RATIOS) ratio.createEl(`option`, { text: r, value: r });
@@ -597,29 +678,23 @@ export class FrameEditor {
     ratio.addEventListener(`change`, () => {
       this.ratio = ratio.value as FrameRatio;
     });
-    button(tools, t(`Une diapo par zone`), t(`Une diapo par zone`), () => {
-      // The frames that were there are replaced; Ctrl + Z brings them back.
-      this.selected = null;
-      this.store(this.host.zoneFrames(ratioValue(this.ratio)));
-    });
-    if (this.tracing) panel.createDiv({ cls: `sketchnote-frames-hint`, text: t(`Faites glisser sur la page pour tracer la diapo.`) });
-    const option = (key: `overviewFirst` | `overviewBetween` | `overviewLast`, text: string): void => {
-      const label = panel.createEl(`label`, { cls: `sketchnote-frames-between` });
-      const box = label.createEl(`input`, { type: `checkbox` });
-      box.checked = this.host.doc()[key] === true;
-      label.createSpan({ text });
-      box.addEventListener(`change`, () => {
+    const whole = panel.createDiv({ cls: `sketchnote-frames-tools` });
+    whole.createSpan({ text: t(`Vue globale`) });
+    const option = (key: `overviewFirst` | `overviewBetween` | `overviewLast`, text: string, label: string): void => {
+      const on = this.host.doc()[key] === true;
+      const b = button(whole, label, text, () => {
         const doc = this.host.doc();
         const next = { ...doc };
-        if (box.checked) next[key] = true;
-        else delete next[key];
+        if (on) delete next[key];
+        else next[key] = true;
         this.host.commit(doc, next);
         this.host.redrawUi();
-      });
+      }, on ? `mod-cta` : ``);
+      b.setAttribute(`aria-pressed`, String(on));
     };
-    option(`overviewFirst`, t(`Commencer par la vue globale`));
-    option(`overviewBetween`, t(`Revoir la page entière avant chaque diapo`));
-    option(`overviewLast`, t(`Finir par la vue globale`));
+    option(`overviewFirst`, t(`Début`), t(`Commencer par la vue globale`));
+    option(`overviewBetween`, t(`Entre`), t(`Revoir la page entière avant chaque diapo`));
+    option(`overviewLast`, t(`Fin`), t(`Finir par la vue globale`));
     const usual = this.host.doc().transition ?? DEFAULT_TRANSITION;
     this.transitionFields(panel, t(`Transition`), usual, false, (transition) => {
       const doc = this.host.doc();
@@ -628,14 +703,29 @@ export class FrameEditor {
     });
     if (this.chosen()) {
       const content = panel.createDiv({ cls: `sketchnote-frames-tools` });
-      button(content, t(`Animations`), t(`Animations`), () => {
+      const animations = button(content, `${t(`Animations`)}. ${t(`Ctrl + clic sur un dessin le retire de la diapo ou le remet.`)}`, ``, () => {
         this.animating = true;
         this.tracing = false;
         this.host.redrawUi();
       });
-      panel.createDiv({ cls: `sketchnote-frames-hint`, text: t(`Ctrl + clic sur un dessin le retire de la diapo ou le remet.`) });
+      setIcon(animations, `sparkles`);
       const slide = this.chosen();
-      this.transitionFields(panel, t(`Arrivée sur cette diapo`), slide?.transition ?? null, true, (transition) => {
+      const notes = panel.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
+      notes.value = slide?.notes ?? ``;
+      notes.maxLength = MAX_NOTES;
+      notes.rows = 3;
+      notes.placeholder = t(`Notes`);
+      notes.setAttribute(`aria-label`, t(`Notes de cette diapo (pour l'écran présentateur)`));
+      notes.addEventListener(`change`, () => {
+        const value = notes.value.trim();
+        this.store(this.frames().map((f) => {
+          if (f.id !== slide?.id) return f;
+          const { notes: _n, ...rest } = f;
+          void _n;
+          return value === `` ? rest : { ...rest, notes: value };
+        }));
+      });
+      this.transitionFields(panel, t(`Arrivée`), slide?.transition ?? null, true, (transition) => {
         this.store(this.frames().map((f) => {
           if (f.id !== slide?.id) return f;
           const { transition: _t, ...rest } = f;
@@ -644,10 +734,11 @@ export class FrameEditor {
         }));
       });
     }
+    if (this.host.doc().overviewFirst) this.globalNotes(panel, `introNotes`, t(`Notes d'introduction`));
     const list = panel.createDiv({ cls: `sketchnote-frames-list` });
     this.frames().forEach((f, i) => {
       const row = list.createDiv({ cls: f.id === this.selected ? `sketchnote-frames-row is-selected` : `sketchnote-frames-row` });
-      const grip = row.createSpan({ cls: `sketchnote-frames-grip`, text: `${i + 1} ⋮⋮` });
+      const grip = row.createSpan({ cls: `sketchnote-frames-grip`, text: String(i + 1) });
       grip.addEventListener(`click`, () => {
         this.selected = f.id;
         this.host.redrawUi();
@@ -689,7 +780,13 @@ export class FrameEditor {
         this.store(this.frames().filter((x) => x.id !== f.id));
       });
     });
-    const go = button(panel, t(`Présenter`), t(`Présenter`), () => this.host.present(0), `mod-cta`);
+    if (this.host.doc().overviewLast) this.globalNotes(panel, `outroNotes`, t(`Notes de conclusion`));
+    const show = panel.createDiv({ cls: `sketchnote-frames-tools` });
+    const go = button(show, t(`Présenter`), ``, () => this.host.present(0), `mod-cta`);
+    setIcon(go, `play`);
     go.disabled = this.frames().length === 0;
+    const withNotes = button(show, t(`Présenter avec notes`), ``, () => this.host.presentWithNotes());
+    setIcon(withNotes, `sticky-note`);
+    withNotes.disabled = this.frames().length === 0;
   }
 }
