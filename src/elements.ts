@@ -1,5 +1,6 @@
 // The elements that can be drawn on a page or in a drawing, and the strict reading of them from a file.
 // No dependency on Obsidian: tested without the application.
+import { readFormat, TextFormat } from "./text-format";
 import { hasControlChar } from "./text-safety";
 import { isSafeColor } from "./color";
 import { BRUSH_PARAMS, BrushFields, BrushKind, fieldsOf, isBrush, isParamValue, sparseParams } from "./brushes";
@@ -168,7 +169,9 @@ export interface FreedrawElement extends BaseElement, Strokes, Fills, BrushField
 
 // A text written inside a shape (a rectangle, an ellipse or a diamond). It belongs to the shape: it moves, turns, is copied and deleted with it. It is centred in the
 // shape (the middle of the part inside), wraps to the width of that part and takes its colour from the fill. The size is one of the sizes of texts.
-export interface ShapeLabel {
+export interface ShapeLabel extends TextFormat {
+  // The colour of the letters, when one was chosen (otherwise it suits the fill, or it is the one of the line).
+  color?: string;
   text: string;
   font: string;
   size: number;
@@ -263,7 +266,7 @@ export interface DrawingElement extends BaseElement {
 // be selected and drawn without measuring again. The colour of the text is `stroke`.
 export type TextAlign = `left` | `center` | `right`;
 export const TEXT_ALIGNS: TextAlign[] = [`left`, `center`, `right`];
-export interface TextElement extends BaseElement {
+export interface TextElement extends BaseElement, TextFormat {
   type: `text`;
   x: number;
   y: number;
@@ -596,7 +599,9 @@ function readLabel(value: unknown): ShapeLabel | undefined | null {
   if (typeof text !== `string` || text.length === 0 || text.length > MAX_TEXT_LENGTH || !isFontId(font)) return null;
   if (typeof size !== `number` || !Number.isFinite(size) || size < MIN_FONT_SIZE || size > MAX_FONT_SIZE) return null;
   if (align !== undefined && !TEXT_ALIGNS.includes(align as TextAlign)) return null;
-  return { text, font, size, ...(align === undefined ? {} : { align: align as TextAlign }) };
+  const format = readFormat(value);
+  if (format === null || (value.color !== undefined && !isSafeColor(value.color))) return null;
+  return { text, font, size, ...(align === undefined ? {} : { align: align as TextAlign }), ...format, ...(value.color !== undefined ? { color: value.color as string } : {}) };
 }
 
 // Reads one element and copies only its known fields. Returns null when it is not valid.
@@ -645,7 +650,9 @@ function readElement(value: unknown): SketchElement | null {
     const reliefFields = typeof value.relief === `number` && value.relief > 0 ? { relief: Math.round(value.relief), ...(typeof value.reliefLight === `number` && Math.round(value.reliefLight) !== DEFAULT_RELIEF_LIGHT ? { reliefLight: Math.round(value.reliefLight) } : {}), ...(typeof value.reliefReach === `number` && Math.round(value.reliefReach) !== DEFAULT_RELIEF_REACH ? { reliefReach: Math.round(value.reliefReach) } : {}), ...(typeof value.reliefTone === `number` && Math.round(value.reliefTone) !== 0 ? { reliefTone: Math.round(value.reliefTone) } : {}) } : {};
     // The strength only means something with a distortion, and the usual one is not kept.
     const warpFields = value.warp === undefined ? {} : { warp: value.warp, ...(typeof value.warpAmount === `number` && value.warpAmount !== DEFAULT_WARP_AMOUNT ? { warpAmount: value.warpAmount } : {}) };
-    return { ...head, type, x, y, width, height, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...warpFields, ...reliefFields, ...(value.vertical === true ? { vertical: true as const } : {}), ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
+    const format = readFormat(value);
+    if (format === null) return null;
+    return { ...head, type, x, y, width, height, ...format, text, font, size, stroke: value.stroke, ...(value.zone === true ? { zone: true as const } : {}), ...warpFields, ...reliefFields, ...(value.vertical === true ? { vertical: true as const } : {}), ...(value.align === undefined || value.align === `left` ? {} : { align: value.align as TextAlign }), ...(angle === 0 ? {} : { angle }) };
   }
   const { stroke, strokeWidth } = value;
   if (!isSafeColor(stroke)) return null;

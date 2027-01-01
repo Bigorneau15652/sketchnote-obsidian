@@ -1,5 +1,6 @@
 // The writing of a text on the surface of a drawing: a text area placed over the place of the text, in its font, at its size on the screen and in its colour. The text
 // area holds plain text only. Enter makes a new line; Escape, Ctrl+Enter (Cmd+Enter) or a click elsewhere ends the writing. No dependency on Obsidian.
+import type { TextFormat } from "./text-format";
 import type { TextAlign } from "./elements";
 import { LINE_HEIGHT, textLines } from "./text-layout";
 import { indentText } from "./text-indent";
@@ -13,6 +14,7 @@ export interface TextEditorOptions {
   size: number;
   color: string;
   align: TextAlign;
+  format?: TextFormat;
   initial: string;
   // Gives the width in drawing units of a line of text, to size the text area.
   measure: (line: string) => number;
@@ -49,6 +51,10 @@ export function openTextEditor(doc: Document, o: TextEditorOptions): () => void 
   area.style.lineHeight = `${LINE_HEIGHT}`;
   area.style.color = o.color;
   area.style.textAlign = o.align;
+  area.style.fontWeight = o.format?.bold ? `bold` : `normal`;
+  area.style.fontStyle = o.format?.italic ? `italic` : `normal`;
+  area.style.textTransform = o.format?.casing === `upper` ? `uppercase` : `none`;
+  area.style.fontVariant = o.format?.casing === `smallcaps` ? `small-caps` : `normal`;
   let done = false;
   // Fits the text area to its text: the widest line and one row for each line.
   const fit = (): void => {

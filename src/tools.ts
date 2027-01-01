@@ -1,5 +1,6 @@
 // Creation of elements from a gesture (a drag from one point to another, or the points of a pen stroke), with the same keys as Excalidraw:
 // Shift for a square, a circle or a line at a multiple of 15 degrees, Alt to start from the centre. Pure module.
+import { formatFrom, TextFormat } from "./text-format";
 import { fieldsOf, sparseParams } from "./brushes";
 import { USUAL_FILL_ANGLE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./elements";
 import type { ArrowElement, DiamondElement, FillStyle, TriangleElement, EllipseElement, FreedrawElement, LineElement, Point, RectElement, SketchElement, TextElement } from "./elements";
@@ -163,8 +164,8 @@ export function penElement(points: Point[], style: ToolStyle, id: string, seed: 
 }
 
 // Returns a text whose top left corner is at a point, in the font, the size, the alignment and the colour of the style. `measure` gives the width of a line of text.
-export function textElement(at: Point, text: string, style: ToolStyle, id: string, measure: (line: string, font: string, size: number) => number): TextElement {
-  const base: TextElement = { id, type: `text`, x: r2(at[0]), y: r2(at[1]), width: 1, height: 1, text, font: style.font, size: style.fontSize, stroke: style.stroke, ...(style.align === `left` ? {} : { align: style.align }), ...effectFields(style) };
+export function textElement(at: Point, text: string, style: ToolStyle, id: string, measure: (line: string, font: string, size: number, format?: TextFormat) => number): TextElement {
+  const base: TextElement = { id, type: `text`, x: r2(at[0]), y: r2(at[1]), width: 1, height: 1, text, font: style.font, size: style.fontSize, ...formatFrom(style.bold, style.italic, style.casing), stroke: style.stroke, ...(style.align === `left` ? {} : { align: style.align }), ...effectFields(style) };
   return refitText(base, measure);
 }
 

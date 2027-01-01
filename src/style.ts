@@ -1,4 +1,6 @@
 // The look of the lines and fills that the user chooses, and how a choice is applied to elements. Pure module.
+import type { ShapeLabel } from "./elements";
+import { TEXT_CASINGS, TextCasing, TextFormat } from "./text-format";
 import { MIN_FILL_SPACING, MAX_FILL_SPACING, USUAL_FILL_ANGLE, NEW_FILL_ANGLE, canFill, FILL_STYLES, FillStyle, MAX_ROUGHNESS, Head, HEAD_LOOKS, HeadLook, HEADS, headOf, isFontId, isShape, isStroked, LineStyle, MAX_FONT_SIZE, MIN_FILL_OPACITY, MIN_FONT_SIZE, SketchElement, TEXT_ALIGNS, TextAlign } from "./elements";
 import { DEFAULT_FONT } from "./fonts";
 import { BORDER_KINDS, BorderKind, cleanOpacity, CORNER_RADII, DEFAULT_REFLECT_DEPTH, DEFAULT_REFLECT_FADE, DEFAULT_REFLECT_GAP, DEFAULT_SHADOW, SHADOW_MAX_BLUR, SHADOW_MAX_DISTANCE, shadowFrom, shadowSettingsOf } from "./effects";
@@ -53,6 +55,11 @@ export interface ToolStyle {
   // The font, its size and the alignment of texts.
   font: string;
   fontSize: number;
+  // The format of the letters, and the colour of the text written in a shape or on a line (empty for the automatic one).
+  bold: boolean;
+  italic: boolean;
+  casing: TextCasing | `none`;
+  textColor: string;
   align: TextAlign;
   // How transparent the element is (0 to 1): the transparency of the fill for a shape (its border stays sharp), the transparency of the whole element for anything else.
   transparency: number;
@@ -126,7 +133,7 @@ export function brushDefaultsPatch(brush: BrushKind): StylePatch {
 
 // Returns the style of a new drawing: a thin hand drawn line in the ink colour of the page, with no fill.
 export function defaultStyle(ink: string): ToolStyle {
-  return { stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: NEW_FILL_ANGLE, ringAngle: 0, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
+  return { bold: false, italic: false, casing: `none`, textColor: ``, stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: NEW_FILL_ANGLE, ringAngle: 0, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
 }
 
 // Returns a style patch with every value checked: unknown or invalid values are dropped.
@@ -163,6 +170,10 @@ export function cleanPatch(patch: StylePatch): StylePatch {
   if (isFontId(patch.font)) out.font = patch.font;
   if (typeof patch.fontSize === `number` && Number.isFinite(patch.fontSize)) out.fontSize = Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(patch.fontSize)));
   if (patch.align !== undefined && TEXT_ALIGNS.includes(patch.align)) out.align = patch.align;
+  if (typeof patch.bold === `boolean`) out.bold = patch.bold;
+  if (typeof patch.italic === `boolean`) out.italic = patch.italic;
+  if (patch.casing === `none` || TEXT_CASINGS.includes(patch.casing as TextCasing)) out.casing = patch.casing;
+  if (patch.textColor === `` || isSafeColor(patch.textColor)) out.textColor = patch.textColor;
   if (typeof patch.opacity === `number` && Number.isFinite(patch.opacity)) out.opacity = cleanOpacity(patch.opacity);
   if (typeof patch.transparency === `number` && Number.isFinite(patch.transparency)) out.transparency = Math.min(1, Math.max(0, Math.round(patch.transparency * 100) / 100));
   if (typeof patch.shadow === `boolean`) out.shadow = patch.shadow;
@@ -215,12 +226,15 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
     void _l;
     next = (p.lineStyle === `solid` ? rest : { ...rest, lineStyle: p.lineStyle });
   }
-  if ((isShape(next) || next.type === `line` || next.type === `arrow`) && next.label && (p.font !== undefined || p.fontSize !== undefined || p.align !== undefined)) {
+  if ((isShape(next) || next.type === `line` || next.type === `arrow`) && next.label && (p.font !== undefined || p.fontSize !== undefined || p.align !== undefined || p.bold !== undefined || p.italic !== undefined || p.casing !== undefined || p.textColor !== undefined)) {
     // The font, the size and the alignment of the panel apply to the text written inside a shape.
     const { align: _a, ...label } = next.label;
     void _a;
     const align = p.align !== undefined ? p.align : next.label.align;
-    next = { ...next, label: { ...label, ...(p.font !== undefined ? { font: p.font } : {}), ...(p.fontSize !== undefined ? { size: p.fontSize } : {}), ...(align !== undefined && align !== `center` ? { align } : {}) } };
+    const written = withFormat(label, p);
+    if (p.textColor === ``) delete written.color;
+    else if (p.textColor !== undefined) written.color = p.textColor;
+    next = { ...next, label: { ...written, ...(p.font !== undefined ? { font: p.font } : {}), ...(p.fontSize !== undefined ? { size: p.fontSize } : {}), ...(align !== undefined && align !== `center` ? { align } : {}) } };
   }
   if (isShape(next) || next.type === `image`) {
     if (p.border !== undefined) {
@@ -376,9 +390,21 @@ function applyEffects<T extends SketchElement>(el: T, p: StylePatch): T {
   return next as T;
 }
 
+// Returns a text (or the text of a shape) with the bold, the italic and the case of a patch; what is usual is not stored.
+function withFormat<T extends TextFormat>(text: T, p: StylePatch): T {
+  const next = { ...text };
+  if (p.bold === true) next.bold = true;
+  else if (p.bold === false) delete next.bold;
+  if (p.italic === true) next.italic = true;
+  else if (p.italic === false) delete next.italic;
+  if (p.casing === `none`) delete next.casing;
+  else if (p.casing !== undefined) next.casing = p.casing;
+  return next;
+}
+
 // Applies the parts of a style patch that concern a text: its colour, its font, its size and its alignment. The size of its box is measured again by the caller.
 function applyTextStyle(el: Extract<SketchElement, { type: `text` }>, p: StylePatch): SketchElement {
-  let next = { ...el };
+  let next = withFormat(el, p);
   if (p.stroke !== undefined) next.stroke = p.stroke;
   if (p.font !== undefined) next.font = p.font;
   if (p.fontSize !== undefined) next.size = p.fontSize;
@@ -421,7 +447,7 @@ export function applyStyleToIds(elements: SketchElement[], ids: Set<string>, pat
 
 // Returns the style an element currently has, or null for a drawing frame. A line has no fill.
 export function styleOf(el: SketchElement): ToolStyle | null {
-  if (el.type === `text`) return { ...defaultStyle(el.stroke), transparency: 1 - (el.opacity ?? 1), font: el.font, fontSize: el.size, align: el.align ?? `left`, warp: el.warp ?? `none`, warpAmount: el.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: el.vertical === true, relief: el.relief ?? 0, reliefLight: el.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: el.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: el.reliefTone ?? 0, ...effectsOfElement(el) };
+  if (el.type === `text`) return { ...defaultStyle(el.stroke), bold: el.bold === true, italic: el.italic === true, casing: el.casing ?? `none`, transparency: 1 - (el.opacity ?? 1), font: el.font, fontSize: el.size, align: el.align ?? `left`, warp: el.warp ?? `none`, warpAmount: el.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: el.vertical === true, relief: el.relief ?? 0, reliefLight: el.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: el.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: el.reliefTone ?? 0, ...effectsOfElement(el) };
   if (!isStroked(el)) return null;
   const fill = canFill(el) && el.fill !== undefined ? el.fill : null;
   const fillStyle: FillStyle = canFill(el) && el.fillStyle ? el.fillStyle : `solid`;
@@ -430,11 +456,12 @@ export function styleOf(el: SketchElement): ToolStyle | null {
   const rounded = linear && el.rounded === true;
   const startHead: Head = el.type === `arrow` ? headOf(el, `start`) : `none`;
   const endHead: Head = el.type === `arrow` ? headOf(el, `end`) : `none`;
-  return { transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, fillAngle: (canFill(el) ? el.fillAngle : undefined) ?? (el.type !== `icon` ? USUAL_FILL_ANGLE : el.solid ? NEW_FILL_ANGLE : 49), ringAngle: el.type === `icon` ? el.ringAngle ?? 0 : 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` || linear ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` || el.type === `line` || el.type === `arrow` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: ``, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
+  const written = labelOf(el);
+  return { bold: written?.bold === true, italic: written?.italic === true, casing: written?.casing ?? `none`, textColor: written?.color ?? ``, transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, fillAngle: (canFill(el) ? el.fillAngle : undefined) ?? (el.type !== `icon` ? USUAL_FILL_ANGLE : el.solid ? NEW_FILL_ANGLE : 49), ringAngle: el.type === `icon` ? el.ringAngle ?? 0 : 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, warp: `none`, warpAmount: DEFAULT_WARP_AMOUNT, vertical: false, relief: 0, reliefLight: DEFAULT_RELIEF_LIGHT, reliefReach: DEFAULT_RELIEF_REACH, reliefTone: 0, brush: el.type === `freedraw` || linear ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` || el.type === `line` || el.type === `arrow` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: ``, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
 }
 
 // Returns the text written in a shape or in the middle of a line, or undefined.
-function labelOf(el: SketchElement): { font: string; size: number; align?: TextAlign } | undefined {
+function labelOf(el: SketchElement): ShapeLabel | undefined {
   return el.type === `rect` || el.type === `ellipse` || el.type === `diamond` || el.type === `triangle` || el.type === `line` || el.type === `arrow` ? el.label : undefined;
 }
 

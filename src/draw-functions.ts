@@ -31,7 +31,7 @@ export function drawFunctions(): DrawFunction[] {
     name,
     help: () => [what(), t(`Le menu règle les couleurs, le remplissage, le trait, la bordure et les coins.`)],
     tools: [id],
-    sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`, `corners`, `deform`],
+    sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`, `corners`, `deform`, `text`],
   });
   return [
     {
@@ -66,7 +66,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Ensuite les poignées du cadre agrandissent la forme (Maj garde les proportions), Ctrl et un coin déplacent ce point seul ; un double clic sur la forme montre ses points et le milieu des côtés : tirer un point le déplace, tirer depuis le milieu d'un côté ajoute un point, un clic sur un point le choisit (Maj pour plusieurs) pour l'arrondir ou le rendre anguleux avec le menu du bas ou le clic droit. Le menu règle les couleurs, le remplissage et le trait.`),
       ],
       tools: [`freeform`],
-      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `smooth`, `deform`],
+      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `smooth`, `deform`, `text`],
     },
     {
       id: `bubble`,
@@ -77,7 +77,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu flottant à côté du bouton choisit la forme. Quand la bulle est sélectionnée, la petite poignée ronde au bout de sa queue se tire vers le personnage qui parle.`),
       ],
       tools: [`bubble`],
-      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`],
+      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`, `text`],
     },
     {
       id: `festoon`,
@@ -88,7 +88,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu flottant à côté du bouton choisit la forme parmi douze modèles. Un double clic sur le feston permet d'écrire dedans.`),
       ],
       tools: [`festoon`],
-      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`],
+      sections: [`colour`, `fill`, `transparency`, `width`, `dash`, `look`, `border`, `text`],
     },
     {
       id: `solid`,
@@ -111,7 +111,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu règle la couleur, l'épaisseur, les pointillés, l'imperfection du tracé, les bords, le fuselage et les pointes aux deux bouts.`),
       ],
       tools: [`arrow`],
-      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`, `heads`],
+      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`, `heads`, `text`],
     },
     {
       id: `line`,
@@ -122,7 +122,7 @@ export function drawFunctions(): DrawFunction[] {
         t(`Le menu règle la couleur, l'épaisseur, les pointillés, l'imperfection du tracé, les bords et le fuselage.`),
       ],
       tools: [`line`],
-      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`],
+      sections: [`colour`, `transparency`, `brush`, `width`, `dash`, `look`, `edges`, `taper`, `text`],
     },
     {
       id: `pen`,

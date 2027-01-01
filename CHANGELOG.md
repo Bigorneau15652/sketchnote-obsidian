@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.0
+
+English
+
+Every text can be bold, italic, in capitals or in small capitals: free texts, texts written in a shape and texts of lines and arrows. The typed text does not change. The text of a shape, a line or an arrow can also take its own colour, or keep the automatic one.
+
+Français
+
+Tous les textes peuvent être en gras, en italique, en majuscules ou en petites majuscules : textes indépendants, textes écrits dans une forme et textes des traits et des flèches. Le texte saisi ne change pas. Le texte d'une forme, d'un trait ou d'une flèche peut aussi prendre sa propre couleur ou garder la couleur automatique.
+
 ## 1.23.0
 
 English

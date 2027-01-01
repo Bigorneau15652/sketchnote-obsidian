@@ -1,5 +1,6 @@
 // The text written inside a shape: the part of the shape that holds it, its colour and its lines. Pure module: the width of a piece of text is given by the caller (the browser
 // measures it), so this is tested without a page.
+import type { TextFormat } from "./text-format";
 import { drawnPoints } from "./curves";
 import type { ArrowElement, DiamondElement, EllipseElement, LineElement, Point, RectElement, ShapeLabel, SketchElement, TriangleElement } from "./elements";
 import { hexToRgb } from "./hsl";
@@ -51,6 +52,8 @@ export function labelBox(el: LabeledShape): Box {
 // Returns the colour of the text of a shape: black on a light fill, white on a dark one, and the ink of the drawing (black, or white on a chalkboard) when there is no fill
 // or when the fill is mostly transparent, since then the background shows through.
 export function labelColor(el: LabeledShape, ink: string): string {
+  // A colour chosen for the text wins over the one that suits the fill.
+  if (el.label?.color !== undefined) return el.label.color;
   if (el.fill === undefined || (el.fillOpacity ?? 1) < 0.5) return hexToRgb(ink) ? ink : `#000000`;
   const rgb = hexToRgb(el.fill) ?? [0, 0, 0];
   const light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
@@ -69,9 +72,9 @@ export interface LabelLayout {
   anchorX: number;
 }
 
-export function labelLayout(el: LabeledShape, label: ShapeLabel, measure: (line: string, font: string, size: number) => number): LabelLayout {
+export function labelLayout(el: LabeledShape, label: ShapeLabel, measure: (line: string, font: string, size: number, format?: TextFormat) => number): LabelLayout {
   const box = labelBox(el);
-  const lines = wrapLines(label.text, box.w, (line) => measure(line, label.font, label.size));
+  const lines = wrapLines(label.text, box.w, (line) => measure(line, label.font, label.size, label));
   const lineHeight = label.size * LINE_HEIGHT;
   const align = label.align ?? `center`;
   const anchorX = align === `left` ? box.x : align === `right` ? box.x + box.w : box.x + box.w / 2;
@@ -113,11 +116,11 @@ export interface LineLabelLayout {
   cut: Box;
 }
 
-export function lineLabelLayout(el: LineElement | ArrowElement, label: ShapeLabel, measure: (line: string, font: string, size: number) => number): LineLabelLayout {
+export function lineLabelLayout(el: LineElement | ArrowElement, label: ShapeLabel, measure: (line: string, font: string, size: number, format?: TextFormat) => number): LineLabelLayout {
   const { point } = pathMiddle(el);
   const lines = textLines(label.text);
   const lineHeight = label.size * LINE_HEIGHT;
-  const width = Math.max(label.size * 0.5, ...lines.map((l) => measure(l, label.font, label.size)));
+  const width = Math.max(label.size * 0.5, ...lines.map((l) => measure(l, label.font, label.size, label)));
   const height = lines.length * lineHeight;
   const align = label.align ?? `center`;
   const left = point[0] - width / 2;

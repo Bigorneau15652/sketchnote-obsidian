@@ -1,5 +1,6 @@
 // Draws the elements of a page or of a drawing into an SVG group. Built with the DOM only: nothing is ever parsed from text.
 // A hand drawn or clean line comes from shape-paths; a frame of a drawing shows the drawing it points to, fitted to its width.
+import { casedText, formatAttributes } from "./text-format";
 import { DEFAULT_WARP_AMOUNT, glyphTransform, layoutWarp } from "./text-warp";
 import { DEFAULT_RELIEF_LIGHT, DEFAULT_RELIEF_REACH, reliefLayers, sideColor } from "./text-relief";
 import { ArrowElement, DrawingElement, ImageElement, isStroked, LineElement, SketchElement, TextElement } from "./elements";
@@ -133,10 +134,10 @@ function drawLineLabel(el: LineElement | ArrowElement, parent: Element): void {
   const cutGroup = svgEl(`g`, { mask: `url(#${id})` }, parent);
   for (const child of Array.from(parent.children)) if (child !== defs && child !== cutGroup) cutGroup.appendChild(child);
   const anchor = layout.align === `center` ? `middle` : layout.align === `right` ? `end` : `start`;
-  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: el.stroke, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre` }, parent);
+  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: label.color ?? el.stroke, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, parent);
   layout.lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
-    row.textContent = line === `` ? ` ` : keepSpaces(line);
+    row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), label);
   });
 }
 
@@ -146,10 +147,10 @@ function drawLabel(el: LabeledShape, parent: Element, ink: string): void {
   if (!label) return;
   const layout = labelLayout(el, label, measureLine);
   const anchor = layout.align === `center` ? `middle` : layout.align === `right` ? `end` : `start`;
-  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre` }, parent);
+  const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: labelColor(el, ink), "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, parent);
   layout.lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x: layout.anchorX, y: layout.top + lineMiddle(i, label.size) }, text);
-    row.textContent = line === `` ? ` ` : keepSpaces(line);
+    row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), label);
   });
 }
 
@@ -173,22 +174,22 @@ function drawTextOnce(el: TextElement, parent: Element, colour: string, cls: str
   if (el.warp !== undefined || el.vertical === true) {
     const layout = layoutWarp(
       { text: el.text, size: el.size, align: el.align ?? `left`, zone: el.zone === true, width: el.width, height: el.height, vertical: el.vertical === true, warp: el.warp ?? null, amount: el.warpAmount ?? DEFAULT_WARP_AMOUNT },
-      (ch) => measureLine(ch, el.font, el.size),
+      (ch) => measureLine(ch, el.font, el.size, el),
     );
-    const letters = svgEl(`g`, { class: `${cls} sketchnote-text-letters`, "font-family": fontStack(el.font), "font-size": el.size, fill: colour, "text-anchor": `middle`, "dominant-baseline": `central`, style: `white-space:pre` }, holder);
+    const letters = svgEl(`g`, { class: `${cls} sketchnote-text-letters`, "font-family": fontStack(el.font), "font-size": el.size, fill: colour, "text-anchor": `middle`, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(el) }, holder);
     for (const g of layout.glyphs) {
       if (g.char.trim() === ``) continue;
       const letter = svgEl(`text`, { transform: glyphTransform(g, el.x, el.y) }, letters);
-      letter.textContent = g.char;
+      letter.textContent = casedText(g.char, el);
     }
     return;
   }
-  const group = svgEl(`text`, { class: cls, "font-family": fontStack(el.font), "font-size": el.size, fill: colour, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre` }, holder);
+  const group = svgEl(`text`, { class: cls, "font-family": fontStack(el.font), "font-size": el.size, fill: colour, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(el) }, holder);
   // A text zone wraps its lines to its width; any other text keeps its own lines.
-  const lines = el.zone === true ? wrapLines(el.text, el.width, (line) => measureLine(line, el.font, el.size)) : textLines(el.text);
+  const lines = el.zone === true ? wrapLines(el.text, el.width, (line) => measureLine(line, el.font, el.size, el)) : textLines(el.text);
   lines.forEach((line, i) => {
     const row = svgEl(`tspan`, { x, y: el.y + lineMiddle(i, el.size) }, group);
-    row.textContent = line === `` ? ` ` : keepSpaces(line);
+    row.textContent = line === `` ? ` ` : casedText(keepSpaces(line), el);
   });
 }
 

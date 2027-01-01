@@ -1,6 +1,13 @@
 // English translations: the French text is the key. Every text passed to t() in the code must be listed here (a test checks it).
 // Variable values are written {0}, {1}... as in the French text.
 const PAIRS: [string, string][] = [
+  [`Gras`, `Bold`],
+  [`Italique`, `Italic`],
+  [`Casse normale`, `Normal case`],
+  [`Majuscules`, `Capitals`],
+  [`Petites majuscules`, `Small capitals`],
+  [`Couleur automatique`, `Automatic colour`],
+  [`Autre couleur du texte`, `Other text colour`],
   [`Créer un sketchnote dans la note`, `Create a sketchnote in the note`],
   [`Ouvrez une note en mode édition et placez le curseur à l'endroit voulu avant de créer un sketchnote.`, `Open a note in editing mode and put the cursor where you want it before creating a sketchnote.`],
   [`Nom du sketchnote`, `Name of the sketchnote`],

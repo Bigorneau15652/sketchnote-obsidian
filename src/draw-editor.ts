@@ -1,6 +1,8 @@
 import { motifElement } from "./stamps";
 // The editor of drawings, shared by the view of a drawing note and by the view of a page: a column of buttons on the right, the menu of the active button (tools and properties of the
 // lines and fills), text, pictures and icons. The engine (zoom, selection, undo...) is in CanvasView; what depends on the document is given by the view that extends this class.
+import type { ShapeLabel } from "./elements";
+import { formatFrom } from "./text-format";
 import { generalEntries, GeneralEntry } from "./general-menu";
 import { HelpModal } from "./help-modal";
 import { motifFromElements } from "./motif-svg";
@@ -345,6 +347,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.selected = el ? new Set([el.id]) : new Set();
     this.renderContent();
     this.renderUi();
+    const format = el ?? formatFrom(style.bold, style.italic, style.casing);
     this.finishEditor = openTextEditor(this.contentEl.ownerDocument, {
       left: box.left + (x - this.surfaceOrigin()[0]) * this.zoom,
       top: box.top + (y - this.surfaceOrigin()[1]) * this.zoom,
@@ -353,9 +356,10 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       size,
       color,
       align,
+      format,
       initial: el ? el.text : ``,
-      measure: (line) => this.api.fonts.measure(line, font, size),
-      zone: zoneBox ? { width: zoneBox.w, height: zoneBox.h, centered: false, autoHeight: true, lineCount: (text) => wrapLines(text, zoneBox.w, (line) => this.api.fonts.measure(line, font, size)).length } : undefined,
+      measure: (line) => this.api.fonts.measure(line, font, size, format),
+      zone: zoneBox ? { width: zoneBox.w, height: zoneBox.h, centered: false, autoHeight: true, lineCount: (text) => wrapLines(text, zoneBox.w, (line) => this.api.fonts.measure(line, font, size, format)).length } : undefined,
       onDone: (text) => this.endText(el, [x, y], text, style, dragged),
     });
   }
@@ -394,6 +398,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     const font = label ? label.font : base.font;
     const size = label ? label.size : base.fontSize;
     const align = label ? label.align ?? `center` : `center`;
+    const format = label ?? formatFrom(base.bold, base.italic, base.casing);
     const room = labelBox(shape);
     const origin = this.svg.getBoundingClientRect();
     this.editingLabel = shape.id;
@@ -406,11 +411,12 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       zoom: this.zoom,
       font: fontStack(font),
       size,
-      color: labelColor(shape, this.inkOf()),
+      color: label || base.textColor === `` ? labelColor(shape, this.inkOf()) : base.textColor,
       align,
+      format,
       initial: label ? label.text : ``,
-      measure: (line) => this.api.fonts.measure(line, font, size),
-      zone: { width: room.w, height: room.h, centered: true, lineCount: (text) => wrapLines(text, room.w, (line) => this.api.fonts.measure(line, font, size)).length },
+      measure: (line) => this.api.fonts.measure(line, font, size, format),
+      zone: { width: room.w, height: room.h, centered: true, lineCount: (text) => wrapLines(text, room.w, (line) => this.api.fonts.measure(line, font, size, format)).length },
       onDone: (text) => this.endLabel(shape.id, text, font, size),
     });
   }
@@ -425,6 +431,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     const font = label ? label.font : base.font;
     const size = label ? label.size : base.fontSize;
     const align = label ? label.align ?? `center` : `center`;
+    const format = label ?? formatFrom(base.bold, base.italic, base.casing);
     const { point } = pathMiddle(line);
     const origin = this.svg.getBoundingClientRect();
     this.editingLabel = line.id;
@@ -437,10 +444,11 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       zoom: this.zoom,
       font: fontStack(font),
       size,
-      color: line.stroke,
+      color: label ? label.color ?? line.stroke : base.textColor || line.stroke,
       align,
+      format,
       initial: label ? label.text : ``,
-      measure: (l) => this.api.fonts.measure(l, font, size),
+      measure: (l) => this.api.fonts.measure(l, font, size, format),
       around: { background: brightness(this.inkOf()) > 0.5 ? `#2a3631` : `#ffffff` },
       onDone: (text) => this.endLabel(line.id, text, font, size),
     });
@@ -459,7 +467,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         void _l;
         this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? (rest as SketchElement) : e)));
       } else if (clean !== `` && (!old || old.text !== clean)) {
-        const label = { text: clean, font: old ? old.font : font, size: old ? old.size : size, ...(old?.align ? { align: old.align } : {}) };
+        // A text that is written again keeps its look; a new one takes what is chosen for the texts.
+        const base = this.toolStyleFor(`text`);
+        const label: ShapeLabel = old ? { ...old, text: clean } : { text: clean, font, size, ...formatFrom(base.bold, base.italic, base.casing), ...(base.textColor ? { color: base.textColor } : {}) };
         this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? ({ ...current, label }) : e)));
       } else this.renderContent();
     } else this.renderContent();
@@ -1707,6 +1717,14 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.panelButton(aligns, `align-left`, t(`Aligné à gauche`), (s) => s.align === `left`, () => this.change({ align: `left` }));
     this.panelButton(aligns, `align-center`, t(`Centré`), (s) => s.align === `center`, () => this.change({ align: `center` }));
     this.panelButton(aligns, `align-right`, t(`Aligné à droite`), (s) => s.align === `right`, () => this.change({ align: `right` }));
+    const formats = textSec.createDiv({ cls: `sketchdraw-row` });
+    this.panelButton(formats, `bold`, t(`Gras`), (s) => s.bold, () => this.change({ bold: !this.currentStyle().bold }));
+    this.panelButton(formats, `italic`, t(`Italique`), (s) => s.italic, () => this.change({ italic: !this.currentStyle().italic }));
+    const cases = textSec.createDiv({ cls: `sketchdraw-row` });
+    this.textButton(cases, `Aa`, t(`Casse normale`), (s) => s.casing === `none`, () => this.change({ casing: `none` }));
+    this.textButton(cases, `AA`, t(`Majuscules`), (s) => s.casing === `upper`, () => this.change({ casing: `upper` }));
+    this.textButton(cases, `Aᴀ`, t(`Petites majuscules`), (s) => s.casing === `smallcaps`, () => this.change({ casing: `smallcaps` }));
+    this.textColourRow(textSec);
 
     // An icon: its name, and the button that turns it into ordinary strokes (with a warning: it cannot be replaced by another icon afterwards).
     const iconSec = this.section(props, `icon`);
@@ -2263,6 +2281,56 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.panelButtons.push({ el: b, test });
   }
 
+  // A button of the panel that shows letters instead of a pictogram.
+  private textButton(parent: HTMLElement, letters: string, label: string, test: (s: ToolStyle) => boolean, onClick: () => void): void {
+    this.panelButton(parent, ``, label, test, onClick);
+    const button = this.panelButtons[this.panelButtons.length - 1].el;
+    button.setText(letters);
+    button.addClass(`sketchdraw-letters`);
+  }
+
+  // The colour of the text written in a shape or on a line: automatic, one of the first colours of the palette, or any other. A text of its own uses the colour above.
+  private textColourRow(parent: HTMLElement): void {
+    const box = parent.createDiv();
+    box.createDiv({ cls: `sketchdraw-slider-label`, text: t(`Couleur du texte`) });
+    const row = box.createDiv({ cls: `sketchdraw-swatches` });
+    const auto = row.createEl(`button`, { cls: `sketchdraw-chip sketchdraw-letters`, text: `Auto` });
+    auto.setAttribute(`aria-label`, t(`Couleur automatique`));
+    const quick = row.createDiv({ cls: `sketchdraw-swatches-quick` });
+    const other = this.pastille(row, t(`Autre couleur du texte`), () =>
+      new ColorModal(this.app, this.currentStyle().textColor || this.currentStyle().stroke, (choice: ColorChoice) => {
+        if (choice.color !== null) this.change({ textColor: choice.color });
+      }, { palette: this.paletteOf() }).open());
+    auto.addEventListener(`click`, () => {
+      this.change({ textColor: `` });
+      this.contentEl.focus({ preventScroll: true });
+    });
+    let drawn = ``;
+    this.syncers.push((s) => {
+      const kinds = panelKinds(this.tool, this.selectedElements());
+      box.toggleClass(`sketchdraw-hidden`, !kinds.has(`text`) || kinds.has(`free-text`));
+      const palette = this.paletteOf().filter((c) => isSafeColor(c)).slice(0, 5);
+      if (palette.join() !== drawn) {
+        drawn = palette.join();
+        quick.empty();
+        for (const colour of palette) {
+          const b = quick.createEl(`button`, { cls: `sketchdraw-swatch` });
+          b.style.background = colour;
+          b.dataset.colour = colour;
+          b.setAttribute(`aria-label`, `${t(`Couleur du texte`)} ${colour}`);
+          b.addEventListener(`click`, () => {
+            this.change({ textColor: colour });
+            this.contentEl.focus({ preventScroll: true });
+          });
+        }
+      }
+      for (const b of Array.from(quick.children) as HTMLElement[]) b.toggleClass(`is-active`, b.dataset.colour === s.textColor);
+      auto.toggleClass(`is-active`, s.textColor === ``);
+      other.style.background = s.textColor ? toHex6(s.textColor) : ``;
+      other.toggleClass(`is-none`, s.textColor === ``);
+    });
+  }
+
   // Adds a round swatch to a section: its name is the tooltip, and a click opens the window of the colours.
   protected pastille(parent: HTMLElement, label: string, open: () => void): HTMLElement {
     const b = parent.createEl(`button`, { cls: `sketchdraw-swatch sketchdraw-pastille` });
@@ -2381,6 +2449,10 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean.font !== undefined) keep.font = clean.font;
       if (clean.fontSize !== undefined) keep.fontSize = clean.fontSize;
       if (clean.align !== undefined) keep.align = clean.align;
+      if (clean.bold !== undefined) keep.bold = clean.bold;
+      if (clean.italic !== undefined) keep.italic = clean.italic;
+      if (clean.casing !== undefined) keep.casing = clean.casing;
+      if (clean.textColor !== undefined) keep.textColor = clean.textColor;
       if (this.tool !== `select` && this.tool !== `hand`) DrawEditor.memory.remember(this.tool, clean);
       if (clean.stamp !== undefined) keep.stamp = clean.stamp;
       if (clean.stampSize !== undefined) keep.stampSize = clean.stampSize;

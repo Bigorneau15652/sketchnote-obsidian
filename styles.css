@@ -2266,3 +2266,6 @@ body.sketchnote-zen .workspace-tab-header-container {
   margin-top: 12px;
   font-weight: 600;
 }
+
+/* Buttons of the panel that show letters instead of a pictogram (the case of a text, the automatic colour). */
+.sketchdraw-chip.sketchdraw-letters { width: auto; min-width: 32px; padding: 0 8px; font-weight: 600; }
