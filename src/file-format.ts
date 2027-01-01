@@ -1,5 +1,6 @@
 // The .sketchnote file format: one JSON document that holds the page, its structure and all its elements.
 // This file has no dependency on Obsidian, so it is tested without the application.
+import { Frame, readFrames } from "./presentation";
 import { PagePicture, readPagePicture } from "./page-picture";
 import { defaultPaletteFor, isPalette, isSafeColor } from "./color";
 import { ElementsResult, readElements, SketchElement } from "./elements";
@@ -41,6 +42,8 @@ export interface SketchnoteDoc {
   layout: LayoutSettings | null;
   // Elements of the page, drawn in this order (the first one is at the back).
   elements: SketchElement[];
+  // The views of the presentation, in the order they are shown. They are never drawn in an export.
+  frames?: Frame[];
 }
 
 export type ParseResult = { ok: true; doc: SketchnoteDoc } | { ok: false; error: string };
@@ -110,7 +113,9 @@ export function parseSketchnote(text: string): ParseResult {
   if (!elements.ok) {
     return { ok: false, error: `tooMany` in elements ? t(`Trop d'éléments sur la page.`) : t(`Élément {0} invalide.`, elements.index) };
   }
-  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements } };
+  const frames = raw.frames === undefined ? [] : readFrames(raw.frames);
+  if (frames === null) return { ok: false, error: t(`La présentation du sketchnote est invalide.`) };
+  return { ok: true, doc: { format: FORMAT_NAME, version: FORMAT_VERSION, page, layout, elements: elements.elements, ...(frames.length > 0 ? { frames } : {}) } };
 }
 
 // Writes a document as the text of a .sketchnote file.

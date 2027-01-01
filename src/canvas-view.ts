@@ -1230,7 +1230,7 @@ export abstract class CanvasView<D> extends TextFileView {
     // Escape is also taken when the focus is not inside the drawing (on the page, a button...) while this view is the one in use, so that a press never does nothing because the focus went
     // elsewhere. It is left alone in a field, a window or a menu. It is handled here and nowhere else, so that one press does one step.
     this.registerDomEvent(activeDocument, `keydown`, (e: KeyboardEvent) => {
-      if (e.key !== `Escape` || e.defaultPrevented) return;
+      if (e.key !== `Escape` || e.defaultPrevented || this.keysElsewhere()) return;
       const target = e.target;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return;
       const inside = target instanceof Node && host.contains(target);
@@ -1240,6 +1240,11 @@ export abstract class CanvasView<D> extends TextFileView {
       e.stopPropagation();
       this.onEscape();
     }, true);
+  }
+
+  // True while something over the drawing (the show of a presentation) takes the keys.
+  protected keysElsewhere(): boolean {
+    return false;
   }
 
   // Handles one key press. Returns without doing anything when the key is typed in a field or is not a shortcut of the view.

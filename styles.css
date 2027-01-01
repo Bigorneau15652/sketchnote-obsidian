@@ -2277,3 +2277,33 @@ body.sketchnote-zen .workspace-tab-header-container {
 .sketchnote-number-colours { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sketchnote-number-swatch { width: 26px; height: 26px; padding: 0; border: 1px solid var(--background-modifier-border); }
 .sketchnote-number-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* The panel of the frames of the presentation and their outlines on the page. */
+.sketchnote-frames-panel { display: none; position: absolute; top: 8px; right: 8px; width: 300px; max-width: calc(100% - 16px); max-height: calc(100% - 80px); overflow: auto; flex-direction: column; gap: 8px; padding: 10px; background: var(--background-primary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); border-radius: 8px; z-index: 20; }
+.sketchnote-frames-panel.is-open { display: flex; }
+.sketchnote-frames-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.sketchnote-frames-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.sketchnote-frames-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
+.sketchnote-frames-list { display: flex; flex-direction: column; gap: 4px; }
+.sketchnote-frames-row { display: flex; align-items: center; gap: 4px; padding: 2px; border-radius: 4px; }
+.sketchnote-frames-row.is-selected { background: var(--background-modifier-hover); }
+.sketchnote-frames-row input { flex: 1; min-width: 0; }
+.sketchnote-frames-row button { padding: 0 8px; }
+.sketchnote-frames-grip { cursor: grab; min-width: 3em; }
+.sketchnote-frame-outline { fill: none; stroke: #4a7ab5; }
+.sketchnote-frame-outline.is-selected { stroke: #7c3aed; }
+.sketchnote-frame-badge { fill: #4a7ab5; }
+.sketchnote-frame-outline.is-selected + .sketchnote-frame-badge { fill: #7c3aed; }
+.sketchnote-frame-number { fill: #ffffff; font-weight: bold; }
+
+/* The show of the presentation. */
+.sketchnote-show { position: fixed; inset: 0; z-index: 1000; outline: none; overflow: hidden; }
+.sketchnote-show svg { display: block; }
+.sketchnote-show-veil { position: absolute; inset: 0; background: #000000; display: none; }
+.sketchnote-show-veil.is-on { display: block; }
+.sketchnote-show-laser { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ff2020; box-shadow: 0 0 10px 4px #ff202080; display: none; pointer-events: none; }
+.sketchnote-show.has-laser { cursor: none; }
+.sketchnote-show.has-laser .sketchnote-show-laser { display: block; }
+.sketchnote-show-bar { position: absolute; width: max-content; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #202228; color: #ffffff; opacity: 0; pointer-events: none; max-width: calc(100% - 16px); }
+.sketchnote-show-bar.is-on { opacity: 0.92; pointer-events: auto; }
+.sketchnote-show-bar button { background: #353842; color: #ffffff; }

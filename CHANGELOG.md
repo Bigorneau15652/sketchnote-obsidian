@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.0
+
+English
+
+Presentation of a page: frames drawn on it (or one for each zone), ordered and titled, then shown on the whole screen with a zoom and move between them, overview, zoom on a drawing, laser pointer and black screen. Frames are never exported.
+
+Français
+
+Présentation d'une page : des cadres tracés dessus (ou un par zone), ordonnés et titrés, puis montrés en plein écran avec un zoom et un déplacement de l'un à l'autre, vue d'ensemble, zoom sur un dessin, pointeur laser et écran noir. Les cadres ne sont jamais exportés.
+
 ## 1.29.0
 
 English

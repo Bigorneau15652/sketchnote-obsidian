@@ -2,6 +2,9 @@
 // structure and the menus of the page; a zone is selected, moved, resized and turned as one block. A double click on a zone enters the drawing mode: the view zooms on that zone, the tools
 // and the menus of the drawing appear, the rest of the page stays visible but faded, and what is drawn belongs to the zone. Escape or the back button returns to the structure.
 // The editing (tools, menus, properties) is in DrawEditor and the engine (zoom, selection, undo...) in CanvasView; this file adds what is specific to a page.
+import { openShow } from "./present";
+import { framesFromZones } from "./presentation";
+import { FrameEditor } from "./frame-editor";
 import type { GeneralEntry } from "./general-menu";
 import { Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import { Tool } from "./canvas-view";
@@ -11,7 +14,7 @@ import { applySettings, structureEdited } from "./doc-ops";
 import { drawElements } from "./element-render";
 import { DrawingElement, SketchElement } from "./elements";
 import { createEmptyDoc, PageSettings, parseSketchnote, serializeSketchnote, SketchnoteDoc } from "./file-format";
-import { Box, hitElement, unionBox } from "./geometry";
+import { Box, hitElement, unionBox, elementBounds } from "./geometry";
 import { t } from "./i18n";
 import { buildStructure, hasTitleOption, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
 import { ZoneEditor } from "./zone-editor";
@@ -54,6 +57,9 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   private migrating = false;
   // The editor of the zones of the free structure (made when the view first shows a page).
   private zoneEditor: ZoneEditor | null = null;
+  // The frames of the presentation, and the function that ends the show that is running.
+  private frameEditor: FrameEditor | null = null;
+  private endShow: (() => void) | null = null;
 
   // Creates the view inside a workspace leaf, with the services of the plugin.
   constructor(leaf: WorkspaceLeaf, api: PluginApi) {
@@ -73,6 +79,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
 
   // Writes a picture that is still waiting, then closes the view.
   async onClose(): Promise<void> {
+    this.endShow?.();
     if (this.besideTimer !== null) {
       window.clearTimeout(this.besideTimer);
       this.besideTimer = null;
@@ -249,6 +256,35 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   // Makes the editor of the zones and binds it to the page, once.
   private bindZoneEditor(): void {
     if (this.zoneEditor || !this.scroller) return;
+    this.frameEditor = new FrameEditor({
+      scroller: () => this.scroller,
+      doc: () => this.doc,
+      zoom: () => this.zoom,
+      point: (e) => this.pagePoint(e),
+      active: () => this.drawZone === null && this.error === null,
+      preview: (doc) => {
+        this.doc = doc;
+      },
+      commit: (base, next) => {
+        this.doc = base;
+        this.commit(next);
+      },
+      redrawUi: () => this.renderUi(),
+      zoneFrames: (ratio) => {
+        const page = this.exportBoxAll() ?? { x: 0, y: 0, w: this.doc.page.width, h: this.doc.page.height };
+        const layout = this.doc.layout;
+        const titled = layout !== null && (layout.type === `radial` || layout.type === `popcorn` || (hasTitleOption(layout.type) && layout.title));
+        // A frame holds its zone and what is drawn in it, even when the drawing goes beyond.
+        const zones = this.slots.map((s, i) => {
+          const slot = { x: s.x, y: s.y, w: s.width, h: s.height };
+          const drawn = zoneBounds(this.doc.elements, i);
+          return drawn ? unionBox([slot, drawn]) ?? slot : slot;
+        }).slice(titled ? 1 : 0);
+        return framesFromZones(page, zones, ratio);
+      },
+      present: (from) => this.present(from),
+    });
+    this.frameEditor.attach(this.scroller, this.contentEl);
     this.zoneEditor = new ZoneEditor({
       scroller: () => this.scroller,
       doc: () => this.doc,
@@ -281,6 +317,36 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
   protected renderUi(): void {
     super.renderUi();
     this.zoneEditor?.draw(this.ui);
+    this.frameEditor?.draw(this.ui);
+  }
+
+  protected keysElsewhere(): boolean {
+    return this.endShow !== null;
+  }
+
+  // Shows the presentation of the page on the whole screen, from a frame. Public: the command of the palette calls it.
+  present(from = 0): void {
+    const frames = this.doc.frames ?? [];
+    const source = this.buildExport(`all`, `page`);
+    if (frames.length === 0 || !source) {
+      new Notice(t(`Ajoutez au moins un cadre et un dessin pour présenter.`));
+      return;
+    }
+    this.endShow?.();
+    this.endShow = openShow(this.contentEl.ownerDocument, {
+      svg: source.svg,
+      page: source.box,
+      frames,
+      boxAt: (x, y) => {
+        const hit = [...this.doc.elements].reverse().find((e) => e.group !== `structure` && hitElement(e, [x, y], 4));
+        return hit ? elementBounds(hit) : null;
+      },
+      background: this.doc.page.background,
+      closed: () => {
+        this.endShow = null;
+        this.contentEl.focus({ preventScroll: true });
+      },
+    }, from);
   }
 
   // Draws the page, and keeps the slots of its structure (the dotted zones) for the overlay, the magnetism and the double click.
@@ -498,6 +564,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     this.toolButton(structure, `select`, `mouse-pointer-2`, t(`Sélectionner`));
     this.toolButton(structure, `hand`, `hand`, t(`Main : déplacer la page`));
     this.button(structure, `list-ordered`, t(`Numéros`), () => this.openNumbers());
+    this.button(structure, `presentation`, t(`Présentation`), () => this.frameEditor?.toggle());
     this.button(structure, `wallpaper`, t(`Fond`), () => this.openBackground());
     this.button(structure, `download`, t(`Exporter`), () => this.openExport());
     const draw = bar.createDiv({ cls: `sketchnote-draw-buttons` });
