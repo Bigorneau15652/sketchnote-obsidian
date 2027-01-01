@@ -23,10 +23,20 @@ export interface ExportHost {
   framed: boolean;
   build(scope: ExportScope, background: ExportBackground, color: string, crop: boolean): ExportSource | null;
   services: ExportServices;
+  // What can be written on the export: the logo, the author and the date, when there is one.
+  marks: { logo: boolean; author: boolean; date: boolean };
+  // Adds to the drawn export the marks that are wanted, with the colour of the surface behind a band made for them (null: transparent).
+  sign(source: ExportSource, wanted: MarkChoice, ground: string | null, scope: ExportScope): ExportSource;
+}
+
+export interface MarkChoice {
+  logo: boolean;
+  author: boolean;
+  date: boolean;
 }
 
 // The choices of the last export, kept while the application runs.
-const last = { target: `png` as ExportTarget, scale: 2, background: `white` as `white` | `page` | `color`, color: DEFAULT_BACKGROUND_COLOR, transparent: false, crop: false, tone: `color` as ExportTone, quality: DEFAULT_JPEG_QUALITY, paper: `a4` as Paper, printScale: `fit` as PrintScale };
+const last = { target: `png` as ExportTarget, scale: 2, background: `white` as `white` | `page` | `color`, color: DEFAULT_BACKGROUND_COLOR, transparent: false, crop: false, tone: `color` as ExportTone, quality: DEFAULT_JPEG_QUALITY, paper: `a4` as Paper, printScale: `fit` as PrintScale, logo: true, author: true, date: true };
 
 export class ExportModal extends Modal {
   private part: ExportScope;
@@ -40,6 +50,7 @@ export class ExportModal extends Modal {
   private quality = last.quality;
   private paper: Paper = last.paper;
   private printScale: PrintScale = last.printScale;
+  private marks: MarkChoice = { logo: last.logo, author: last.author, date: last.date };
   private body!: HTMLElement;
   private form!: HTMLElement;
   private preview!: HTMLImageElement;
@@ -74,7 +85,7 @@ export class ExportModal extends Modal {
 
   // The key of the choices (the file that is saved depends on all of them).
   private key(): string {
-    return `${this.part}|${this.target}|${this.scale}|${this.effectiveBackground()}|${this.color}|${this.tone}|${this.quality}|${this.crop}`;
+    return `${this.part}|${this.target}|${this.scale}|${this.effectiveBackground()}|${this.color}|${this.tone}|${this.quality}|${this.crop}|${this.marks.logo}${this.marks.author}${this.marks.date}`;
   }
 
   // Only a PNG or an SVG can be transparent: for the others the background chosen is used.
@@ -84,7 +95,10 @@ export class ExportModal extends Modal {
 
   // Draws what is exported with the background and the colours chosen.
   private source(): ExportSource | null {
-    const source = this.host.build(this.part, this.effectiveBackground(), this.color, this.host.canCrop && (this.crop || this.host.framed) && this.part === `all`);
+    const drawn = this.host.build(this.part, this.effectiveBackground(), this.color, this.host.canCrop && (this.crop || this.host.framed) && this.part === `all`);
+    const behind = this.effectiveBackground();
+    const ground = behind === `transparent` ? null : behind === `white` ? `#ffffff` : behind === `color` ? this.color : ``;
+    const source = drawn ? this.host.sign(drawn, this.marks, ground, this.part) : null;
     if (source) applyTone(source.svg, this.tone);
     return source;
   }
@@ -157,6 +171,15 @@ export class ExportModal extends Modal {
       row.createEl(`label`, { text: t(`Cadrer sur le dessin`), attr: { for: `sketchnote-export-crop` } });
       box.addEventListener(`change`, () => this.set(() => (this.crop = box.checked)));
     }
+    const names: Record<keyof MarkChoice, string> = { logo: t(`Logo`), author: t(`Auteur`), date: t(`Date`) };
+    for (const key of [`logo`, `author`, `date`] as const) {
+      if (!this.host.marks[key]) continue;
+      const row = this.form.createDiv({ cls: `sketchnote-export-check` });
+      const box = row.createEl(`input`, { attr: { type: `checkbox`, id: `sketchnote-export-${key}` } });
+      box.checked = this.marks[key];
+      row.createEl(`label`, { text: names[key], attr: { for: `sketchnote-export-${key}` } });
+      box.addEventListener(`change`, () => this.set(() => (this.marks = { ...this.marks, [key]: box.checked })));
+    }
     const toneNames: Record<ExportTone, string> = { color: t(`Couleur`), gray: t(`Niveaux de gris`), bw: t(`Noir et blanc`) };
     this.menu(t(`Couleurs`), EXPORT_TONES.map((x): [ExportTone, string] => [x, toneNames[x]]), this.tone, (v) => this.set(() => (this.tone = v)));
     this.preview = side.createEl(`img`, { cls: `sketchnote-export-preview`, attr: { alt: t(`Aperçu de l'export`) } });
@@ -199,6 +222,7 @@ export class ExportModal extends Modal {
     last.quality = this.quality;
     last.paper = this.paper;
     last.printScale = this.printScale;
+    Object.assign(last, this.marks);
     this.render();
   }
 

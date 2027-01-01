@@ -18,11 +18,13 @@ import { measureLine } from "./measure";
 import { refitText } from "./text-layout";
 import { insertPointAt, lockAngle, midpointIndexAt, movePointTo, pointIndexAt, removePointAt } from "./linear";
 import { History } from "./history";
-import { t } from "./i18n";
+import { currentLang, t } from "./i18n";
 import { RenderedPage } from "./page-render";
 import { drawUi } from "./selection-render";
 import { cloneElements, moveElements, reorder, reorderStep, removeElements } from "./selection-ops";
-import { ExportModal } from "./export-modal";
+import { ExportModal, MarkChoice } from "./export-modal";
+import { longDate, placeMarks, SIGNATURE_SIZE } from "./signature";
+import type { SketchnoteSettings } from "./settings";
 import { ExportBackground, ExportScope, elementsBox, isHexColor } from "./export-plan";
 import type { ExportSource } from "./export-render";
 import { canvasToPng, finishSvg, svgToCanvas } from "./export-render";
@@ -721,6 +723,8 @@ export abstract class CanvasView<D> extends TextFileView {
         framed: this.alwaysFramed(),
         build: (scope, background, color, crop) => this.buildExport(scope, background, color, crop),
         services: this.exportServices(),
+        marks: { logo: this.markSettings().logoPath !== ``, author: this.authorName() !== ``, date: this.markDay() !== null },
+        sign: (source, wanted, ground, scope) => this.signExport(source, wanted, ground, scope),
       },
     ).open();
   }
@@ -738,6 +742,51 @@ export abstract class CanvasView<D> extends TextFileView {
   // The colour of the surface when an export of everything can be framed on what is drawn instead of the whole surface, null when it cannot.
   protected cropSurface(): string | null {
     return null;
+  }
+
+  // What the settings say of the logo, the author and the date.
+  protected abstract markSettings(): SketchnoteSettings;
+
+  // What the page says of its author and of its date.
+  protected markPage(): { author?: string; date?: string; ink?: string; background?: string } {
+    return {};
+  }
+
+  private authorName(): string {
+    return (this.markPage().author ?? this.markSettings().authorName).trim();
+  }
+
+  // The day written on an export: the one of the page, else today; null when the page wants none.
+  private markDay(): string | null {
+    const day = this.markPage().date;
+    if (day === `none`) return null;
+    if (day) return day;
+    const now = new Date();
+    const two = (n: number): string => String(n).padStart(2, `0`);
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  }
+
+  // Writes the logo, the name and the date in the corners of an export. `ground` fills a band added around: a colour, the one of the page (empty) or none (null).
+  private signExport(source: ExportSource, wanted: MarkChoice, ground: string | null, scope: ExportScope): ExportSource {
+    const settings = this.markSettings();
+    const day = this.markDay();
+    const lines = [wanted.author ? this.authorName() : ``, wanted.date && day ? longDate(day, currentLang() === `fr`) : ``].filter((l) => l !== ``);
+    const logo = wanted.logo && settings.logoPath !== `` ? { width: settings.logoSize, ratio: settings.logoRatio, corner: settings.logoCorner } : undefined;
+    if (!logo && lines.length === 0) return source;
+    const { svg, box } = source;
+    const drawn = (scope === `selection` ? this.selectedElements() : this.elementsOf(this.doc)).map((el) => elementBounds(el));
+    const placed = placeMarks(box, drawn, { logo, lines, linesCorner: settings.signatureCorner, margin: settings.markMargin });
+    const out = placed.box;
+    if (ground !== null && (out.w > box.w || out.h > box.h)) {
+      const fill = ground !== `` ? ground : this.markPage().background ?? `#ffffff`;
+      svg.insertBefore(svgEl(`rect`, { x: out.x - 2, y: out.y - 2, width: out.w + 4, height: out.h + 4, fill }), svg.firstChild);
+    }
+    if (placed.logo) {
+      const b = placed.logo;
+      svgEl(`image`, { x: b.x, y: b.y, width: b.w, height: b.h, preserveAspectRatio: `xMidYMid meet`, "data-path": settings.logoPath }, svg);
+    }
+    for (const line of placed.texts) svgEl(`text`, { x: line.x, y: line.y, "text-anchor": line.anchor, "font-size": SIGNATURE_SIZE, "font-family": `sans-serif`, fill: this.markPage().ink ?? `#1e1e1e` }, svg).textContent = line.text;
+    return { svg, box: out };
   }
 
   // Draws what is exported as an SVG of its own: the surface (or nothing, or white), the elements, and the box that is exported. Returns null when there is nothing to export.

@@ -5,6 +5,7 @@ import { PagePicture, readPagePicture } from "./page-picture";
 import { defaultPaletteFor, isPalette, isSafeColor } from "./color";
 import { ElementsResult, readElements, SketchElement } from "./elements";
 import { t } from "./i18n";
+import { isDay, MAX_AUTHOR } from "./signature";
 import { LayoutSettings, readLayout } from "./layout";
 
 export const FORMAT_NAME = `sketchnote`;
@@ -32,6 +33,10 @@ export interface PageSettings {
   ink: string;
   // 3 to 5 colours chosen for the page: they are offered first in the drawing tools.
   palette: string[];
+  // The author written on the exports of this page, in place of the one of the settings.
+  author?: string;
+  // The date written on the exports: a day (2027-01-31), or none; without it, the day of the export.
+  date?: string;
 }
 
 export interface SketchnoteDoc {
@@ -100,7 +105,7 @@ function readPage(value: unknown): PageSettings | null {
   const ink = value.ink === undefined ? defaultInk(style) : (value.ink);
   if (value.palette !== undefined && !isPalette(value.palette)) return null;
   const palette = value.palette === undefined ? defaultPaletteFor(ink) : [...(value.palette)];
-  return { width, height, orientation, background, pattern: style, ink, palette, ...(value.unlimited === true ? { unlimited: true } : {}), ...(picture ? { picture } : {}) };
+  return { width, height, orientation, background, pattern: style, ink, palette, ...(value.unlimited === true ? { unlimited: true } : {}), ...(picture ? { picture } : {}), ...(typeof value.author === `string` && value.author !== `` && value.author.length <= MAX_AUTHOR ? { author: value.author } : {}), ...(value.date === `none` || isDay(value.date) ? { date: value.date } : {}) };
 }
 
 // Reads the text of a .sketchnote file. Every field is checked and copied, so nothing unchecked from the file reaches the rest of the plugin.

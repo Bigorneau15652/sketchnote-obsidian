@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.42.0
+
+English
+
+A logo, the author and the date can be added to exports and prints.
+
+Français
+
+Logo, auteur et date à l'export et à l'impression.
+
 ## 1.41.0
 
 English

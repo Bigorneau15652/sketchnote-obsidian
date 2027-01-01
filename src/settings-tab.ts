@@ -7,7 +7,8 @@ import { AddImageModal } from "./add-image-modal";
 import { renderDrawButtonList } from "./draw-buttons-list";
 import { importImages } from "./image-import";
 import { importFonts } from "./font-import";
-import { DEFAULT_SETTINGS, normalizeFolder } from "./settings";
+import { DEFAULT_SETTINGS, normalizeFolder, SketchnoteSettings } from "./settings";
+import { Corner, MAX_AUTHOR, MAX_LOGO, MAX_MARK_MARGIN, MIN_LOGO, readCorner } from "./signature";
 import { BRUSH_KINDS } from "./brushes";
 import { brushName } from "./brush-names";
 import { DEFAULT_TOOL_DEFAULTS, ToolDefaults } from "./tool-memory";
@@ -98,6 +99,55 @@ export class SketchnoteSettingTab extends PluginSettingTab {
     this.plugin.settingsData.pagesFolder = folder;
     await this.plugin.saveData(this.plugin.settingsData);
     if (await this.plugin.drawings.ensureFolder(folder)) new Notice(t(`Dossier créé : {0}`, folder));
+  }
+
+  // The logo, the author and the date written on what is exported or printed.
+  private addMarks(containerEl: HTMLElement): void {
+    const now = () => this.plugin.settingsData;
+    const save = (patch: Partial<SketchnoteSettings>): void => void this.plugin.changeSettings(patch);
+    new Setting(containerEl).setName(t(`Logo, auteur et date`)).setDesc(t(`Ajoutés à l'export et à l'impression seulement. La date se règle dans les réglages de chaque page.`)).setHeading();
+    const logo = new Setting(containerEl).setName(t(`Logo`)).setDesc(now().logoPath === `` ? t(`Aucun logo.`) : now().logoPath);
+    logo.addButton((b) => b.setIcon(`image-plus`).setTooltip(t(`Choisir un logo (PNG ou JPG)`)).onClick(() => {
+      const input = createEl(`input`, { type: `file`, attr: { accept: `.png,.jpg,.jpeg` } });
+      input.addEventListener(`change`, () => void this.keepLogo(input.files?.[0]));
+      input.click();
+    }));
+    if (now().logoPath !== ``) logo.addExtraButton((b) => b.setIcon(`trash-2`).setTooltip(t(`Retirer le logo`)).onClick(() => void this.plugin.changeSettings({ logoPath: `` }).then(() => this.display())));
+    const corners: [Corner, string][] = [[`top-left`, t(`En haut à gauche`)], [`top-right`, t(`En haut à droite`)], [`bottom-left`, t(`En bas à gauche`)], [`bottom-right`, t(`En bas à droite`)]];
+    const corner = (name: string, key: `logoCorner` | `signatureCorner`): void => {
+      new Setting(containerEl).setName(name).addDropdown((d) => {
+        for (const [id, label] of corners) d.addOption(id, label);
+        d.setValue(now()[key]).onChange((v) => save({ [key]: readCorner(v, now()[key]) }));
+      });
+    };
+    corner(t(`Coin du logo`), `logoCorner`);
+    new Setting(containerEl).setName(t(`Largeur du logo`)).addSlider((s) => s.setLimits(MIN_LOGO, MAX_LOGO, 10).setValue(now().logoSize).setDynamicTooltip().onChange((v) => save({ logoSize: v })));
+    new Setting(containerEl).setName(t(`Marge au bord`)).addSlider((s) => s.setLimits(0, MAX_MARK_MARGIN, 2).setValue(now().markMargin).setDynamicTooltip().onChange((v) => save({ markMargin: v })));
+    new Setting(containerEl).setName(t(`Nom de l'auteur`)).addText((x) => {
+      x.setValue(now().authorName).onChange((v) => save({ authorName: v.slice(0, MAX_AUTHOR) }));
+    });
+    corner(t(`Coin du nom et de la date`), `signatureCorner`);
+  }
+
+  // Keeps a picture of the computer as the logo: it is copied into the folder of the pictures.
+  private async keepLogo(file: File | undefined): Promise<void> {
+    if (!file) return;
+    const report = await importImages(this.app, this.plugin.settingsData.imagesFolder, [file]);
+    const path = report.paths[0];
+    if (!path) {
+      new Notice(t(`Cette image n'a pas pu être lue.`));
+      return;
+    }
+    let ratio = 1;
+    try {
+      const picture = await createImageBitmap(file);
+      ratio = picture.height / Math.max(1, picture.width);
+      picture.close();
+    } catch {
+      // The proportions are unknown: a square holds the picture without distorting it.
+    }
+    await this.plugin.changeSettings({ logoPath: path, logoRatio: ratio });
+    this.display();
   }
 
   // Draws the settings page.
@@ -297,6 +347,8 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .setName(t(`Réglages de la page à la création`))
       .setDesc(t(`Ouvre la fenêtre des réglages de la page (format, orientation, fond, structure) dès qu'un nouveau sketchnote est créé.`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.pageSettingsOnCreate).onChange((value) => void this.plugin.changeSettings({ pageSettingsOnCreate: value })));
+
+    this.addMarks(containerEl);
 
     new Setting(containerEl).setName(t(`Mode zen`)).setHeading();
     new Setting(containerEl)

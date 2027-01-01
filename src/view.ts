@@ -15,6 +15,7 @@ import { applySettings, structureEdited } from "./doc-ops";
 import { drawElements } from "./element-render";
 import { DrawingElement, SketchElement } from "./elements";
 import { createEmptyDoc, PageSettings, parseSketchnote, serializeSketchnote, SketchnoteDoc } from "./file-format";
+import type { SketchnoteSettings } from "./settings";
 import { Box, hitElement, unionBox, elementBounds } from "./geometry";
 import { t } from "./i18n";
 import { buildStructure, hasTitleOption, LayoutSettings, sameLayout, Slot, slotIndexAt } from "./layout";
@@ -513,6 +514,14 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
 
   protected exportPartName(): string {
     return t(`Page`);
+  }
+
+  protected markSettings(): SketchnoteSettings {
+    return this.api.settings();
+  }
+
+  protected markPage(): PageSettings {
+    return this.doc.page;
   }
 
   protected exportServices(): ExportServices {

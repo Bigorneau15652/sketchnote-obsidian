@@ -3,6 +3,7 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import { ConfirmModal } from "./confirm-modal";
 import { MAX_PAGE_SIZE, MIN_PAGE_SIZE, PageSettings, Pattern } from "./file-format";
 import { t } from "./i18n";
+import { isDay, MAX_AUTHOR } from "./signature";
 import { isPathDirection, isPathShape, PATH_DIRECTIONS, PATH_SHAPES, PathDirection, PathShape } from "./path-route";
 import { defaultLayout, hasPerColumn, hasTitleOption, LAYOUT_LIMITS, LAYOUT_TYPES, LayoutSettings, LayoutType, normalizeLayout, PER_COLUMN_LIMITS, ROW_LIMITS } from "./layout";
 import { addColorSwatch } from "./color-modal";
@@ -142,9 +143,49 @@ export class PageModal extends Modal {
       .setDesc(t(`Couleur proposée pour écrire et dessiner. Sur le tableau noir, elle passe au blanc.`));
     addColorSwatch(ink.controlEl, this.app, this.page.ink, t(`Couleur du trait par défaut`), (v) => this.apply(changeInk(this.page, v)));
 
+    this.buildMarkFields(el);
+
     this.buildPaletteFields(el);
     if (limited) this.buildLayoutFields(el);
     this.compact(el);
+  }
+
+  // The author and the date written on the exports of this page.
+  private buildMarkFields(el: HTMLElement): void {
+    new Setting(el)
+      .setName(t(`Auteur à l'export`))
+      .setDesc(t(`Vide : le nom des réglages de Sketchnote.`))
+      .addText((x) => {
+        x.setValue(this.page.author ?? ``);
+        x.inputEl.maxLength = MAX_AUTHOR;
+        x.inputEl.addEventListener(`change`, () => {
+          const { author: _a, ...rest } = this.page;
+          void _a;
+          const value = x.getValue().trim();
+          this.commitChange(value === `` ? rest : { ...rest, author: value }, this.layout, false);
+        });
+      });
+    const date = this.page.date;
+    const keep = (value: string | null, rebuild: boolean): void => {
+      const { date: _d, ...rest } = this.page;
+      void _d;
+      this.commitChange(value === null ? rest : { ...rest, date: value }, this.layout, rebuild);
+    };
+    const setting = new Setting(el).setName(t(`Date à l'export`)).addDropdown((d) => {
+      d.addOption(`today`, t(`Date du jour de l'export`)).addOption(`day`, t(`Date choisie`)).addOption(`none`, t(`Aucune`));
+      d.setValue(date === undefined ? `today` : date === `none` ? `none` : `day`).onChange((v) => {
+        const now = new Date();
+        const two = (n: number): string => String(n).padStart(2, `0`);
+        keep(v === `today` ? null : v === `none` ? `none` : `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`, true);
+      });
+    });
+    if (date !== undefined && date !== `none`) {
+      const field = setting.controlEl.createEl(`input`, { type: `date` });
+      field.value = date;
+      field.addEventListener(`change`, () => {
+        if (isDay(field.value)) keep(field.value, false);
+      });
+    }
   }
 
   // Makes the window shorter so that every field is seen without scrolling: the explanation under the name of a field becomes its tooltip.
