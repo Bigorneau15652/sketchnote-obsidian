@@ -3,9 +3,10 @@
 import { setIcon } from "obsidian";
 import { t } from "./i18n";
 import { growTransform, raise, showGrown } from "./grow";
+import { setView, turnGroup } from "./turn";
 import { drawBadge } from "./link-badge";
 import { openPresenter, PresenterControl } from "./presenter";
-import { cameraView, DEFAULT_TRANSITION, Play, ShowOptions, ShowStep, showSteps, Slide, Transition, View } from "./presentation";
+import { cameraView, DEFAULT_TRANSITION, turnPoint, Play, ShowOptions, ShowStep, showSteps, Slide, Transition, View } from "./presentation";
 
 export interface Show {
   svg: SVGElement;
@@ -101,12 +102,19 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
         }
         const b = (node as SVGGraphicsElement).getBBox();
         // Far enough to come from beyond the screen, whatever its shape.
-        const away = {
+        let away = {
           left: `translate(${target.x - target.w / 2 - b.x - b.width}px, 0px)`,
           right: `translate(${target.x + target.w * 1.5 - b.x}px, 0px)`,
           top: `translate(0px, ${target.y - target.h / 2 - b.y - b.height}px)`,
           bottom: `translate(0px, ${target.y + target.h * 1.5 - b.y}px)`,
         }[item.side];
+        if (target.angle && item.effect === `fly`) {
+          // The sides are those of the screen: the direction turns with the view.
+          const far = (target.w + target.h) * 1.2;
+          const straight: Record<typeof item.side, [number, number]> = { left: [-far, 0], right: [far, 0], top: [0, -far], bottom: [0, far] };
+          const [dx, dy] = turnPoint(straight[item.side], [0, 0], target.angle);
+          away = `translate(${dx}px, ${dy}px)`;
+        }
         const out: Keyframe = item.effect === `fly` ? { transform: away, opacity: 1 } : item.effect === `zoom` ? { transform: `scale(0.05)`, opacity: 0 } : { opacity: 0 };
         const there: Keyframe = item.effect === `fly` ? { transform: `translate(0px, 0px)`, opacity: 1 } : item.effect === `zoom` ? { transform: `scale(1)`, opacity: 1 } : { opacity: 1 };
         node.style.transformBox = `fill-box`;
@@ -120,7 +128,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
   };
   const apply = (v: View): void => {
     view = v;
-    svg.setAttribute(`viewBox`, `${v.x} ${v.y} ${v.w} ${v.h}`);
+    setView(svg, v);
   };
   // Takes the camera to a view: a zoom and move, a glide without going back, a slide to the side, a fade through the background, or at once.
   const goTo = (target: View, transition: Transition = show.overview.transition ?? DEFAULT_TRANSITION, arrived?: () => void, backwards = false): void => {
@@ -313,7 +321,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
       hint?.remove();
       return;
     }
-    const matrix = (svg as SVGSVGElement).getScreenCTM?.();
+    const matrix = turnGroup(svg).getScreenCTM?.();
     if (matrix && !veil.classList.contains(`is-on`)) {
       const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
       // A drawing with a link opens it, and the presentation stays where it is.
@@ -329,7 +337,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
       // A drawing smaller than the frame is shown from near; one that fills the frame lets the show go on.
       if (box && box.w < view.w * 0.6 && box.h < view.h * 0.6) {
         away = true;
-        goTo({ x: box.x - box.w * 0.15, y: box.y - box.h * 0.15, w: box.w * 1.3, h: box.h * 1.3 });
+        goTo({ x: box.x - box.w * 0.15, y: box.y - box.h * 0.15, w: box.w * 1.3, h: box.h * 1.3, angle: view.angle });
         return;
       }
     }
@@ -407,7 +415,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
     black,
     key,
     laserAt: (point) => {
-      const matrix = (svg as SVGSVGElement).getScreenCTM?.();
+      const matrix = turnGroup(svg).getScreenCTM?.();
       root.classList.toggle(`has-laser`, point !== null);
       if (!point || !matrix) return;
       const at = new DOMPoint(point[0], point[1]).matrixTransform(matrix);

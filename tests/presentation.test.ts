@@ -2,7 +2,7 @@
 import { createEmptyDoc, parseSketchnote, serializeSketchnote } from "../src/file-format";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cameraView, frameAround, framesFromZones, moveFrame, newFrameId, readFrames, showSteps, readTransition, setAnims, slideSteps, toggleHidden, tracedFrame } from "../src/presentation";
+import { cameraView, reframe, turnPoint, frameAround, framesFromZones, moveFrame, newFrameId, readFrames, showSteps, readTransition, setAnims, slideSteps, toggleHidden, tracedFrame } from "../src/presentation";
 import { createEmptyDoc, parseSketchnote, serializeSketchnote } from "../src/file-format";
 
 const frame = { id: `f1`, x: 0, y: 0, w: 160, h: 90 };
@@ -121,4 +121,24 @@ test(`un agrandissement qui revient ne change pas la taille après l'animation`,
 test(`l'agrandissement est relu du fichier dans ses limites`, () => {
   const frames = readFrames([{ id: `f1`, x: 0, y: 0, w: 160, h: 90, anims: [{ ids: [`a`], effect: `grow`, scale: 9, start: `click` }] }]);
   assert.equal(frames?.[0].anims?.[0].scale, 3);
+});
+
+test(`une diapo tournée garde son angle, ramené entre -180 et 180`, () => {
+  const frames = readFrames([{ id: `f1`, x: 0, y: 0, w: 160, h: 90, angle: 270 }]);
+  assert.equal(frames?.[0].angle, -90);
+  assert.equal(showSteps(frames!, { x: 0, y: 0, w: 1000, h: 800 })[0].view.angle, -90);
+});
+
+test(`la caméra tourne par le chemin le plus court`, () => {
+  const from = { x: 0, y: 0, w: 100, h: 100, angle: 170 };
+  const middle = cameraView(from, { ...from, angle: -170 }, 0.5);
+  assert.equal(Math.abs(middle.angle!), 180);
+});
+
+test(`un coin tiré sur une diapo tournée laisse le coin opposé en place`, () => {
+  const frame = { x: 0, y: 0, w: 200, h: 100, angle: 90 };
+  const corner = (f: { x: number; y: number; w: number; h: number }) => turnPoint([f.x, f.y], [f.x + f.w / 2, f.y + f.h / 2], 90);
+  const next = reframe(frame, { x: 0, y: 0, w: 400, h: 200 });
+  const [before, after] = [corner(frame), corner(next)];
+  assert.ok(Math.abs(before[0] - after[0]) < 0.1 && Math.abs(before[1] - after[1]) < 0.1);
 });

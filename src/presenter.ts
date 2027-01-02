@@ -1,6 +1,7 @@
 // The screen of the speaker during a presentation: what the audience sees, the next slide, the notes, the time and the buttons. It drives the show of the other window.
 import { setIcon } from "obsidian";
 import { t } from "./i18n";
+import { setView, turnGroup } from "./turn";
 import { showGrown } from "./grow";
 import type { ShowControl } from "./present";
 import { Grown, MAX_NOTES, ShowStep, View } from "./presentation";
@@ -73,7 +74,7 @@ export function openPresenter(host: Document, presenter: Presenter): PresenterCo
   const after = picture(next);
   const end = next.createDiv({ cls: `sketchnote-presenter-end`, text: t(`Fin de la présentation`) });
   const set = (svg: SVGSVGElement, view: View, hidden: string[], grown: Record<string, Grown> = {}): void => {
-    svg.setAttribute(`viewBox`, `${view.x} ${view.y} ${view.w} ${view.h}`);
+    setView(svg, view);
     const out = new Set(hidden);
     for (const node of Array.from(svg.querySelectorAll<SVGElement>(`[data-element]`))) node.style.opacity = out.has(node.getAttribute(`data-element`) ?? ``) ? `0` : ``;
     showGrown(new Map(Array.from(svg.querySelectorAll<SVGElement>(`[data-element]`)).map((node) => [node.getAttribute(`data-element`) ?? ``, node])), grown, view);
@@ -161,7 +162,7 @@ export function openPresenter(host: Document, presenter: Presenter): PresenterCo
     root.focus();
   });
   current.addEventListener(`pointermove`, (e) => {
-    const matrix = laser ? now.getScreenCTM() : null;
+    const matrix = laser ? turnGroup(now).getScreenCTM() : null;
     if (!matrix) return;
     const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
     show.laserAt([at.x, at.y]);

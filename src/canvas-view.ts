@@ -5,7 +5,7 @@ import { NumberAction, NumberModal } from "./number-modal";
 import { drawElement, PLAIN } from "./element-render";
 import { Menu, Notice, setIcon, TextFileView, WorkspaceLeaf } from "obsidian";
 import { newId, SketchElement } from "./elements";
-import { blockBox, Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox } from "./geometry";
+import { Box, Side, boxesIntersect, boxOf, centerOf, elementBounds, hitBoxHandle, hitHandle, hitTop, insideShape, tailFromPage, tailPagePoint, unionBox, rotatePoint } from "./geometry";
 import { contextEntries } from "./context-menu";
 import { escapeStep } from "./escape-step";
 import { resizeCursor } from "./cursors";
@@ -42,6 +42,7 @@ import type { IconShapeData } from "./elements";
 import { figureElement } from "./figure";
 import { dragFigureJoint, jointAt } from "./figure-edit";
 import type { JointId } from "./figure";
+import { BlockFrame, blockFrameOf, makeBlockFrame } from "./block-frame";
 import { normalizeAngle, resizeElement, resizeSide, rotateAbout, rotateBy, scaleAbout, translate } from "./transform";
 import { MAX_FREEDRAW_POINTS } from "./elements";
 import { canDeform, edgeMidpoints, insertVertex, pullCorner, pullVertex, vertexAt } from "./deform";
@@ -75,8 +76,8 @@ type Gesture =
   | { kind: `point`; pointerId: number; orig: SketchElement; index: number; startClient: Point; moved: boolean }
   | { kind: `midpoint`; pointerId: number; orig: SketchElement; segment: number; startClient: Point; moved: boolean }
   // Several elements resized or turned as one block: the originals are kept, the anchor is the corner opposite to the handle, the centre is the middle of the block.
-  | { kind: `blockResize`; pointerId: number; orig: Map<string, SketchElement>; anchor: Point; box: Box; pad: number; corner: 0 | 1 | 2 | 3; moved: boolean }
-  | { kind: `blockRotate`; pointerId: number; orig: Map<string, SketchElement>; center: Point; startAngle: number; moved: boolean }
+  | { kind: `blockResize`; pointerId: number; orig: Map<string, SketchElement>; anchor: Point; box: Box; pad: number; corner: 0 | 1 | 2 | 3; turn: { centre: Point; angle: number }; moved: boolean }
+  | { kind: `blockRotate`; pointerId: number; orig: Map<string, SketchElement>; center: Point; box: Box; angle: number; startAngle: number; moved: boolean }
   | { kind: `marquee`; pointerId: number; start: Point; current: Point; base: Set<string> }
   | { kind: `create`; pointerId: number; tool: CreationTool; start: Point; pen: Point[]; made: SketchElement | null; dragged: boolean };
 
@@ -631,13 +632,16 @@ export abstract class CanvasView<D> extends TextFileView {
         if (handle) return handle.kind === `rotate` ? `grab` : handle.kind === `side` ? resizeCursor(`side`, handle.side, boxOf(el).angle) : resizeCursor(`corner`, handle.corner, boxOf(el).angle);
       }
     } else if (this.selected.size >= 2) {
-      const frame = blockBox(this.selectedElements(), this.zoom);
-      const handle = frame ? hitBoxHandle(frame, 0, p, this.zoom, 10) : null;
-      if (handle && handle.kind !== `side`) return handle.kind === `rotate` ? `grab` : resizeCursor(`corner`, handle.corner, 0);
+      const frame = blockFrameOf(this.turnedFrame, this.selectedElements(), this.zoom);
+      const handle = frame ? hitBoxHandle(frame.box, frame.angle, p, this.zoom, 10) : null;
+      if (frame && handle && handle.kind !== `side`) return handle.kind === `rotate` ? `grab` : resizeCursor(`corner`, handle.corner, frame.angle);
     }
     const over = this.hitAt(p, false);
     return over && !isLocked(over) ? `grab` : ``;
   }
+
+  // The frame of the elements that were last turned together.
+  private turnedFrame: BlockFrame | null = null;
 
   // Keeps the selection as a drawing of the library. A view that has a library overrides it.
   protected saveSelectionToLibrary(): void {}
@@ -931,6 +935,7 @@ export abstract class CanvasView<D> extends TextFileView {
       originX: this.surfaceOrigin()[0],
       originY: this.surfaceOrigin()[1],
       marquee: this.marquee,
+      turnedFrame: this.turnedFrame,
       guideX: this.guideX,
       guideY: this.guideY,
       activePoint: this.selected.size === 1 && this.activePoint && this.selected.has(this.activePoint.id) ? this.activePoint.index : null,
@@ -1870,22 +1875,24 @@ export abstract class CanvasView<D> extends TextFileView {
   // Starts the resize or the rotation of several selected elements as one block, when the pointer is on a handle of their common frame. Returns true when it started.
   private startBlockGesture(e: PointerEvent, p: Point, touch: boolean): boolean {
     const selected = this.selectedElements();
-    const frame = blockBox(selected, this.zoom);
-    if (!frame) return false;
-    const handle = hitBoxHandle(frame, 0, p, this.zoom, touch ? 18 : 10);
+    const block = blockFrameOf(this.turnedFrame, selected, this.zoom);
+    if (!block) return false;
+    const { box: frame, angle } = block;
+    const handle = hitBoxHandle(frame, angle, p, this.zoom, touch ? 18 : 10);
     if (!handle || handle.kind === `side`) return false;
     const orig = new Map(selected.map((el): [string, SketchElement] => [el.id, el]));
+    const pad = 6 / this.zoom;
+    const box: Box = { x: frame.x + pad, y: frame.y + pad, w: frame.w - 2 * pad, h: frame.h - 2 * pad };
     if (handle.kind === `rotate`) {
       const center = centerOf(frame);
-      this.gesture = { kind: `blockRotate`, pointerId: e.pointerId, orig, center, startAngle: this.angleTo(center, p), moved: false };
+      this.gesture = { kind: `blockRotate`, pointerId: e.pointerId, orig, center, box, angle, startAngle: this.angleTo(center, p), moved: false };
     } else {
       // The anchor is a corner of the elements themselves (not of the padded frame), opposite to the handle; the pointer is corrected by the padding so that the block does
       // not jump when the handle is grabbed.
       const c = handle.corner;
-      const pad = 6 / this.zoom;
-      const box: Box = { x: frame.x + pad, y: frame.y + pad, w: frame.w - 2 * pad, h: frame.h - 2 * pad };
-      const anchor: Point = [c === 0 || c === 3 ? box.x + box.w : box.x, c === 0 || c === 1 ? box.y + box.h : box.y];
-      this.gesture = { kind: `blockResize`, pointerId: e.pointerId, orig, anchor, box, pad, corner: c, moved: false };
+      const centre = centerOf(frame);
+      const anchor = rotatePoint([c === 0 || c === 3 ? box.x + box.w : box.x, c === 0 || c === 1 ? box.y + box.h : box.y], centre, angle);
+      this.gesture = { kind: `blockResize`, pointerId: e.pointerId, orig, anchor, box, pad, corner: c, turn: { centre, angle }, moved: false };
     }
     return true;
   }
@@ -2022,12 +2029,21 @@ export abstract class CanvasView<D> extends TextFileView {
       this.dragPoint(g, p, e);
     } else if (g.kind === `blockResize`) {
       g.moved = true;
-      this.applyBlock((el) => scaleAbout(el, g.anchor, this.blockScale(g, p)), g.orig);
+      // A turned frame is measured along its own sides.
+      const k = this.blockScale(g, rotatePoint(p, g.anchor, -g.turn.angle));
+      const scaled = (el: SketchElement): SketchElement => scaleAbout(el, g.anchor, k);
+      if (g.turn.angle) {
+        const [cx, cy] = [g.anchor[0] + (g.turn.centre[0] - g.anchor[0]) * k, g.anchor[1] + (g.turn.centre[1] - g.anchor[1]) * k];
+        this.turnedFrame = makeBlockFrame([...g.orig.values()].map(scaled), { x: cx - (g.box.w * k) / 2, y: cy - (g.box.h * k) / 2, w: g.box.w * k, h: g.box.h * k }, g.turn.angle);
+      }
+      this.applyBlock(scaled, g.orig);
     } else if (g.kind === `blockRotate`) {
       g.moved = true;
       let delta = this.angleTo(g.center, p) - g.startAngle;
       if (e.shiftKey) delta = Math.round(delta / 15) * 15;
-      this.applyBlock((el) => rotateAbout(el, g.center, normalizeAngle(delta)), g.orig);
+      const turned = (el: SketchElement): SketchElement => rotateAbout(el, g.center, normalizeAngle(delta));
+      this.turnedFrame = makeBlockFrame([...g.orig.values()].map(turned), g.box, normalizeAngle(g.angle + delta));
+      this.applyBlock(turned, g.orig);
     } else if (g.kind === `marquee`) {
       g.current = p;
       this.marquee = { x: Math.min(g.start[0], p[0]), y: Math.min(g.start[1], p[1]), w: Math.abs(p[0] - g.start[0]), h: Math.abs(p[1] - g.start[1]) };

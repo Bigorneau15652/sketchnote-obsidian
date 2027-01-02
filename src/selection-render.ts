@@ -1,7 +1,8 @@
 // Draws the editor overlay: selection frames, handles, the selection rectangle and the magnetism guide lines.
 // Everything is drawn with the DOM into the group `ui` of the page and styled by CSS classes; none of it is part of the drawing.
 import type { SketchElement } from "./elements";
-import { blockBox, Box, boxCorners, boxOf, centerOf, hasRotateHandle, ROTATE_OFFSET, rotateHandlePos, rotatePoint, sidePoint, tailPagePoint, visibleCorners, visibleSides } from "./geometry";
+import { blockFrameOf, BlockFrame, turnedCorners } from "./block-frame";
+import { Box, boxCorners, boxOf, centerOf, hasRotateHandle, ROTATE_OFFSET, rotateHandlePos, rotatePoint, sidePoint, tailPagePoint, visibleCorners, visibleSides } from "./geometry";
 import { isBubbleForm } from "./shape-forms";
 import { svgEl } from "./svg";
 import { visibleMidpoints } from "./linear";
@@ -13,6 +14,7 @@ import type { IconElement } from "./elements";
 
 export interface UiState {
   selected: SketchElement[];
+  turnedFrame?: BlockFrame | null;
   zoom: number;
   pageWidth: number;
   pageHeight: number;
@@ -135,21 +137,27 @@ export function drawUi(ui: Element, st: UiState): void {
       svgEl(`rect`, { class: `sketchnote-handle sketchnote-side-handle`, x: at[0] - h / 2, y: at[1] - h / 2, width: h, height: h, rx: h / 4 }, ui);
     }
   } else if (st.selected.length > 1) {
+    const turned = blockFrameOf(st.turnedFrame ?? null, st.selected, z);
     for (const el of st.selected) {
       const { box, angle } = boxOf(el);
-      svgEl(`polygon`, { class: `sketchnote-sel-outline sketchnote-sel-thin`, points: pointsText(boxCorners(padded(box, el.type === `line` || el.type === `arrow` ? 3 / z : 0), el.type === `line` || el.type === `arrow` ? 0 : angle)) }, ui);
+      const stroke = el.type === `line` || el.type === `arrow`;
+      // A stroke has no angle of its own: in a turned frame its outline follows the frame.
+      const corners = turned?.angle && `points` in el ? turnedCorners(el, centerOf(turned.box), turned.angle, stroke ? 3 / z : 0) : boxCorners(padded(box, stroke ? 3 / z : 0), stroke ? 0 : angle);
+      svgEl(`polygon`, { class: `sketchnote-sel-outline sketchnote-sel-thin`, points: pointsText(corners) }, ui);
     }
     for (const el of st.selected) if (el.locked === true) lockMark(ui, cornerOf(el), z);
     // The block handles only exist when every selected element is free.
-    const b = st.selected.some((x) => x.locked === true) ? null : blockBox(st.selected, z);
-    if (b) {
+    const block = st.selected.some((x) => x.locked === true) ? null : blockFrameOf(st.turnedFrame ?? null, st.selected, z);
+    if (block) {
+      const { box: b, angle } = block;
       // One frame around all the selected elements, with four corner handles and a rotation handle: they are moved, resized and turned as one block.
-      svgEl(`rect`, { class: `sketchnote-sel-outline`, x: b.x, y: b.y, width: b.w, height: b.h }, ui);
-      const rot = rotateHandlePos(b, 0, z);
-      svgEl(`line`, { class: `sketchnote-sel-outline`, x1: b.x + b.w / 2, y1: b.y, x2: rot[0], y2: rot[1] }, ui);
+      svgEl(`polygon`, { class: `sketchnote-sel-outline`, points: pointsText(boxCorners(b, angle)) }, ui);
+      const rot = rotateHandlePos(b, angle, z);
+      const top = sidePoint(b, angle, 0);
+      svgEl(`line`, { class: `sketchnote-sel-outline`, x1: top[0], y1: top[1], x2: rot[0], y2: rot[1] }, ui);
       svgEl(`circle`, { class: `sketchnote-handle sketchnote-rotate-handle`, cx: rot[0], cy: rot[1], r: 6 / z }, ui);
       const hs = 10 / z;
-      for (const [x, y] of boxCorners(b, 0)) svgEl(`rect`, { class: `sketchnote-handle`, x: x - hs / 2, y: y - hs / 2, width: hs, height: hs }, ui);
+      for (const [x, y] of boxCorners(b, angle)) svgEl(`rect`, { class: `sketchnote-handle`, x: x - hs / 2, y: y - hs / 2, width: hs, height: hs }, ui);
     }
   }
   if (st.marquee) svgEl(`rect`, { class: `sketchnote-marquee`, x: st.marquee.x, y: st.marquee.y, width: st.marquee.w, height: st.marquee.h }, ui);

@@ -6,7 +6,7 @@ import type { SketchnoteDoc } from "./file-format";
 import { t } from "./i18n";
 import { elementBounds, hitElement } from "./geometry";
 import { expandToGroups } from "./groups";
-import { Anim, largestScale, DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MAX_NOTES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
+import { Anim, largestScale, DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MAX_NOTES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, normalAngle, reframe, turnPoint, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
 import { svgEl } from "./svg";
 
 export interface FrameHost {
@@ -32,6 +32,7 @@ export interface FrameHost {
 type Gesture =
   | { kind: `trace`; pointerId: number; start: Point; current: Point }
   | { kind: `move`; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean }
+  | { kind: `turn`; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean }
   | { kind: `resize`; corner: [number, number]; pointerId: number; id: string; start: Point; frame: Frame; base: SketchnoteDoc; moved: boolean };
 
 export class FrameEditor {
@@ -47,11 +48,14 @@ export class FrameEditor {
   private row: number | null = null;
   private draft: Omit<Anim, `ids`> = { effect: `fade`, side: `left`, start: `click`, duration: 0.5, delay: 0 };
   // The widths chosen for the two menus.
-  private widths = { slides: 240, anim: 250 };
+  private widths = { slides: 295, anim: 250 };
   private panel: HTMLElement | null = null;
   private listed = ``;
   // The panel reduced to its title, and where it was dragged to (null: its usual place, top right).
   private folded = false;
+  // The window of the other options, and the texts that are unfolded.
+  private options = false;
+  private unfolded = new Set<string>();
   private place: { left: number; top: number } | null = null;
 
   constructor(private host: FrameHost) {}
@@ -135,14 +139,37 @@ export class FrameEditor {
     const frames = [...this.frames()].reverse();
     if (chosen) frames.unshift(chosen);
     for (const frame of frames) {
+      const q = this.upright(frame, p);
       for (const corner of [[1, 1], [0, 0], [1, 0], [0, 1]] as [number, number][]) {
-        if (Math.hypot(p[0] - frame.x - corner[0] * frame.w, p[1] - frame.y - corner[1] * frame.h) <= reach * 1.4) return { frame, corner };
+        if (Math.hypot(q[0] - frame.x - corner[0] * frame.w, q[1] - frame.y - corner[1] * frame.h) <= reach * 1.4) return { frame, corner };
       }
     }
-    const holds = (f: Frame): boolean => p[0] >= f.x - reach && p[0] <= f.x + f.w + reach && p[1] >= f.y - reach && p[1] <= f.y + f.h + reach;
+    const holds = (f: Frame): boolean => {
+      const q = this.upright(f, p);
+      return q[0] >= f.x - reach && q[0] <= f.x + f.w + reach && q[1] >= f.y - reach && q[1] <= f.y + f.h + reach;
+    };
     // The selected slide first, else the smallest one there, so that a slide inside another stays within reach.
     const frame = chosen && holds(chosen) ? chosen : this.frames().filter(holds).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     return frame ? { frame, corner: null } : null;
+  }
+
+  // The selected slide when a press at a point is on its turning handle.
+  private onTurn(p: Point, reach: number): Frame | null {
+    const frame = this.chosen();
+    if (!frame) return null;
+    const handle = this.turnHandle(frame);
+    const q = this.upright(frame, p);
+    return Math.hypot(q[0] - handle[0], q[1] - handle[1]) <= reach * 1.4 ? frame : null;
+  }
+
+  // A point as the frame sees it before it was turned.
+  private upright(frame: Frame, p: Point): Point {
+    return turnPoint(p, [frame.x + frame.w / 2, frame.y + frame.h / 2], -(frame.angle ?? 0));
+  }
+
+  // The handle that turns the selected slide, above its top side.
+  private turnHandle(frame: Frame): Point {
+    return [frame.x + frame.w / 2, frame.y - 26 * this.unit()];
   }
 
   // Shows what a press would do here.
@@ -156,6 +183,7 @@ export class FrameEditor {
   private hover(p: Point, reach: number): void {
     if (!this.editing() || this.animating) this.cursor(``);
     else if (this.tracing) this.cursor(`trace`);
+    else if (this.onTurn(p, reach)) this.cursor(`grab`);
     else {
       const taken = this.grab(p, reach);
       this.cursor(!taken ? `` : !taken.corner ? `grab` : taken.corner[0] === taken.corner[1] ? `nwse` : `nesw`);
@@ -183,7 +211,9 @@ export class FrameEditor {
     }
     const reach = (e.pointerType === `touch` ? 18 : 10) * this.unit();
     let gesture: Gesture | null = null;
+    const turned = this.tracing ? null : this.onTurn(p, reach);
     if (this.tracing) gesture = { kind: `trace`, pointerId: e.pointerId, start: p, current: p };
+    else if (turned) gesture = { kind: `turn`, pointerId: e.pointerId, id: turned.id, start: p, frame: turned, base: this.host.doc(), moved: false };
     else {
       const taken = this.grab(p, reach);
       if (taken) {
@@ -226,16 +256,21 @@ export class FrameEditor {
     if (!g.moved && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) * this.host.zoom() < 3) return;
     g.moved = true;
     let next: Frame;
-    if (g.kind === `move`) next = { ...g.frame, x: Math.round(g.frame.x + p[0] - g.start[0]), y: Math.round(g.frame.y + p[1] - g.start[1]) };
+    if (g.kind === `turn`) {
+      // The handle follows the pointer around the middle; Shift keeps steps of 15 degrees.
+      const degrees = (Math.atan2(p[1] - g.frame.y - g.frame.h / 2, p[0] - g.frame.x - g.frame.w / 2) * 180) / Math.PI + 90;
+      next = this.turned(g.frame, e.shiftKey ? Math.round(degrees / 15) * 15 : degrees);
+    } else if (g.kind === `move`) next = { ...g.frame, x: Math.round(g.frame.x + p[0] - g.start[0]), y: Math.round(g.frame.y + p[1] - g.start[1]) };
     else {
       // The opposite corner stays where it is, and the slide keeps its proportions.
       const [cx, cy] = g.corner;
       const ratio = g.frame.w / g.frame.h;
       const ax = g.frame.x + (1 - cx) * g.frame.w;
       const ay = g.frame.y + (1 - cy) * g.frame.h;
-      const w = Math.round(Math.max(MIN_FRAME_WIDTH, (p[0] - ax) * (cx ? 1 : -1), (p[1] - ay) * (cy ? 1 : -1) * ratio));
+      const q = this.upright(g.frame, p);
+      const w = Math.round(Math.max(MIN_FRAME_WIDTH, (q[0] - ax) * (cx ? 1 : -1), (q[1] - ay) * (cy ? 1 : -1) * ratio));
       const h = Math.round((w / ratio) * 100) / 100;
-      next = { ...g.frame, x: cx ? ax : ax - w, y: cy ? ay : ay - h, w, h };
+      next = reframe(g.frame, { x: cx ? ax : ax - w, y: cy ? ay : ay - h, w, h });
     }
     this.host.preview({ ...g.base, frames: (g.base.frames ?? []).map((f) => (f.id === g.id ? next : f)) });
     this.host.redrawUi();
@@ -262,6 +297,15 @@ export class FrameEditor {
       }
     } else if (g.moved) this.host.commit(g.base, this.host.doc());
     this.host.redrawUi();
+  }
+
+  private turned(frame: Frame, degrees: number): Frame {
+    const near = normalAngle(degrees);
+    // Close to upright, the slide is upright.
+    const angle = Math.abs(near) < 3 ? 0 : Math.round(near * 10) / 10;
+    const { angle: _a, ...rest } = frame;
+    void _a;
+    return angle ? { ...rest, angle } : rest;
   }
 
   private key(e: KeyboardEvent): void {
@@ -304,14 +348,20 @@ export class FrameEditor {
     if (!ui || !this.editing()) return;
     const u = this.unit();
     this.frames().forEach((f, i) => {
+      const group = svgEl(`g`, f.angle ? { transform: `rotate(${f.angle} ${f.x + f.w / 2} ${f.y + f.h / 2})` } : {}, ui);
       const chosen = f.id === this.selected;
       const cls = chosen ? `sketchnote-frame-outline is-selected` : `sketchnote-frame-outline`;
-      svgEl(`rect`, { class: cls, x: f.x, y: f.y, width: f.w, height: f.h, "stroke-width": 1.5 * u, "stroke-dasharray": `${6 * u} ${4 * u}`, "pointer-events": `none` }, ui);
-      svgEl(`circle`, { class: `sketchnote-frame-badge`, cx: f.x, cy: f.y, r: 11 * u, "pointer-events": `none` }, ui);
-      const label = svgEl(`text`, { class: `sketchnote-frame-number`, x: f.x, y: f.y + 4.5 * u, "font-size": 13 * u, "text-anchor": `middle`, "pointer-events": `none` }, ui);
+      svgEl(`rect`, { class: cls, x: f.x, y: f.y, width: f.w, height: f.h, "stroke-width": 1.5 * u, "stroke-dasharray": `${6 * u} ${4 * u}`, "pointer-events": `none` }, group);
+      svgEl(`circle`, { class: `sketchnote-frame-badge`, cx: f.x, cy: f.y, r: 11 * u, "pointer-events": `none` }, group);
+      const label = svgEl(`text`, { class: `sketchnote-frame-number`, x: f.x, y: f.y + 4.5 * u, "font-size": 13 * u, "text-anchor": `middle`, "pointer-events": `none` }, group);
       label.textContent = String(i + 1);
       // A handle at each corner; the number is the one of the top left corner.
-      for (const [cx, cy] of [[1, 0], [0, 1], [1, 1]]) svgEl(`rect`, { class: chosen ? `sketchnote-frame-handle is-selected` : `sketchnote-frame-handle`, x: f.x + cx * f.w - 5 * u, y: f.y + cy * f.h - 5 * u, width: 10 * u, height: 10 * u, "pointer-events": `none` }, ui);
+      for (const [cx, cy] of [[1, 0], [0, 1], [1, 1]]) svgEl(`rect`, { class: chosen ? `sketchnote-frame-handle is-selected` : `sketchnote-frame-handle`, x: f.x + cx * f.w - 5 * u, y: f.y + cy * f.h - 5 * u, width: 10 * u, height: 10 * u, "pointer-events": `none` }, group);
+      if (chosen) {
+        const [hx, hy] = this.turnHandle(f);
+        svgEl(`line`, { class: `sketchnote-frame-outline is-selected`, x1: hx, y1: f.y, x2: hx, y2: hy, "stroke-width": 1.5 * u, "pointer-events": `none` }, group);
+        svgEl(`circle`, { class: `sketchnote-frame-handle is-selected`, cx: hx, cy: hy, r: 6 * u, "pointer-events": `none` }, group);
+      }
     });
     this.drawContent(ui);
     const g = this.gesture;
@@ -551,21 +601,136 @@ export class FrameEditor {
   // What the panel shows: it is made again when this changes.
   private signature(): string {
     const doc = this.host.doc();
-    return JSON.stringify([this.frames(), this.selected, this.tracing, this.ratio, this.folded, this.animating, [...this.picked], this.row, this.draft, doc.overviewBetween, doc.overviewFirst, doc.overviewLast, doc.transition]);
+    return JSON.stringify([this.options, [...this.unfolded], this.frames(), this.selected, this.tracing, this.ratio, this.folded, this.animating, [...this.picked], this.row, this.draft, doc.overviewBetween, doc.overviewFirst, doc.overviewLast, doc.transition]);
+  }
+
+  // Under the line of the selected slide: its own transition with its duration, and its comment.
+  private drawSlide(box: HTMLElement, slide: Frame): void {
+    const usual = this.host.doc().transition ?? DEFAULT_TRANSITION;
+    this.transitionFields(box, t(`Transition`), slide.transition ?? usual, (transition) => {
+      this.store(this.frames().map((f) => {
+        if (f.id !== slide.id) return f;
+        const { transition: _t, ...rest } = f;
+        void _t;
+        // The same as the others: the slide has nothing of its own.
+        return transition.effect === usual.effect && transition.duration === usual.duration ? rest : { ...rest, transition };
+      }));
+    });
+    this.fold(box, `slide`, t(`Commentaire`), (under) => {
+      const notes = under.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
+      notes.value = slide.notes ?? ``;
+      notes.maxLength = MAX_NOTES;
+      notes.rows = 3;
+      notes.setAttribute(`aria-label`, t(`Notes de cette diapo (pour l'écran présentateur)`));
+      notes.addEventListener(`change`, () => {
+        const value = notes.value.trim();
+        this.store(this.frames().map((f) => {
+          if (f.id !== slide.id) return f;
+          const { notes: _n, ...rest } = f;
+          void _n;
+          return value === `` ? rest : { ...rest, notes: value };
+        }));
+      });
+    }, Boolean(slide.notes));
+  }
+
+  // The window of the three dots: the global view, one slide for each zone and the shape of the slides.
+  private drawOptions(panel: HTMLElement, button: (parent: HTMLElement, label: string, text: string, run: () => void, cls?: string) => HTMLButtonElement): void {
+    const box = panel.createDiv({ cls: `sketchnote-frames-options` });
+    box.createSpan({ text: t(`Vue globale`) });
+    const whole = box.createDiv();
+    const option = (key: `overviewFirst` | `overviewBetween` | `overviewLast`, text: string, label: string): void => {
+      const on = this.host.doc()[key] === true;
+      const b = button(whole, label, text, () => {
+        const doc = this.host.doc();
+        const next = { ...doc };
+        if (on) delete next[key];
+        else next[key] = true;
+        this.host.commit(doc, next);
+        this.host.redrawUi();
+      }, on ? `mod-cta` : ``);
+      b.setAttribute(`aria-pressed`, String(on));
+    };
+    option(`overviewFirst`, t(`Début`), t(`Commencer par la vue globale`));
+    option(`overviewBetween`, t(`Entre`), t(`Revoir la page entière avant chaque diapo`));
+    option(`overviewLast`, t(`Fin`), t(`Finir par la vue globale`));
+    box.createSpan({ text: t(`Par zone`) });
+    setIcon(button(box.createDiv(), t(`Une diapo par zone`), ``, () => {
+      // The frames that were there are replaced; Ctrl + Z brings them back.
+      this.selected = null;
+      this.options = false;
+      this.store(this.host.zoneFrames(ratioValue(this.ratio)));
+    }), `layout-grid`);
+    box.createSpan({ text: t(`Format`) });
+    const ratio = box.createDiv().createEl(`select`, { cls: `dropdown` });
+    ratio.setAttribute(`aria-label`, t(`Format des diapos`));
+    for (const r of FRAME_RATIOS) ratio.createEl(`option`, { text: r, value: r });
+    ratio.value = this.ratio;
+    ratio.addEventListener(`change`, () => {
+      this.ratio = ratio.value as FrameRatio;
+    });
+  }
+
+  // A text that is folded under a small triangle, to leave room; a dot tells that something is written in it.
+  private fold(panel: HTMLElement, key: string, name: string, fill: (box: HTMLElement) => void, written: boolean): void {
+    const open = this.unfolded.has(key);
+    const title = panel.createEl(`button`, { cls: `sketchnote-frames-fold`, text: `${open ? `▾` : `▸`} ${name}${written && !open ? ` •` : ``}` });
+    title.setAttribute(`aria-expanded`, String(open));
+    title.addEventListener(`click`, () => {
+      if (open) this.unfolded.delete(key);
+      else this.unfolded.add(key);
+      // The button is not part of what the panel lists: it is drawn again.
+      this.listed = ``;
+      this.host.redrawUi();
+    });
+    if (open) fill(panel);
+  }
+
+  // A number of seconds: a double click writes it, the two arrows change it by a tenth.
+  private counter(parent: HTMLElement, value: number, run: (value: number) => void): void {
+    const set = (next: number): void => run(Math.round(Math.min(MAX_TRANSITION, Math.max(MIN_TRANSITION, next)) * 10) / 10);
+    const box = parent.createDiv({ cls: `sketchnote-frames-counter` });
+    const input = box.createEl(`input`, { type: `text` });
+    input.value = value.toLocaleString();
+    input.readOnly = true;
+    input.setAttribute(`aria-label`, t(`Durée de la transition`));
+    input.setAttribute(`title`, t(`Durée en secondes (double clic pour saisir)`));
+    input.addEventListener(`dblclick`, () => {
+      input.readOnly = false;
+      input.select();
+    });
+    input.addEventListener(`change`, () => {
+      const typed = Number(input.value.replace(`,`, `.`));
+      if (Number.isFinite(typed) && input.value.trim() !== ``) set(typed);
+      else input.value = value.toLocaleString();
+    });
+    input.addEventListener(`keydown`, (e) => {
+      e.stopPropagation();
+      if (e.key === `Enter`) input.blur();
+    });
+    input.addEventListener(`blur`, () => {
+      input.readOnly = true;
+    });
+    const arrows = box.createDiv();
+    for (const [step, text, label] of [[0.1, `▲`, t(`Plus long`)], [-0.1, `▼`, t(`Plus court`)]] as const) {
+      const b = arrows.createEl(`button`, { text });
+      b.setAttribute(`aria-label`, label);
+      b.addEventListener(`click`, () => set(value + step));
+    }
   }
 
   private transitionName(effect: TransitionEffect): string {
     return { zoom: t(`Zoom et déplacement`), glide: t(`Glissement direct`), push: t(`Glisser`), fade: t(`Fondu`), cut: t(`Apparaître`) }[effect];
   }
 
-  // The choice of a transition and of its duration. `value` null: as for the whole presentation (only offered for one slide).
+  // The choice of a transition and of its duration.
   // The notes of the whole page, at the start or at the end.
   private globalNotes(panel: HTMLElement, key: `introNotes` | `outroNotes`, name: string): void {
-    const field = panel.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
+    this.fold(panel, key, name, (box) => {
+    const field = box.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
     field.value = this.host.doc()[key] ?? ``;
     field.maxLength = MAX_NOTES;
     field.rows = 2;
-    field.placeholder = name;
     field.setAttribute(`aria-label`, name);
     field.addEventListener(`change`, () => {
       const doc = this.host.doc();
@@ -575,32 +740,18 @@ export class FrameEditor {
       else next[key] = value;
       this.host.commit(doc, next);
     });
+    }, Boolean(this.host.doc()[key]));
   }
 
-  private transitionFields(panel: HTMLElement, name: string, value: Transition | null, optional: boolean, run: (transition: Transition | null) => void): void {
-    const fields = panel.createDiv({ cls: `sketchnote-frames-fields` });
-    fields.createSpan({ text: name });
-    const select = fields.createDiv().createEl(`select`, { cls: `dropdown` });
+  private transitionFields(panel: HTMLElement, name: string, value: Transition, run: (transition: Transition) => void): void {
+    const line = panel.createDiv({ cls: `sketchnote-frames-transition` });
+    line.createSpan({ text: name });
+    const select = line.createEl(`select`, { cls: `dropdown` });
     select.setAttribute(`aria-label`, name);
-    if (optional) select.createEl(`option`, { text: t(`Comme la présentation`), value: `` });
     for (const effect of TRANSITIONS) select.createEl(`option`, { text: this.transitionName(effect), value: effect });
-    select.value = value?.effect ?? ``;
-    const usual = this.host.doc().transition ?? DEFAULT_TRANSITION;
-    select.addEventListener(`change`, () => run(select.value === `` ? null : { effect: select.value as TransitionEffect, duration: value?.duration ?? usual.duration }));
-    if (!value || value.effect === `cut`) return;
-    fields.createSpan({ text: t(`Durée`) });
-    const box = fields.createDiv();
-    const input = box.createEl(`input`, { type: `range` });
-    input.setAttribute(`aria-label`, t(`Durée de la transition`));
-    input.min = String(MIN_TRANSITION);
-    input.max = String(MAX_TRANSITION);
-    input.step = `0.1`;
-    input.value = String(value.duration);
-    const read = box.createSpan({ text: t(`{0} s`, value.duration.toLocaleString()) });
-    input.addEventListener(`input`, () => {
-      read.textContent = t(`{0} s`, Number(input.value).toLocaleString());
-    });
-    input.addEventListener(`change`, () => run({ effect: value.effect, duration: Number(input.value) }));
+    select.value = value.effect;
+    select.addEventListener(`change`, () => run({ effect: select.value as TransitionEffect, duration: value.duration }));
+    if (value.effect !== `cut`) this.counter(line, value.duration, (duration) => run({ effect: value.effect, duration }));
   }
 
   // The panel is moved by its title bar, and stays inside the view.
@@ -667,85 +818,42 @@ export class FrameEditor {
       this.drawAnimations(panel, button);
       return;
     }
-    const tools = panel.createDiv({ cls: `sketchnote-frames-tools` });
+    const tools = panel.createDiv({ cls: `sketchnote-frames-tools sketchnote-frames-main` });
     const icon = (parent: HTMLElement, name: string, label: string, run: () => void, cls = ``): void => {
       const b = button(parent, label, ``, run, cls);
       setIcon(b, name);
     };
-    icon(tools, `square-dashed`, t(`Tracer une diapo (faites glisser sur la page)`), () => {
+    icon(tools, `plus`, t(`Ajouter une diapo (faites glisser sur la page)`), () => {
       this.tracing = !this.tracing;
       this.selected = null;
       this.host.redrawUi();
     }, this.tracing ? `mod-cta` : ``);
-    icon(tools, `layout-grid`, t(`Une diapo par zone`), () => {
-      // The frames that were there are replaced; Ctrl + Z brings them back.
-      this.selected = null;
-      this.store(this.host.zoneFrames(ratioValue(this.ratio)));
-    });
-    const ratio = tools.createEl(`select`, { cls: `dropdown` });
-    ratio.setAttribute(`aria-label`, t(`Format des diapos`));
-    for (const r of FRAME_RATIOS) ratio.createEl(`option`, { text: r, value: r });
-    ratio.value = this.ratio;
-    ratio.addEventListener(`change`, () => {
-      this.ratio = ratio.value as FrameRatio;
-    });
-    const whole = panel.createDiv({ cls: `sketchnote-frames-tools` });
-    whole.createSpan({ text: t(`Vue globale`) });
-    const option = (key: `overviewFirst` | `overviewBetween` | `overviewLast`, text: string, label: string): void => {
-      const on = this.host.doc()[key] === true;
-      const b = button(whole, label, text, () => {
-        const doc = this.host.doc();
-        const next = { ...doc };
-        if (on) delete next[key];
-        else next[key] = true;
-        this.host.commit(doc, next);
-        this.host.redrawUi();
-      }, on ? `mod-cta` : ``);
-      b.setAttribute(`aria-pressed`, String(on));
-    };
-    option(`overviewFirst`, t(`Début`), t(`Commencer par la vue globale`));
-    option(`overviewBetween`, t(`Entre`), t(`Revoir la page entière avant chaque diapo`));
-    option(`overviewLast`, t(`Fin`), t(`Finir par la vue globale`));
-    const usual = this.host.doc().transition ?? DEFAULT_TRANSITION;
-    this.transitionFields(panel, t(`Transition`), usual, false, (transition) => {
-      const doc = this.host.doc();
-      this.host.commit(doc, { ...doc, transition: transition ?? DEFAULT_TRANSITION });
+    icon(tools, `more-vertical`, t(`Autres options`), () => {
+      this.options = !this.options;
       this.host.redrawUi();
-    });
+    }, this.options ? `mod-cta` : ``);
     if (this.chosen()) {
-      const content = panel.createDiv({ cls: `sketchnote-frames-tools` });
-      const animations = button(content, `${t(`Animations`)}. ${t(`Ctrl + clic sur un dessin le retire de la diapo ou le remet.`)}`, ``, () => {
+      button(tools, t(`Ctrl + clic sur un dessin le retire de la diapo ou le remet.`), t(`Animation`), () => {
         this.animating = true;
         this.tracing = false;
+        this.options = false;
         this.host.redrawUi();
-      });
-      setIcon(animations, `sparkles`);
-      const slide = this.chosen();
-      const notes = panel.createEl(`textarea`, { cls: `sketchnote-frames-notes` });
-      notes.value = slide?.notes ?? ``;
-      notes.maxLength = MAX_NOTES;
-      notes.rows = 3;
-      notes.placeholder = t(`Notes`);
-      notes.setAttribute(`aria-label`, t(`Notes de cette diapo (pour l'écran présentateur)`));
-      notes.addEventListener(`change`, () => {
-        const value = notes.value.trim();
-        this.store(this.frames().map((f) => {
-          if (f.id !== slide?.id) return f;
-          const { notes: _n, ...rest } = f;
-          void _n;
-          return value === `` ? rest : { ...rest, notes: value };
-        }));
-      });
-      this.transitionFields(panel, t(`Arrivée`), slide?.transition ?? null, true, (transition) => {
-        this.store(this.frames().map((f) => {
-          if (f.id !== slide?.id) return f;
-          const { transition: _t, ...rest } = f;
-          void _t;
-          return transition ? { ...rest, transition } : rest;
-        }));
-      });
+      }, `sketchnote-frames-animate`);
     }
-    if (this.host.doc().overviewFirst) this.globalNotes(panel, `introNotes`, t(`Notes d'introduction`));
+    if (this.options) this.drawOptions(panel, button);
+    const usual = this.host.doc().transition ?? DEFAULT_TRANSITION;
+    // What is chosen here is for every slide: another effect takes away the own transitions of the slides, another duration is given to them.
+    this.transitionFields(panel, t(`Transition`), usual, (transition) => {
+      const doc = this.host.doc();
+      const frames = this.frames().map((f) => {
+        if (!f.transition) return f;
+        const { transition: own, ...rest } = f;
+        return transition.effect === usual.effect ? { ...rest, transition: { ...own, duration: transition.duration } } : rest;
+      });
+      this.host.commit(doc, { ...doc, transition, ...(frames.length > 0 ? { frames } : {}) });
+      this.host.redrawUi();
+    });
+    if (this.host.doc().overviewFirst) this.globalNotes(panel, `introNotes`, t(`Introduction`));
     const list = panel.createDiv({ cls: `sketchnote-frames-list` });
     this.frames().forEach((f, i) => {
       const row = list.createDiv({ cls: f.id === this.selected ? `sketchnote-frames-row is-selected` : `sketchnote-frames-row` });
@@ -767,12 +875,13 @@ export class FrameEditor {
       title.maxLength = 120;
       title.placeholder = t(`Diapo {0}`, i + 1);
       title.setAttribute(`aria-label`, t(`Titre de la diapo {0}`, i + 1));
+      title.dataset.slide = f.id;
       title.addEventListener(`focus`, () => {
         if (this.selected === f.id) return;
         this.selected = f.id;
-        // The list keeps the field that is being written: only the page is drawn again.
-        this.listed = this.signature();
+        // The settings of the slide appear under its line: the list is drawn again and the writing goes on in it.
         this.host.redrawUi();
+        Array.from(panel.querySelectorAll(`input`)).find((i) => i.dataset.slide === f.id)?.focus();
       });
       title.addEventListener(`change`, () => {
         const value = title.value.trim();
@@ -790,8 +899,9 @@ export class FrameEditor {
         if (this.selected === f.id) this.selected = null;
         this.store(this.frames().filter((x) => x.id !== f.id));
       });
+      if (f.id === this.selected) this.drawSlide(list.createDiv({ cls: `sketchnote-frames-detail` }), f);
     });
-    if (this.host.doc().overviewLast) this.globalNotes(panel, `outroNotes`, t(`Notes de conclusion`));
+    if (this.host.doc().overviewLast) this.globalNotes(panel, `outroNotes`, t(`Conclusion`));
     const show = panel.createDiv({ cls: `sketchnote-frames-tools` });
     const go = button(show, t(`Présenter`), ``, () => this.host.present(0), `mod-cta`);
     setIcon(go, `play`);

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.45.2
+
+English
+
+The dotted outlines of the strokes and arrows now turn with the selection. The general transition applies to every slide, which can then be changed one by one.
+
+Français
+
+Les contours en pointillés des traits et des flèches tournent maintenant avec la sélection. La transition générale s'applique à toutes les diapos, qui peuvent ensuite être changées une à une.
+
+## 1.45.1
+
+English
+
+The settings of a slide (its transition, its duration and its comment) appear under its line in the list. The line of the angle is gone: a slide is turned with its handle only. The frame around several turned elements now turns with them.
+
+Français
+
+Les réglages d'une diapo (transition, durée et commentaire) apparaissent sous sa ligne dans la liste. La ligne de l'angle est retirée : une diapo se tourne avec sa poignée. Le cadre de plusieurs éléments tournés ensemble tourne maintenant avec eux.
+
+## 1.45.0
+
+English
+
+Slides can be turned, with a handle above the frame: the view turns during the presentation so that the slide arrives upright. The slides menu is shorter: a plus to add a slide, three dots for the other options, the duration written as a number next to the transition, and notes folded under a triangle.
+
+Français
+
+Les diapos peuvent être tournées avec une poignée au-dessus du cadre : pendant la présentation, la vue tourne pour que la diapo arrive droite. Le menu des diapos est raccourci : un plus pour ajouter une diapo, trois points pour les autres options, la durée écrite en chiffres à côté de la transition et les commentaires repliés sous un triangle.
+
 ## 1.44.0
 
 English

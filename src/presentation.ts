@@ -1,6 +1,8 @@
 // The presentation of a page: frames (the views that are shown one after the other) and the movement of the camera from one to the next. Pure module: no page, no application.
 
 export interface Frame {
+  // The slide is turned by this many degrees around its middle.
+  angle?: number;
   id: string;
   x: number;
   y: number;
@@ -82,6 +84,26 @@ export interface View {
   y: number;
   w: number;
   h: number;
+  // The view is turned by this many degrees around its middle.
+  angle?: number;
+}
+
+// An angle between -180 (excluded) and 180 degrees.
+export const normalAngle = (degrees: number): number => 180 - ((((180 - degrees) % 360) + 360) % 360);
+
+// A point turned around a centre (clockwise on the screen).
+export function turnPoint(point: [number, number], centre: [number, number], degrees: number): [number, number] {
+  const a = (degrees * Math.PI) / 180;
+  const [x, y] = [point[0] - centre[0], point[1] - centre[1]];
+  return [centre[0] + x * Math.cos(a) - y * Math.sin(a), centre[1] + x * Math.sin(a) + y * Math.cos(a)];
+}
+
+// A turned frame given a new box, described as if it were not turned: it is placed so that what stayed still in that description stays still on the page.
+export function reframe<F extends View>(frame: F, local: View): F {
+  const old: [number, number] = [frame.x + frame.w / 2, frame.y + frame.h / 2];
+  const [cx, cy] = turnPoint([local.x + local.w / 2, local.y + local.h / 2], old, frame.angle ?? 0);
+  const round = (n: number): number => Math.round(n * 100) / 100;
+  return { ...frame, x: round(cx - local.w / 2), y: round(cy - local.h / 2), w: local.w, h: local.h };
 }
 
 export const MAX_FRAMES = 200;
@@ -120,12 +142,14 @@ export function readFrames(value: unknown): Frame[] | null {
   const out: Frame[] = [];
   for (const item of value) {
     if (typeof item !== `object` || item === null) return null;
-    const { id, x, y, w, h, title, notes, hidden, steps, anims, transition } = item as Record<string, unknown>;
+    const { id, x, y, w, h, angle, title, notes, hidden, steps, anims, transition } = item as Record<string, unknown>;
     if (typeof id !== `string` || id === `` || id.length > 40 || seen.has(id)) return null;
     if (!isNumber(x) || !isNumber(y) || !isNumber(w) || !isNumber(h) || w <= 0 || h <= 0) return null;
     if (title !== undefined && (typeof title !== `string` || title.length > 120)) return null;
     if (notes !== undefined && (typeof notes !== `string` || notes.length > MAX_NOTES)) return null;
+    if (angle !== undefined && !isNumber(angle)) return null;
     seen.add(id);
+    const turned = angle === undefined ? 0 : normalAngle(angle);
     const arrival = transition === undefined ? null : readTransition(transition);
     if (transition !== undefined && !arrival) return null;
     if (hidden !== undefined && !isIds(hidden)) return null;
@@ -133,7 +157,7 @@ export function readFrames(value: unknown): Frame[] | null {
     if (steps !== undefined && (!Array.isArray(steps) || steps.length > MAX_ANIMS || !steps.every(isIds))) return null;
     const list = anims !== undefined ? readAnims(anims) : ((steps ?? []) as string[][]).filter((s) => s.length > 0).map((ids): Anim => ({ ids, effect: `fade`, start: `click`, duration: 0.4, delay: 0 }));
     if (!list) return null;
-    out.push({ id, x, y, w, h, ...(title ? { title } : {}), ...(notes ? { notes } : {}), ...(hidden && hidden.length > 0 ? { hidden } : {}), ...(list.length > 0 ? { anims: list } : {}), ...(arrival ? { transition: arrival } : {}) });
+    out.push({ id, x, y, w, h, ...(turned ? { angle: turned } : {}), ...(title ? { title } : {}), ...(notes ? { notes } : {}), ...(hidden && hidden.length > 0 ? { hidden } : {}), ...(list.length > 0 ? { anims: list } : {}), ...(arrival ? { transition: arrival } : {}) });
   }
   return out;
 }
@@ -268,11 +292,11 @@ export function showSteps(frames: Slide[], page: View, options: ShowOptions = {}
   const usual = options.transition ?? DEFAULT_TRANSITION;
   const whole = (slide: number): ShowStep => ({ view: page, slide, hidden: [], play: [], transition: usual });
   // The whole page with everything on it (a slide that hides or animates something does not count).
-  const global = (f: Slide): boolean => holds(f, page) && !f.hidden?.length && !f.anims?.length;
+  const global = (f: Slide): boolean => holds(f, page) && !f.angle && !f.hidden?.length && !f.anims?.length;
   if (options.first && frames.length > 0 && !global(frames[0])) out.push(whole(-1));
   frames.forEach((frame, slide) => {
     if (options.between && slide > 0 && !global(frame) && !global(frames[slide - 1])) out.push(whole(slide - 1));
-    for (const step of slideSteps(frame)) out.push({ view: { x: frame.x, y: frame.y, w: frame.w, h: frame.h }, slide, ...step, transition: frame.transition ?? usual });
+    for (const step of slideSteps(frame)) out.push({ view: { x: frame.x, y: frame.y, w: frame.w, h: frame.h, ...(frame.angle ? { angle: frame.angle } : {}) }, slide, ...step, transition: frame.transition ?? usual });
   });
   if (options.last && frames.length > 0 && !global(frames[frames.length - 1])) out.push(whole(-1));
   return out;
@@ -324,5 +348,7 @@ export function cameraView(from: View, to: View, t: number, goingBack = true): V
   const back = !goingBack ? 1 : 1 + Math.min(1.5, Math.max(0, far - 0.4)) * Math.sin(Math.PI * k);
   const w = Math.exp(Math.log(from.w) * (1 - k) + Math.log(to.w) * k) * back;
   const h = Math.exp(Math.log(from.h) * (1 - k) + Math.log(to.h) * k) * back;
-  return { x: ax + (bx - ax) * k - w / 2, y: ay + (by - ay) * k - h / 2, w, h };
+    // The shortest way round.
+  const angle = normalAngle((from.angle ?? 0) + normalAngle((to.angle ?? 0) - (from.angle ?? 0)) * k);
+  return { x: ax + (bx - ax) * k - w / 2, y: ay + (by - ay) * k - h / 2, w, h, ...(angle ? { angle } : {}) };
 }
