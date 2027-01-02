@@ -73,6 +73,9 @@ export const MIN_OPACITY = 0.05;
 export const MAX_ZONE = 63;
 
 interface BaseElement {
+  // The colour of the ground behind the letters of a text, or of the text of a line, and how opaque it is (absent: opaque).
+  back?: string;
+  backOpacity?: number;
   id: string;
   // What a click opens: an https address or a file of the vault.
   link?: string;
@@ -564,8 +567,14 @@ function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: 
 }
 
 // Reads the optional effects shared by every element (opacity, shadow, mirror, reflection). Returns null when a field is present and wrong, otherwise the fields present.
-function readEffects(value: Record<string, unknown>): Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link`> | null {
-  const out: Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link`> = {};
+function readEffects(value: Record<string, unknown>): Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link` | `back` | `backOpacity`> | null {
+  const out: Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link` | `back` | `backOpacity`> = {};
+  // A ground that cannot be drawn is left out.
+  if (isSafeColor(value.back)) {
+    out.back = value.back;
+    const faint = value.backOpacity;
+    if (typeof faint === `number` && Number.isFinite(faint) && faint >= 0 && faint < 1) out.backOpacity = faint;
+  }
   // A link that cannot be followed is left out.
   if (parseLink(value.link)) out.link = value.link as string;
   const erase = readErase(value.erase);

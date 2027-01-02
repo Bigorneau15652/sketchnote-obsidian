@@ -35,6 +35,7 @@ const context = await esbuild.context({
     ...builtins,
   ],
   format: "cjs",
+  loader: { ".webp": "dataurl" },
   target: "es2018",
   logLevel: "info",
   banner: { js: LICENSE_BANNER },

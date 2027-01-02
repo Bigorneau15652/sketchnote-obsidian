@@ -1,4 +1,5 @@
 // Entry point of the plugin: registers the views of a sketchnote and of a drawing, the commands, the settings and the follow-up of the drawing notes.
+import { SketchnotePicker } from "./insert-sketchnote";
 import { StampStore } from "./stamp-store";
 import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
 import { CanvasView } from "./canvas-view";
@@ -93,6 +94,11 @@ export default class SketchnotePlugin extends Plugin {
     this.addCommand({ id: `create-sketchnote`, name: t(`Créer un sketchnote`), callback: () => void this.createSketchnote() });
     // Used by the button Sketchnote of Bigorneau (the command id is part of the interface between the two plugins): asks a name, creates the page, writes its link in the note and opens it beside.
     this.addCommand({ id: `create-and-embed`, name: t(`Créer un sketchnote dans la note`), callback: () => this.createInNote() });
+    this.addCommand({ id: `insert-sketchnote`, name: t(`Insérer un sketchnote existant dans la note`), callback: () => this.insertExisting() });
+    this.registerEvent(this.app.workspace.on(`editor-menu`, (menu) => {
+      menu.addItem((item) => item.setTitle(t(`Créer un sketchnote dans la note`)).setIcon(`pencil`).onClick(() => this.createInNote()));
+      menu.addItem((item) => item.setTitle(t(`Insérer un sketchnote existant dans la note`)).setIcon(`image-plus`).onClick(() => this.insertExisting()));
+    }));
     this.addCommand({
       id: `duplicate-selection`,
       name: t(`Dupliquer la sélection`),
@@ -284,6 +290,34 @@ export default class SketchnotePlugin extends Plugin {
     void leaf.openFile(file);
   }
 
+  // Writes the link of a sketchnote alone on its line at the cursor of the note.
+  private writeEmbed(note: MarkdownView, file: TFile, notePath: string, caption: string): void {
+    const editor = note.editor;
+    const line = editor.getCursor().line;
+    const place = placeEmbed(editor.getLine(line), embedMarkup(this.app.metadataCache.fileToLinktext(file, notePath, false), caption));
+    if (place.atLineEnd) {
+      const end = { line, ch: editor.getLine(line).length };
+      editor.replaceRange(place.insert, end, end);
+    } else {
+      editor.replaceRange(place.insert, { line, ch: 0 }, { line, ch: editor.getLine(line).length });
+    }
+    // The cursor goes on the line after the link: while it is on the line of the link, the text of the link is shown instead of the picture.
+    const linkLine = embedLineIndex(place.atLineEnd, line);
+    if (linkLine + 1 >= editor.lineCount()) editor.replaceRange(`\n`, { line: linkLine, ch: editor.getLine(linkLine).length });
+    editor.setCursor({ line: linkLine + 1, ch: 0 });
+  }
+
+  // Command Insert an existing sketchnote: the name is searched, then the link is written in the note.
+  private insertExisting(): void {
+    const note = this.activeNote();
+    if (!note || note.file === null || note.getMode() !== `source`) {
+      new Notice(t(`Ouvrez une note en mode édition et placez le curseur à l'endroit voulu avant d'insérer un sketchnote.`));
+      return;
+    }
+    const notePath = note.file.path;
+    new SketchnotePicker(this.app, (file) => this.writeEmbed(note, file, notePath, file.basename)).open();
+  }
+
   // Creates the page, writes its link in the note and opens the page on the right of the note.
   private async createEmbedded(note: MarkdownView, name: string): Promise<void> {
     try {
@@ -305,19 +339,7 @@ export default class SketchnotePlugin extends Plugin {
       );
       const file: TFile = await this.app.vault.create(path, serializeSketchnote({ ...createEmptyDoc(), layout: defaultLayout(`free`) }));
       // The link goes in first: if the note was closed in the meantime, the page exists anyway and the message says where it is.
-      const editor = note.editor;
-      const line = editor.getCursor().line;
-      const place = placeEmbed(editor.getLine(line), embedMarkup(this.app.metadataCache.fileToLinktext(file, notePath, false), clean));
-      if (place.atLineEnd) {
-        const end = { line, ch: editor.getLine(line).length };
-        editor.replaceRange(place.insert, end, end);
-      } else {
-        editor.replaceRange(place.insert, { line, ch: 0 }, { line, ch: editor.getLine(line).length });
-      }
-      // The cursor goes on the line after the link: while it is on the line of the link, the text of the link is shown instead of the picture.
-      const linkLine = embedLineIndex(place.atLineEnd, line);
-      if (linkLine + 1 >= editor.lineCount()) editor.replaceRange(`\n`, { line: linkLine, ch: editor.getLine(linkLine).length });
-      editor.setCursor({ line: linkLine + 1, ch: 0 });
+      this.writeEmbed(note, file, notePath, clean);
       const leaf = this.app.workspace.createLeafBySplit(note.leaf, `vertical`);
       await leaf.openFile(file);
       // No window of page settings here: the page is meant to be a drawing inside the note, and its format is changed later from the page itself.

@@ -2248,25 +2248,6 @@ body.sketchnote-zen .workspace-tab-header-container {
   filter: invert(1) hue-rotate(180deg);
 }
 
-/* The help window. */
-.sketchnote-help-table {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 4px 12px;
-}
-
-.sketchnote-help-key {
-  font-weight: 600;
-}
-
-.sketchnote-help-tool {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-weight: 600;
-}
-
 /* Buttons of the panel that show letters instead of a pictogram (the case of a text, the automatic colour). */
 .sketchdraw-chip.sketchdraw-letters { width: auto; min-width: 32px; padding: 0 8px; font-weight: 600; }
 
@@ -2408,4 +2389,40 @@ body.sketchnote-zen .workspace-tab-header-container {
 .sketchnote-frames-panel .sketchnote-frames-counter button { height: 13px; width: 18px; padding: 0; font-size: 8px; line-height: 1; border-radius: 3px; }
 .sketchnote-frames-panel button.sketchnote-frames-fold { justify-content: flex-start; background: transparent; box-shadow: none; }
 .sketchnote-frames-detail { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 6px 8px; margin-left: 8px; border-left: 2px solid var(--interactive-accent); }
+.sketchnote-setting-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.sketchnote-help { background: #ffffff; color: #1f2933; border-radius: 10px; overflow: hidden; padding-bottom: 32px; line-height: 1.6; user-select: text; box-shadow: 0 0 0 1px #d9dee5; }
+.sketchnote-help > div:not(.sketchnote-help-cover) { padding: 0 28px; }
+.sketchnote-help-cover { background: linear-gradient(135deg, #1f3a5f, #2b6cb0 60%, #6b46c1); color: #ffffff; padding: 40px 28px; }
+.sketchnote-help-brand { font-size: 34px; font-weight: 700; line-height: 1.2; }
+.sketchnote-help-subtitle { font-size: 19px; margin-top: 4px; }
+.sketchnote-help-motto { font-size: 13px; opacity: 0.85; margin-top: 18px; }
+.sketchnote-help-contents { display: flex; flex-direction: column; align-items: stretch; margin-top: 28px; }
+.sketchnote-setting-body .setting-item { flex-wrap: nowrap; padding: 6px 12px; gap: 8px; min-height: 0; }
+.sketchnote-setting-body .setting-item-info { flex: 0 0 auto; margin: 0; max-width: 45%; }
+.sketchnote-setting-body .setting-item-name { display: flex; align-items: center; gap: 6px; }
+.sketchnote-setting-body .setting-item-control { flex: 1 1 auto; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.sketchnote-setting-body .setting-item-control input[type=text] { flex: 1 1 140px; min-width: 0; max-width: 380px; }
+.sketchnote-setting-help { display: inline-flex; cursor: help; color: var(--text-muted); }
+.sketchnote-setting-help .svg-icon { width: 15px; height: 15px; }
+.sketchnote-setting-bubble { position: fixed; z-index: 10000; width: 280px; max-width: 90vw; padding: 8px 10px; border-radius: 8px; background: var(--background-primary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); font-size: 12px; font-weight: 400; line-height: 1.45; white-space: normal; text-align: left; pointer-events: none; }
+.sketchnote-help-contents-title { font-size: 20px; font-weight: 700; color: #1f3a5f; border-bottom: 3px solid #2b6cb0; padding-bottom: 6px; margin-bottom: 6px; }
+.sketchnote-help .sketchnote-help-contents button { justify-content: flex-start; background: transparent; box-shadow: none; border: none; border-bottom: 1px dotted #c5ccd6; border-radius: 0; height: auto; min-height: 0; padding: 3px 0; margin: 0; white-space: pre-wrap; text-align: left; cursor: pointer; color: #1f2933; font-weight: 400; }
+.sketchnote-help .sketchnote-help-contents button:hover { background: #f1f5f9; }
+.sketchnote-help .sketchnote-help-contents button.sketchnote-help-toc-chapter { color: var(--chapter); font-weight: 700; font-size: 1.05em; margin-top: 16px; border-bottom: 1px solid var(--chapter); }
+.sketchnote-help .sketchnote-help-contents button.sketchnote-help-toc-line { padding-left: 16px; }
+.sketchnote-help-chapter { margin-top: 44px; }
+.sketchnote-help h2 { background: var(--chapter); color: #ffffff; padding: 14px 16px; border-radius: 8px; font-size: 21px; line-height: 1.3; margin: 0 0 8px; }
+.sketchnote-help h3 { display: flex; align-items: center; gap: 8px; color: var(--chapter); font-size: 16px; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--chapter); }
+.sketchnote-help-number { font-variant-numeric: tabular-nums; }
+.sketchnote-help-icon { display: inline-flex; }
+.sketchnote-help p { margin: 8px 0; color: #1f2933; }
+.sketchnote-help-steps { margin: 8px 0; padding-left: 22px; }
+.sketchnote-help-steps li { margin: 5px 0; color: #1f2933; }
+.sketchnote-help-table { display: grid; grid-template-columns: minmax(90px, 35%) 1fr; gap: 6px 12px; }
+.sketchnote-help-key { font-weight: 600; }
+.sketchnote-help-tip { background: #eef4fb; border-left: 4px solid var(--chapter); border-radius: 6px; padding: 10px 12px; margin: 12px 0; color: #1f2933; }
+.sketchnote-help-figure { margin: 18px 0; text-align: center; }
+.sketchnote-help-figure img { max-width: 100%; height: auto; border: 1px solid #d9dee5; border-radius: 8px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12); }
+.sketchnote-help-caption { font-size: 12px; font-style: italic; color: #52606d; margin-top: 6px; }
+.sketchnote-help-modal { width: min(860px, 94vw); }
 .sketchnote-frames-warning { grid-column: 1 / -1; color: #c0392b; font-size: 0.85em; }

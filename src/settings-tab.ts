@@ -1,5 +1,5 @@
 // The settings page of the plugin: the folder that holds the drawing notes. The field suggests the folders of the vault, and a folder that does not exist is created.
-import { AbstractInputSuggest, App, Notice, PluginSettingTab, Setting, TFolder } from "obsidian";
+import { AbstractInputSuggest, App, Notice, PluginSettingTab, setIcon, Setting, TFolder } from "obsidian";
 import type SketchnotePlugin from "./main";
 import { t } from "./i18n";
 import { AddFontModal } from "./add-font-modal";
@@ -15,6 +15,9 @@ import { DEFAULT_TOOL_DEFAULTS, ToolDefaults } from "./tool-memory";
 import { TEXT_SIZES } from "./style";
 import { currentLang } from "./i18n";
 import { effectiveToolKeys } from "./tool-keys";
+import { renderHelp } from "./help-view";
+
+type Tab = `general` | `marks` | `tools` | `bar` | `help`;
 
 // Suggests the folders of the vault under a text field.
 class FolderSuggest extends AbstractInputSuggest<TFolder> {
@@ -50,6 +53,8 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
 
 export class SketchnoteSettingTab extends PluginSettingTab {
   private readonly plugin: SketchnotePlugin;
+  private tab: Tab = `general`;
+  private explanation: HTMLElement | null = null;
 
   // Creates the settings page for the plugin.
   constructor(app: App, plugin: SketchnotePlugin) {
@@ -101,32 +106,38 @@ export class SketchnoteSettingTab extends PluginSettingTab {
     if (await this.plugin.drawings.ensureFolder(folder)) new Notice(t(`Dossier créé : {0}`, folder));
   }
 
-  // The logo, the author and the date written on what is exported or printed.
+  // The logo, the author and the date written on what is exported or printed: one line for each theme.
   private addMarks(containerEl: HTMLElement): void {
     const now = () => this.plugin.settingsData;
     const save = (patch: Partial<SketchnoteSettings>): void => void this.plugin.changeSettings(patch);
-    new Setting(containerEl).setName(t(`Logo, auteur et date`)).setDesc(t(`Ajoutés à l'export et à l'impression seulement. La date se règle dans les réglages de chaque page.`)).setHeading();
-    const logo = new Setting(containerEl).setName(t(`Logo`)).setDesc(now().logoPath === `` ? t(`Aucun logo.`) : now().logoPath);
-    logo.addButton((b) => b.setIcon(`image-plus`).setTooltip(t(`Choisir un logo (PNG ou JPG)`)).onClick(() => {
-      const input = createEl(`input`, { type: `file`, attr: { accept: `.png,.jpg,.jpeg` } });
-      input.addEventListener(`change`, () => void this.keepLogo(input.files?.[0]));
+    const corners: [Corner, string][] = [[`top-left`, t(`En haut à gauche`)], [`top-right`, t(`En haut à droite`)], [`bottom-left`, t(`En bas à gauche`)], [`bottom-right`, t(`En bas à droite`)]];
+    const corner = (row: Setting, name: string, key: `logoCorner` | `signatureCorner`): void => {
+      row.addDropdown((d) => {
+        for (const [id, label] of corners) d.addOption(id, label);
+        d.setValue(now()[key]).onChange((v) => save({ [key]: readCorner(v, now()[key]) }));
+        d.selectEl.setAttribute(`aria-label`, name);
+      });
+    };
+    const logo = new Setting(containerEl).setName(t(`Logo`)).setDesc(t(`Ajouté à l'export et à l'impression seulement.`));
+    // The field is made inside the settings, so that it belongs to their window: a field made elsewhere opens nothing.
+    const input = containerEl.createEl(`input`, { type: `file`, attr: { accept: `.png,.jpg,.jpeg`, hidden: `true` } });
+    input.addEventListener(`change`, () => void this.keepLogo(input.files?.[0]));
+    logo.addButton((b) => b.setIcon(`image-plus`).setTooltip(now().logoPath === `` ? t(`Choisir un logo (PNG ou JPG)`) : now().logoPath).onClick(() => {
+      input.value = ``;
       input.click();
     }));
     if (now().logoPath !== ``) logo.addExtraButton((b) => b.setIcon(`trash-2`).setTooltip(t(`Retirer le logo`)).onClick(() => void this.plugin.changeSettings({ logoPath: `` }).then(() => this.display())));
-    const corners: [Corner, string][] = [[`top-left`, t(`En haut à gauche`)], [`top-right`, t(`En haut à droite`)], [`bottom-left`, t(`En bas à gauche`)], [`bottom-right`, t(`En bas à droite`)]];
-    const corner = (name: string, key: `logoCorner` | `signatureCorner`): void => {
-      new Setting(containerEl).setName(name).addDropdown((d) => {
-        for (const [id, label] of corners) d.addOption(id, label);
-        d.setValue(now()[key]).onChange((v) => save({ [key]: readCorner(v, now()[key]) }));
-      });
-    };
-    corner(t(`Coin du logo`), `logoCorner`);
-    new Setting(containerEl).setName(t(`Largeur du logo`)).addSlider((s) => s.setLimits(MIN_LOGO, MAX_LOGO, 10).setValue(now().logoSize).setDynamicTooltip().onChange((v) => save({ logoSize: v })));
-    new Setting(containerEl).setName(t(`Marge au bord`)).addSlider((s) => s.setLimits(0, MAX_MARK_MARGIN, 2).setValue(now().markMargin).setDynamicTooltip().onChange((v) => save({ markMargin: v })));
-    new Setting(containerEl).setName(t(`Nom de l'auteur`)).addText((x) => {
-      x.setValue(now().authorName).onChange((v) => save({ authorName: v.slice(0, MAX_AUTHOR) }));
+    corner(logo, t(`Coin du logo`), `logoCorner`);
+    logo.addSlider((s) => {
+      s.setLimits(MIN_LOGO, MAX_LOGO, 10).setValue(now().logoSize).setDynamicTooltip().onChange((v) => save({ logoSize: v }));
+      s.sliderEl.setAttribute(`aria-label`, t(`Largeur du logo`));
     });
-    corner(t(`Coin du nom et de la date`), `signatureCorner`);
+    const author = new Setting(containerEl).setName(t(`Nom et date`)).setDesc(t(`Le nom de l'auteur et le coin où il est écrit avec la date. La date se règle dans les réglages de chaque page.`));
+    author.addText((x) => {
+      x.setPlaceholder(t(`Nom de l'auteur`)).setValue(now().authorName).onChange((v) => save({ authorName: v.slice(0, MAX_AUTHOR) }));
+    });
+    corner(author, t(`Coin du nom et de la date`), `signatureCorner`);
+    new Setting(containerEl).setName(t(`Marge au bord`)).setDesc(t(`La distance entre le bord de la page et le logo ou le texte.`)).addSlider((s) => s.setLimits(0, MAX_MARK_MARGIN, 2).setValue(now().markMargin).setDynamicTooltip().onChange((v) => save({ markMargin: v })));
   }
 
   // Keeps a picture of the computer as the logo: it is copied into the folder of the pictures.
@@ -150,46 +161,47 @@ export class SketchnoteSettingTab extends PluginSettingTab {
     this.display();
   }
 
-  // Draws the settings page.
-  // The settings that a new object starts from, for every tool: what is chosen while drawing is kept only until the application is closed, then these come back.
+  // The settings that a new object starts from, one line for each theme: what is chosen while drawing is kept only until the application is closed, then these come back.
   private addToolDefaults(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName(t(`Réglages de départ des outils`)).setDesc(t(`Ce que prend un nouvel objet. Les réglages choisis en dessinant restent jusqu'à la fermeture d'Obsidian, puis ceux-ci reviennent.`));
     const save = (patch: Partial<ToolDefaults>): void => void this.plugin.changeSettings({ toolDefaults: { ...this.plugin.settingsData.toolDefaults, ...patch } });
     const now = (): ToolDefaults => this.plugin.settingsData.toolDefaults;
     // A colour with a button that goes back to no choice (the ink of the page for the line, no fill).
-    const colour = (name: string, desc: string, key: `stroke` | `fill`, reset: string): void => {
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addColorPicker((picker) => picker.setValue(now()[key] === `` ? `#000000` : now()[key]).onChange((value) => save({ [key]: value })))
-        .addExtraButton((button) =>
-          button.setIcon(`rotate-ccw`).setTooltip(reset).onClick(() => {
-            save({ [key]: `` });
-            this.display();
-          }),
-        );
+    const colour = (row: Setting, name: string, key: `stroke` | `fill`, reset: string): void => {
+      row.addColorPicker((picker) => picker.setValue(now()[key] === `` ? `#000000` : now()[key]).onChange((value) => save({ [key]: value })));
+      row.controlEl.lastElementChild?.setAttribute(`aria-label`, name);
+      row.addExtraButton((button) =>
+        button.setIcon(`rotate-ccw`).setTooltip(reset).onClick(() => {
+          save({ [key]: `` });
+          this.display();
+        }),
+      );
     };
-    colour(t(`Couleur du trait`), now().stroke === `` ? t(`Encre de la page (aucune couleur choisie).`) : t(`Couleur choisie.`), `stroke`, t(`Revenir à l'encre de la page`));
-    colour(t(`Couleur du remplissage`), now().fill === `` ? t(`Aucun remplissage.`) : t(`Couleur choisie.`), `fill`, t(`Revenir à aucun remplissage`));
-    const list = <T extends string | number>(name: string, values: { value: T; label: string }[], current: T, write: (v: T) => void): void => {
-      new Setting(containerEl).setName(name).addDropdown((d) => {
+    const list = <T extends string | number>(row: Setting, name: string, values: { value: T; label: string }[], current: T, write: (v: T) => void): void => {
+      row.addDropdown((d) => {
         for (const o of values) d.addOption(String(o.value), o.label);
         d.setValue(String(current)).onChange((text) => {
           const found = values.find((o) => String(o.value) === text);
           if (found) write(found.value);
         });
+        d.selectEl.setAttribute(`aria-label`, name);
       });
     };
-    list(t(`Épaisseur du trait`), [1, 2, 3, 5, 9, 16, 24].map((v) => ({ value: v, label: `${v} px` })), now().strokeWidth, (v) => save({ strokeWidth: v }));
-    list(t(`Style du trait`), [{ value: `solid`, label: t(`Trait continu`) }, { value: `dashed`, label: t(`Tirets`) }, { value: `dotted`, label: t(`Pointillés`) }] as { value: ToolDefaults[`lineStyle`]; label: string }[], now().lineStyle, (v) => save({ lineStyle: v }));
-    const levels = [0, 3, 5, 10, 15, 20, 30, 40, 50].map((v) => ({ value: v / 10, label: String(v) }));
-    list(t(`Imperfection du trait`), levels, now().roughness, (v) => save({ roughness: v }));
-    list(t(`Imperfection du remplissage`), levels, now().fillRoughness, (v) => save({ fillRoughness: v }));
-    list(t(`Pinceau`), BRUSH_KINDS.filter((v) => v !== `highlighter`).map((v) => ({ value: v, label: brushName(v) })), now().brush, (v) => save({ brush: v }));
-    list(t(`Police des textes`), [{ value: ``, label: t(`Police habituelle`) }, ...this.plugin.fonts.entries().map((f) => ({ value: f.id, label: f.name }))], now().font, (v) => save({ font: v }));
-    list(t(`Taille des textes`), [{ value: 0, label: t(`Taille habituelle`) }, { value: TEXT_SIZES.small, label: t(`Texte petit`) }, { value: TEXT_SIZES.medium, label: t(`Texte moyen`) }, { value: TEXT_SIZES.large, label: t(`Texte grand`) }, { value: TEXT_SIZES.huge, label: t(`Texte très grand`) }], now().fontSize, (v) => save({ fontSize: v }));
-    new Setting(containerEl).addButton((b) =>
-      b.setButtonText(t(`Revenir aux réglages de départ d'origine`)).onClick(() => {
+    const levels = [0, 3, 5, 10, 15, 20, 30, 40, 50].map((v) => ({ value: v / 10, label: t(`Imperfection {0}`, v) }));
+    const line = new Setting(containerEl).setName(t(`Trait`)).setDesc(t(`Couleur (sans choix : l'encre de la page), épaisseur, style et imperfection du trait d'un nouvel objet.`));
+    colour(line, t(`Couleur du trait`), `stroke`, t(`Revenir à l'encre de la page`));
+    list(line, t(`Épaisseur du trait`), [1, 2, 3, 5, 9, 16, 24].map((v) => ({ value: v, label: `${v} px` })), now().strokeWidth, (v) => save({ strokeWidth: v }));
+    list(line, t(`Style du trait`), [{ value: `solid`, label: t(`Trait continu`) }, { value: `dashed`, label: t(`Tirets`) }, { value: `dotted`, label: t(`Pointillés`) }] as { value: ToolDefaults[`lineStyle`]; label: string }[], now().lineStyle, (v) => save({ lineStyle: v }));
+    list(line, t(`Imperfection du trait`), levels, now().roughness, (v) => save({ roughness: v }));
+    const fill = new Setting(containerEl).setName(t(`Remplissage`)).setDesc(t(`Couleur (sans choix : aucun remplissage) et imperfection du remplissage d'un nouvel objet.`));
+    colour(fill, t(`Couleur du remplissage`), `fill`, t(`Revenir à aucun remplissage`));
+    list(fill, t(`Imperfection du remplissage`), levels, now().fillRoughness, (v) => save({ fillRoughness: v }));
+    const brush = new Setting(containerEl).setName(t(`Pinceau`)).setDesc(t(`Le pinceau du stylo.`));
+    list(brush, t(`Pinceau`), BRUSH_KINDS.filter((v) => v !== `highlighter`).map((v) => ({ value: v, label: brushName(v) })), now().brush, (v) => save({ brush: v }));
+    const words = new Setting(containerEl).setName(t(`Textes`)).setDesc(t(`Police et taille des nouveaux textes.`));
+    list(words, t(`Police des textes`), [{ value: ``, label: t(`Police habituelle`) }, ...this.plugin.fonts.entries().map((f) => ({ value: f.id, label: f.name }))], now().font, (v) => save({ font: v }));
+    list(words, t(`Taille des textes`), [{ value: 0, label: t(`Taille habituelle`) }, { value: TEXT_SIZES.small, label: t(`Texte petit`) }, { value: TEXT_SIZES.medium, label: t(`Texte moyen`) }, { value: TEXT_SIZES.large, label: t(`Texte grand`) }, { value: TEXT_SIZES.huge, label: t(`Texte très grand`) }], now().fontSize, (v) => save({ fontSize: v }));
+    new Setting(containerEl).setName(t(`Réglages d'origine`)).setDesc(t(`Remet les outils comme à l'installation. Les réglages choisis en dessinant restent jusqu'à la fermeture d'Obsidian, puis ceux de cet onglet reviennent.`)).addExtraButton((b) =>
+      b.setIcon(`rotate-ccw`).setTooltip(t(`Revenir aux réglages de départ d'origine`)).onClick(() => {
         save({ ...DEFAULT_TOOL_DEFAULTS });
         this.display();
       }),
@@ -197,12 +209,74 @@ export class SketchnoteSettingTab extends PluginSettingTab {
   }
 
   display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+    this.closeExplanation();
+    this.containerEl.empty();
+    const tabs = this.containerEl.createDiv({ cls: `sketchnote-setting-tabs` });
+    const names: [Tab, string][] = [[`general`, t(`Général`)], [`marks`, t(`Logo et auteur`)], [`tools`, t(`Outils`)], [`bar`, t(`Barre d'outils`)], [`help`, t(`Aide`)]];
+    for (const [id, name] of names) {
+      const tab = tabs.createEl(`button`, { text: name, cls: id === this.tab ? `mod-cta` : `` });
+      tab.addEventListener(`click`, () => {
+        this.tab = id;
+        this.display();
+      });
+    }
+    const body = this.containerEl.createDiv();
+    if (this.tab === `general`) this.addGeneral(body);
+    else if (this.tab === `marks`) this.addMarks(body);
+    else if (this.tab === `tools`) this.addToolDefaults(body);
+    else if (this.tab === `bar`) this.addBar(body);
+    else renderHelp(body);
+    this.foldExplanations(body);
+  }
+
+  // The explanations appear in a small window when the pointer is over the question mark that follows the name.
+  private foldExplanations(body: HTMLElement): void {
+    body.addClass(`sketchnote-setting-body`);
+    for (const item of Array.from(body.querySelectorAll<HTMLElement>(`.setting-item`))) {
+      const text = item.querySelector<HTMLElement>(`.setting-item-description`);
+      const name = item.querySelector<HTMLElement>(`.setting-item-name`);
+      if (!text || !name || !text.textContent) continue;
+      const ask = name.createSpan({ cls: `sketchnote-setting-help`, attr: { tabindex: `0` } });
+      setIcon(ask, `help-circle`);
+      this.explain(ask, text.textContent);
+      text.remove();
+    }
+  }
+
+  // The small window of an explanation is put above everything, on the window of the settings: inside a line it would be cut.
+  private explain(ask: HTMLElement, text: string): void {
+    const show = (): void => {
+      this.closeExplanation();
+      const doc = ask.ownerDocument;
+      const bubble = doc.body.createDiv({ cls: `sketchnote-setting-bubble`, text });
+      const at = ask.getBoundingClientRect();
+      const width = doc.documentElement.clientWidth;
+      const height = doc.documentElement.clientHeight;
+      bubble.style.left = `${Math.max(8, Math.min(at.left - 20, width - bubble.offsetWidth - 8))}px`;
+      bubble.style.top = `${at.bottom + 6 + bubble.offsetHeight > height ? Math.max(8, at.top - bubble.offsetHeight - 6) : at.bottom + 6}px`;
+      this.explanation = bubble;
+    };
+    ask.addEventListener(`mouseenter`, show);
+    ask.addEventListener(`focus`, show);
+    ask.addEventListener(`mouseleave`, () => this.closeExplanation());
+    ask.addEventListener(`blur`, () => this.closeExplanation());
+  }
+
+  private closeExplanation(): void {
+    this.explanation?.remove();
+    this.explanation = null;
+  }
+
+  hide(): void {
+    this.closeExplanation();
+    this.containerEl.empty();
+  }
+
+  // The folders, the display in the notes and the zen mode.
+  private addGeneral(containerEl: HTMLElement): void {
     const fontsSetting = new Setting(containerEl)
       .setName(t(`Dossier des polices`))
-      .setDesc(t(`Dossier du coffre où sont rangées les polices ajoutées (fichiers .ttf et .otf). Une police déposée dans ce dossier apparaît dans la liste de l'outil Texte. Le bouton Nouvelle police ouvre la fenêtre qui explique où trouver des polices libres et les importe.`));
-    fontsSetting.settingEl.addClass(`sketchnote-setting-stack`);
+      .setDesc(t(`Dossier du coffre où sont rangées les polices ajoutées (fichiers .ttf et .otf). Une police déposée dans ce dossier apparaît dans la liste de l'outil Texte. Le bouton + ouvre la fenêtre qui explique où trouver des polices libres et les importe.`));
     fontsSetting
       .addText((text) => {
         text.setPlaceholder(DEFAULT_SETTINGS.fontsFolder).setValue(this.plugin.settingsData.fontsFolder);
@@ -218,7 +292,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       })
       .addButton((button) =>
         button
-          .setButtonText(t(`Nouvelle police`))
+          .setIcon(`plus`)
           .setTooltip(t(`Ajouter une police`))
           .onClick(() => {
             const folder = (): string => this.plugin.settingsData.fontsFolder;
@@ -243,7 +317,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
           void this.plugin.saveData(this.plugin.settingsData).then(() => this.plugin.stamps.start());
         });
       })
-      .addButton((button) => button.setButtonText(t(`Remettre les motifs d'origine`)).onClick(() => void this.plugin.stamps.restore().then(() => new Notice(t(`Les motifs d'origine sont dans le dossier.`)))));
+      .addButton((button) => button.setIcon(`rotate-ccw`).setTooltip(t(`Remettre les motifs d'origine`)).onClick(() => void this.plugin.stamps.restore().then(() => new Notice(t(`Les motifs d'origine sont dans le dossier.`)))));
 
     new Setting(containerEl)
       .setName(t(`Dossier des pictos`))
@@ -263,8 +337,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
 
     const imagesSetting = new Setting(containerEl)
       .setName(t(`Dossier des images`))
-      .setDesc(t(`Dossier du coffre où sont rangées les images ajoutées à un dessin : celles que vous importez, que vous glissez sur un dessin ou que vous collez. Le dessin ne garde que le chemin de l'image : si vous la déplacez ou la supprimez, le dessin la signale introuvable. Le bouton Nouvelle image ouvre la fenêtre qui explique où trouver des images libres et les importe. Le dossier est créé s'il n'existe pas.`));
-    imagesSetting.settingEl.addClass(`sketchnote-setting-stack`);
+      .setDesc(t(`Dossier du coffre où sont rangées les images ajoutées à un dessin : celles que vous importez, que vous glissez sur un dessin ou que vous collez. Le dessin ne garde que le chemin de l'image : si vous la déplacez ou la supprimez, le dessin la signale introuvable. Le bouton + ouvre la fenêtre qui explique où trouver des images libres et les importe. Le dossier est créé s'il n'existe pas.`));
     imagesSetting
       .addText((text) => {
         text.setPlaceholder(DEFAULT_SETTINGS.imagesFolder).setValue(this.plugin.settingsData.imagesFolder);
@@ -280,7 +353,7 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       })
       .addButton((button) =>
         button
-          .setButtonText(t(`Nouvelle image`))
+          .setIcon(`plus`)
           .setTooltip(t(`Ajouter une image`))
           .onClick(() => {
             const folder = (): string => this.plugin.settingsData.imagesFolder;
@@ -348,16 +421,15 @@ export class SketchnoteSettingTab extends PluginSettingTab {
       .setDesc(t(`Ouvre la fenêtre des réglages de la page (format, orientation, fond, structure) dès qu'un nouveau sketchnote est créé.`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.pageSettingsOnCreate).onChange((value) => void this.plugin.changeSettings({ pageSettingsOnCreate: value })));
 
-    this.addMarks(containerEl);
-
-    new Setting(containerEl).setName(t(`Mode zen`)).setHeading();
     new Setting(containerEl)
       .setName(t(`Plein écran en mode zen`))
       .setDesc(t(`La fenêtre passe aussi en plein écran. Le mode zen se lance avec le bouton Mode zen de la page ou avec la commande du même nom de la palette de commandes (donnez-lui un raccourci dans les réglages d'Obsidian).`))
       .addToggle((toggle) => toggle.setValue(this.plugin.settingsData.zenFullscreen).onChange((value) => void this.plugin.changeSettings({ zenFullscreen: value })));
 
-    new Setting(containerEl).setName(t(`Dessinateur`)).setHeading();
-    this.addToolDefaults(containerEl);
+  }
+
+  // The buttons on the right of the drawing.
+  private addBar(containerEl: HTMLElement): void {
     new Setting(containerEl).setName(t(`Boutons à droite du dessin`)).setDesc(t(`Cochez les boutons à afficher, glissez la poignée d'une ligne pour changer l'ordre, ajoutez des séparations entre les groupes et tapez une lettre dans le champ d'un outil pour changer sa touche au clavier (le raccourci des autres fonctions se choisit dans les réglages d'Obsidian, Raccourcis clavier, en cherchant Dessinateur). Le même réglage est dans la fenêtre du premier bouton de la colonne.`));
     renderDrawButtonList(containerEl, {
       app: this.app,

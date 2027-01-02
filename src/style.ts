@@ -60,6 +60,9 @@ export interface ToolStyle {
   italic: boolean;
   casing: TextCasing | `none`;
   textColor: string;
+  // The colour behind a text (an empty string: none) and how opaque it is.
+  textBack: string;
+  textBackOpacity: number;
   // The rotation of the text inside its shape, in degrees.
   textAngle: number;
   align: TextAlign;
@@ -135,7 +138,7 @@ export function brushDefaultsPatch(brush: BrushKind): StylePatch {
 
 // Returns the style of a new drawing: a thin hand drawn line in the ink colour of the page, with no fill.
 export function defaultStyle(ink: string): ToolStyle {
-  return { bold: false, italic: false, casing: `none`, textColor: ``, textAngle: 0, stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: NEW_FILL_ANGLE, ringAngle: 0, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
+  return { bold: false, italic: false, casing: `none`, textColor: ``, textBack: ``, textBackOpacity: 1, textAngle: 0, stroke: isSafeColor(ink) ? ink : `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: NEW_FILL_ANGLE, ringAngle: 0, regularity: 0, brush: `round`, ...brushStyle(`round`, {}), rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: DEFAULT_FONT, fontSize: TEXT_SIZES.medium, align: `left`, ...PLAIN_EFFECTS };
 }
 
 // Returns a style patch with every value checked: unknown or invalid values are dropped.
@@ -176,6 +179,8 @@ export function cleanPatch(patch: StylePatch): StylePatch {
   if (typeof patch.italic === `boolean`) out.italic = patch.italic;
   if (patch.casing === `none` || TEXT_CASINGS.includes(patch.casing as TextCasing)) out.casing = patch.casing;
   if (patch.textColor === `` || isSafeColor(patch.textColor)) out.textColor = patch.textColor;
+  if (patch.textBack === `` || isSafeColor(patch.textBack)) out.textBack = patch.textBack;
+  if (typeof patch.textBackOpacity === `number` && Number.isFinite(patch.textBackOpacity)) out.textBackOpacity = Math.min(1, Math.max(0.1, Math.round(patch.textBackOpacity * 100) / 100));
   if (typeof patch.textAngle === `number` && Number.isFinite(patch.textAngle)) out.textAngle = Math.max(-180, Math.min(180, Math.round(patch.textAngle)));
   if (typeof patch.opacity === `number` && Number.isFinite(patch.opacity)) out.opacity = cleanOpacity(patch.opacity);
   if (typeof patch.transparency === `number` && Number.isFinite(patch.transparency)) out.transparency = Math.min(1, Math.max(0, Math.round(patch.transparency * 100) / 100));
@@ -229,6 +234,7 @@ function applyStyleBase(el: SketchElement, patch: StylePatch): SketchElement {
     void _l;
     next = (p.lineStyle === `solid` ? rest : { ...rest, lineStyle: p.lineStyle });
   }
+  if (next.type === `line` || next.type === `arrow`) next = withBack(next, p);
   if ((isShape(next) || next.type === `line` || next.type === `arrow`) && next.label && (p.font !== undefined || p.fontSize !== undefined || p.align !== undefined || p.bold !== undefined || p.italic !== undefined || p.casing !== undefined || p.textColor !== undefined || (isShape(next) && hasLooks(p)))) {
     // The font, the size and the alignment of the panel apply to the text written inside a shape.
     const { align: _a, ...label } = next.label;
@@ -461,7 +467,17 @@ function applyTextStyle(el: Extract<SketchElement, { type: `text` }>, p: StylePa
     void _a;
     next = (p.align === `left` ? rest : { ...rest, align: p.align });
   }
-  return withLooks(next, p) as SketchElement;
+  return withBack(withLooks(next, p) as SketchElement, p);
+}
+
+// The ground behind a text of the page or of a line.
+export function withBack<T extends SketchElement>(el: T, p: StylePatch): T {
+  if (p.textBack === undefined && p.textBackOpacity === undefined) return el;
+  const { back, backOpacity, ...rest } = el;
+  const colour = p.textBack ?? back ?? ``;
+  const opacity = p.textBackOpacity ?? backOpacity ?? 1;
+  if (colour === ``) return rest as T;
+  return { ...rest, back: colour, ...(opacity < 1 ? { backOpacity: opacity } : {}) } as T;
 }
 
 // Applies a style patch to the selected elements of a list. The other elements are returned as they are.
@@ -471,7 +487,7 @@ export function applyStyleToIds(elements: SketchElement[], ids: Set<string>, pat
 
 // Returns the style an element currently has, or null for a drawing frame. A line has no fill.
 export function styleOf(el: SketchElement): ToolStyle | null {
-  if (el.type === `text`) return { ...defaultStyle(el.stroke), bold: el.bold === true, italic: el.italic === true, casing: el.casing ?? `none`, transparency: 1 - (el.opacity ?? 1), font: el.font, fontSize: el.size, align: el.align ?? `left`, warp: el.warp ?? `none`, warpAmount: el.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: el.vertical === true, relief: el.relief ?? 0, reliefLight: el.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: el.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: el.reliefTone ?? 0, ...effectsOfElement(el) };
+  if (el.type === `text`) return { ...defaultStyle(el.stroke), textBack: el.back ?? ``, textBackOpacity: el.backOpacity ?? 1, bold: el.bold === true, italic: el.italic === true, casing: el.casing ?? `none`, transparency: 1 - (el.opacity ?? 1), font: el.font, fontSize: el.size, align: el.align ?? `left`, warp: el.warp ?? `none`, warpAmount: el.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: el.vertical === true, relief: el.relief ?? 0, reliefLight: el.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: el.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: el.reliefTone ?? 0, ...effectsOfElement(el) };
   if (!isStroked(el)) return null;
   const fill = canFill(el) && el.fill !== undefined ? el.fill : null;
   const fillStyle: FillStyle = canFill(el) && el.fillStyle ? el.fillStyle : `solid`;
@@ -481,7 +497,7 @@ export function styleOf(el: SketchElement): ToolStyle | null {
   const startHead: Head = el.type === `arrow` ? headOf(el, `start`) : `none`;
   const endHead: Head = el.type === `arrow` ? headOf(el, `end`) : `none`;
   const written = labelOf(el);
-  return { bold: written?.bold === true, italic: written?.italic === true, casing: written?.casing ?? `none`, textColor: written?.color ?? ``, textAngle: written?.angle ?? 0, warp: written?.warp ?? `none`, warpAmount: written?.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: written?.vertical === true, relief: written?.relief ?? 0, reliefLight: written?.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: written?.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: written?.reliefTone ?? 0, transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, fillAngle: (canFill(el) ? el.fillAngle : undefined) ?? (el.type !== `icon` ? USUAL_FILL_ANGLE : el.solid ? NEW_FILL_ANGLE : 49), ringAngle: el.type === `icon` ? el.ringAngle ?? 0 : 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, brush: el.type === `freedraw` || linear ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` || el.type === `line` || el.type === `arrow` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: ``, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
+  return { textBack: linear ? el.back ?? `` : ``, textBackOpacity: linear ? el.backOpacity ?? 1 : 1, bold: written?.bold === true, italic: written?.italic === true, casing: written?.casing ?? `none`, textColor: written?.color ?? ``, textAngle: written?.angle ?? 0, warp: written?.warp ?? `none`, warpAmount: written?.warpAmount ?? DEFAULT_WARP_AMOUNT, vertical: written?.vertical === true, relief: written?.relief ?? 0, reliefLight: written?.reliefLight ?? DEFAULT_RELIEF_LIGHT, reliefReach: written?.reliefReach ?? DEFAULT_RELIEF_REACH, reliefTone: written?.reliefTone ?? 0, transparency: isShape(el) ? 1 - fillOpacity : 1 - (el.opacity ?? 1), stroke: el.stroke, fill, fillStyle, fillOpacity, strokeWidth: el.strokeWidth, roughness: el.roughness ?? 0, fillRoughness: canFill(el) ? el.fillRoughness ?? (el.type === `icon` && el.solid ? 0 : el.roughness ?? 0) : el.roughness ?? 0, fillSpacing: canFill(el) ? el.fillSpacing ?? 1 : 1, fillAngle: (canFill(el) ? el.fillAngle : undefined) ?? (el.type !== `icon` ? USUAL_FILL_ANGLE : el.solid ? NEW_FILL_ANGLE : 49), ringAngle: el.type === `icon` ? el.ringAngle ?? 0 : 0, regularity: el.type === `freedraw` ? el.regularity ?? 0 : 0, brush: el.type === `freedraw` || linear ? el.brush ?? `round` : `round`, ...(el.type === `freedraw` || el.type === `line` || el.type === `arrow` ? brushStyle(el.brush ?? `round`, paramsFromFields(el)) : brushStyle(`round`, {})), rounded, startHead, endHead, headLook: el.type === `arrow` ? el.headLook ?? `bordered` : `bordered`, taper: el.type === `line` || el.type === `arrow` ? el.taper ?? 0 : 0, font: labelOf(el) ? labelOf(el)?.font ?? DEFAULT_FONT : DEFAULT_FONT, fontSize: labelOf(el)?.size ?? TEXT_SIZES.medium, align: labelOf(el) ? labelOf(el)?.align ?? `center` : `left`, ...effectsOfElement(el), lineStyle: el.type === `freedraw` ? `solid` : el.lineStyle ?? `solid`, border: el.type === `image` ? (el.frame === true ? el.border ?? `simple` : `none`) : isShape(el) ? el.border ?? `simple` : `simple`, radius: el.type === `rect` || el.type === `image` ? el.radius ?? 0 : 0, bubbleForm: el.type === `rect` && isBubbleForm(el.form) ? el.form : `oval`, festoonForm: el.type === `rect` && isFestoonForm(el.form) ? el.form : `ribbon`, eraseShape: `soft`, eraseSize: DEFAULT_ERASE_SIZE, eraseDensity: 1, stamp: ``, stampSize: DEFAULT_STAMP_SIZE, figure: DEFAULT_POSE, figureSize: DEFAULT_FIGURE_SIZE, figureFace: el.type === `icon` && el.figure ? el.figure.face : DEFAULT_FACE, figureBuild: el.type === `icon` && el.figure ? el.figure.build : DEFAULT_BUILD, figureLook: el.type === `icon` && el.figure ? el.figure.look : DEFAULT_LOOK };
 }
 
 // Returns the text written in a shape or in the middle of a line, or undefined.

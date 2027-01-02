@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SketchElement } from "../src/elements";
-import { applyStyle, applyStyleToIds, cleanPatch, defaultStyle, MAX_WIDTH, MIN_WIDTH, STROKE_WIDTHS, styleOf } from "../src/style";
+import { applyStyle, applyStyleToIds, cleanPatch, defaultStyle, MAX_WIDTH, MIN_WIDTH, STROKE_WIDTHS, styleOf, withBack } from "../src/style";
 import { addPenPoint, CREATION_TOOLS, elementFromDrag, linearElement, penElement, pointElement } from "../src/tools";
 
 const style = defaultStyle(`#000000`);
@@ -9,7 +9,7 @@ const none = { shift: false, alt: false };
 const rect: SketchElement = { id: `r`, type: `rect`, x: 0, y: 0, width: 10, height: 10, stroke: `#000000`, strokeWidth: 3 };
 
 test(`le style par defaut est un trait fin noir a main levee sans remplissage`, () => {
-  assert.deepEqual(style, { bold: false, italic: false, casing: `none`, textColor: ``, textAngle: 0, transparency: 0, stroke: `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: 45, ringAngle: 0, rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: `caveat`, fontSize: 32, align: `left`, opacity: 1, shadow: false, shadowDistance: 10, shadowBlur: 10, shadowOpacity: 0.4, shadowColor: `#000000`, reflection: false, reflectionDepth: 0.6, reflectionFade: 1, reflectionGap: 0, regularity: 0, brush: `round`, flow: 1, hardness: 1, spacing: 0.15, form: 1, brushAngle: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2, warp: `none`, warpAmount: 0.5, vertical: false, relief: 0, reliefLight: 135, reliefReach: 100, reliefTone: 0, taper: 0, lineStyle: `solid`, border: `simple`, radius: 0, bubbleForm: `oval`, festoonForm: `ribbon`, eraseShape: `soft`, eraseSize: 30, eraseDensity: 1, stamp: ``, stampSize: 20, figure: `stand`, figureSize: 120, figureFace: `happy`, figureBuild: `stick`, figureLook: `front` });
+  assert.deepEqual(style, { bold: false, italic: false, casing: `none`, textColor: ``, textBack: ``, textBackOpacity: 1, textAngle: 0, transparency: 0, stroke: `#000000`, fill: null, fillStyle: `solid`, fillOpacity: 1, strokeWidth: STROKE_WIDTHS.thin, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: 45, ringAngle: 0, rounded: false, startHead: `none`, endHead: `arrow`, headLook: `bordered`, font: `caveat`, fontSize: 32, align: `left`, opacity: 1, shadow: false, shadowDistance: 10, shadowBlur: 10, shadowOpacity: 0.4, shadowColor: `#000000`, reflection: false, reflectionDepth: 0.6, reflectionFade: 1, reflectionGap: 0, regularity: 0, brush: `round`, flow: 1, hardness: 1, spacing: 0.15, form: 1, brushAngle: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2, warp: `none`, warpAmount: 0.5, vertical: false, relief: 0, reliefLight: 135, reliefReach: 100, reliefTone: 0, taper: 0, lineStyle: `solid`, border: `simple`, radius: 0, bubbleForm: `oval`, festoonForm: `ribbon`, eraseShape: `soft`, eraseSize: 30, eraseDensity: 1, stamp: ``, stampSize: 20, figure: `stand`, figureSize: 120, figureFace: `happy`, figureBuild: `stick`, figureLook: `front` });
   assert.equal(defaultStyle(`#ffffff`).stroke, `#ffffff`);
   assert.equal(defaultStyle(`red`).stroke, `#000000`);
 });
@@ -49,7 +49,7 @@ test(`une ligne ne prend pas de remplissage et un cadre de dessin n'a pas de sty
 
 test(`le style d'un element est relu tel qu'il est`, () => {
   const s = styleOf({ ...rect, fill: `#abc`, fillStyle: `hachure`, roughness: 1 } as SketchElement);
-  assert.deepEqual(s, { bold: false, italic: false, casing: `none`, textColor: ``, textAngle: 0, transparency: 0, stroke: `#000000`, fill: `#abc`, fillStyle: `hachure`, fillOpacity: 1, strokeWidth: 3, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: 126, ringAngle: 0, rounded: false, startHead: `none`, endHead: `none`, headLook: `bordered`, font: `caveat`, fontSize: 32, align: `left`, opacity: 1, shadow: false, shadowDistance: 10, shadowBlur: 10, shadowOpacity: 0.4, shadowColor: `#000000`, reflection: false, reflectionDepth: 0.6, reflectionFade: 1, reflectionGap: 0, regularity: 0, brush: `round`, flow: 1, hardness: 1, spacing: 0.15, form: 1, brushAngle: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2, warp: `none`, warpAmount: 0.5, vertical: false, relief: 0, reliefLight: 135, reliefReach: 100, reliefTone: 0, taper: 0, lineStyle: `solid`, border: `simple`, radius: 0, bubbleForm: `oval`, festoonForm: `ribbon`, eraseShape: `soft`, eraseSize: 30, eraseDensity: 1, stamp: ``, stampSize: 20, figure: `stand`, figureSize: 120, figureFace: `happy`, figureBuild: `stick`, figureLook: `front` });
+  assert.deepEqual(s, { bold: false, italic: false, casing: `none`, textColor: ``, textBack: ``, textBackOpacity: 1, textAngle: 0, transparency: 0, stroke: `#000000`, fill: `#abc`, fillStyle: `hachure`, fillOpacity: 1, strokeWidth: 3, roughness: 1, fillRoughness: 1, fillSpacing: 1, fillAngle: 126, ringAngle: 0, rounded: false, startHead: `none`, endHead: `none`, headLook: `bordered`, font: `caveat`, fontSize: 32, align: `left`, opacity: 1, shadow: false, shadowDistance: 10, shadowBlur: 10, shadowOpacity: 0.4, shadowColor: `#000000`, reflection: false, reflectionDepth: 0.6, reflectionFade: 1, reflectionGap: 0, regularity: 0, brush: `round`, flow: 1, hardness: 1, spacing: 0.15, form: 1, brushAngle: 45, grain: 0, dynamics: 0, dot: 0.3, spread: 1.2, warp: `none`, warpAmount: 0.5, vertical: false, relief: 0, reliefLight: 135, reliefReach: 100, reliefTone: 0, taper: 0, lineStyle: `solid`, border: `simple`, radius: 0, bubbleForm: `oval`, festoonForm: `ribbon`, eraseShape: `soft`, eraseSize: 30, eraseDensity: 1, stamp: ``, stampSize: 20, figure: `stand`, figureSize: 120, figureFace: `happy`, figureBuild: `stick`, figureLook: `front` });
   assert.equal(styleOf(rect)?.fill, null);
 });
 
@@ -267,4 +267,12 @@ test(`l imperfection du coloriage est separee de celle du trait`, () => {
   assert.equal(styleOf(next)?.fillRoughness, 3);
   assert.equal(applyStyle(filled, { roughness: 4 }).roughness, 4);
   assert.equal(styleOf(applyStyle(filled, { roughness: 4 }))?.fillRoughness, 1);
+});
+
+test(`le fond d'un texte se pose, se règle et se retire`, () => {
+  const text = { id: `t`, type: `text`, x: 0, y: 0, width: 10, height: 10, text: `a`, font: `hand`, size: 20, stroke: `#000000` } as unknown as Parameters<typeof withBack>[0];
+  const put = withBack(text, { textBack: `#ffee00`, textBackOpacity: 0.5 });
+  assert.equal(put.back, `#ffee00`);
+  assert.equal(put.backOpacity, 0.5);
+  assert.equal(withBack(put, { textBack: `` }).back, undefined);
 });

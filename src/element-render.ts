@@ -135,6 +135,8 @@ function drawLineLabel(el: LineElement | ArrowElement, parent: Element): void {
   // The line (everything drawn so far in the group of the element) is masked: its paths are moved into a group that carries the mask.
   const cutGroup = svgEl(`g`, { mask: `url(#${id})` }, parent);
   for (const child of Array.from(parent.children)) if (child !== defs && child !== cutGroup) cutGroup.appendChild(child);
+  // The ground covers the part of the line that the text cuts.
+  drawBack(el, layout.cut, 0, parent, { rx: String(label.size * 0.2) });
   const anchor = layout.align === `center` ? `middle` : layout.align === `right` ? `end` : `start`;
   const text = svgEl(`text`, { class: `sketchnote-text sketchnote-label`, "font-family": fontStack(label.font), "font-size": label.size, fill: label.color ?? el.stroke, "text-anchor": anchor, "dominant-baseline": `central`, style: `white-space:pre`, ...formatAttributes(label) }, parent);
   layout.lines.forEach((line, i) => {
@@ -178,7 +180,15 @@ function labelAsText(el: LabeledShape, label: ShapeLabel, layout: ReturnType<typ
 }
 
 // Draws a text: its relief (copies of the letters pushed away from the light, in the colour of the sides) when it has one, then the text itself.
+// The ground behind a text, a little larger than its letters, with soft corners.
+function drawBack(el: SketchElement, box: { x: number; y: number; w: number; h: number }, size: number, parent: Element, attributes: Record<string, string> = {}): void {
+  if (el.back === undefined) return;
+  const pad = size * 0.18;
+  svgEl(`rect`, { class: `sketchnote-text-back`, x: box.x - pad, y: box.y - pad, width: box.w + 2 * pad, height: box.h + 2 * pad, rx: size * 0.2, fill: el.back, "fill-opacity": el.backOpacity ?? 1, ...attributes }, parent);
+}
+
 function drawText(el: TextElement, parent: Element): void {
+  drawBack(el, { x: el.x, y: el.y, w: el.width, h: el.height }, el.size, parent, el.angle ? { transform: `rotate(${el.angle} ${el.x + el.width / 2} ${el.y + el.height / 2})` } : {});
   if (el.relief !== undefined && el.relief > 0) {
     const side = sideColor(el.stroke, el.reliefTone ?? 0);
     for (const [dx, dy] of reliefLayers(el.relief, el.reliefLight ?? DEFAULT_RELIEF_LIGHT, el.reliefReach ?? DEFAULT_RELIEF_REACH)) drawTextOnce(el, svgEl(`g`, { transform: `translate(${dx} ${dy})`, class: `sketchnote-text-relief` }, parent), side, `sketchnote-text-depth`);

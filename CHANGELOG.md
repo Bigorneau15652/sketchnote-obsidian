@@ -1,5 +1,65 @@
 # Changelog
 
+## 1.48.3
+
+English
+
+Settings: the button that chooses the logo opens the file window again, and the explanation of the question mark is shown above the lines instead of being cut.
+
+Français
+
+Réglages : le bouton de choix du logo ouvre la fenêtre de fichiers, et l'explication du « ? » s'affiche au-dessus des lignes au lieu d'être coupée.
+
+## 1.48.2
+
+English
+
+Settings: one line for each theme, question mark after the name with the explanation on hover, icon buttons.
+
+Français
+
+Réglages : une ligne par thème, point d'interrogation après le nom avec l'explication au survol, boutons en icônes.
+
+## 1.48.1
+
+English
+
+Help: new Configuration chapter (settings tabs and folders), bottom bar explained, tools that keep files say in which folder, chapter renamed Prise en main.
+
+Français
+
+Aide : nouveau chapitre Configuration (onglets des réglages et dossiers), barre du bas expliquée, dossier indiqué pour les outils qui rangent des fichiers, chapitre renommé Prise en main.
+
+## 1.48.0
+
+English
+
+Help document redesigned as a published guide: cover, table of contents with one line for each subject, four chapters with screenshots, a method to present as with Prezi; keyboard shortcuts removed.
+
+Français
+
+Document d'aide mis en page comme un guide publié : couverture, table des matières à une ligne par sujet, quatre chapitres avec captures d'écran, méthode pour présenter comme avec Prezi ; raccourcis clavier retirés.
+
+## 1.47.0
+
+English
+
+Settings: tabs (General, Logo and author, Tools, Toolbar, Help), explanations hidden behind a question mark, and a Help document with a table of contents, shared with the help window. New command and right click entry to insert an existing sketchnote in a note.
+
+Français
+
+Réglages : onglets (Général, Logo et auteur, Outils, Barre d'outils, Aide), explications masquées derrière un point d'interrogation et document d'aide avec table des matières, repris dans la fenêtre d'aide. Nouvelle commande et entrée du clic droit pour insérer un sketchnote existant dans une note.
+
+## 1.46.0
+
+English
+
+A background colour behind a text of the page or of a line or an arrow, from the palette or any other colour, with its transparency.
+
+Français
+
+Une couleur de fond derrière un texte de la page ou d'un trait ou d'une flèche, prise dans la palette ou libre, avec sa transparence.
+
 ## 1.45.2
 
 English

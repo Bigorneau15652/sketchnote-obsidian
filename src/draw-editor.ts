@@ -56,7 +56,7 @@ import { serializeSketchdraw, SketchdrawDoc } from "./drawing-file";
 import { isSafeColor } from "./color";
 import { svgEl } from "./svg";
 import { lightAt, lightPointOf } from "./light-pad";
-import { applyStyleToIds, brushDefaultsPatch, cleanPatch, defaultStyle, MAX_WIDTH, MIN_WIDTH, StylePatch, styleOf, TEXT_SIZES, ToolStyle } from "./style";
+import { applyStyleToIds, brushDefaultsPatch, cleanPatch, defaultStyle, MAX_WIDTH, MIN_WIDTH, StylePatch, styleOf, TEXT_SIZES, ToolStyle, withBack } from "./style";
 import { CreationTool, dragBox, textElement, zoneElement, zoneFontSize } from "./tools";
 import { isLabeledShape, labelBox, labelColor, LabeledShape, pathMiddle } from "./labels";
 import { hitTop } from "./geometry";
@@ -477,7 +477,9 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
         // A text that is written again keeps its look; a new one takes what is chosen for the texts.
         const base = this.toolStyleFor(`text`);
         const label: ShapeLabel = old ? { ...old, text: clean } : { text: clean, font, size, ...formatFrom(base.bold, base.italic, base.casing), ...(base.textColor ? { color: base.textColor } : {}) };
-        this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? ({ ...current, label }) : e)));
+        // A new text on a line takes the chosen ground too.
+        const ground = !old && (current.type === `line` || current.type === `arrow`) && base.textBack ? { textBack: base.textBack, textBackOpacity: base.textBackOpacity } : {};
+        this.commitElements(this.elementsOf(this.doc).map((e) => (e.id === id ? withBack({ ...current, label } as SketchElement, ground) : e)));
       } else this.renderContent();
     } else this.renderContent();
     this.renderUi();
@@ -1258,7 +1260,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
           this.syncShortcuts();
         },
       },
-      help: { title: t(`Aide`), icon: `help-circle`, run: () => new HelpModal(this.app, this.toolKeyList()).open() },
+      help: { title: t(`Aide`), icon: `help-circle`, run: () => new HelpModal(this.app).open() },
       settings: { title: t(`Réglages de Sketchnote`), icon: `settings`, run: () => this.openPluginSettings() },
     };
     const menu = new Menu();
@@ -1737,6 +1739,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     this.textButton(cases, `AA`, t(`Majuscules`), (s) => s.casing === `upper`, () => this.change({ casing: `upper` }));
     this.textButton(cases, `Aᴀ`, t(`Petites majuscules`), (s) => s.casing === `smallcaps`, () => this.change({ casing: `smallcaps` }));
     this.textColourRow(textSec);
+    this.textBackRow(textSec);
 
     // An icon: its name, and the button that turns it into ordinary strokes (with a warning: it cannot be replaced by another icon afterwards).
     const iconSec = this.section(props, `icon`);
@@ -2322,7 +2325,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     let drawn = ``;
     this.syncers.push((s) => {
       const kinds = panelKinds(this.tool, this.selectedElements());
-      box.toggleClass(`sketchdraw-hidden`, !kinds.has(`text`) || kinds.has(`free-text`));
+      // With the text tool, the colour of the letters is the one of the line, set further down.
+      box.toggleClass(`sketchdraw-hidden`, !kinds.has(`text`) || kinds.has(`free-text`) || (this.tool === `text` && this.selected.size === 0));
       const palette = this.paletteOf().filter((c) => isSafeColor(c)).slice(0, 5);
       if (palette.join() !== drawn) {
         drawn = palette.join();
@@ -2342,6 +2346,52 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       auto.toggleClass(`is-active`, s.textColor === ``);
       other.style.background = s.textColor ? toHex6(s.textColor) : ``;
       other.toggleClass(`is-none`, s.textColor === ``);
+    });
+  }
+
+  // The colour behind a text of the page or of a line: none, one of the first colours of the palette, or any other, and how see-through it is.
+  private textBackRow(parent: HTMLElement): void {
+    const box = parent.createDiv();
+    box.createDiv({ cls: `sketchdraw-slider-label`, text: t(`Fond du texte`) });
+    const row = box.createDiv({ cls: `sketchdraw-swatches` });
+    const none = row.createEl(`button`, { cls: `sketchdraw-chip sketchdraw-letters`, text: t(`Aucun`) });
+    const quick = row.createDiv({ cls: `sketchdraw-swatches-quick` });
+    const other = this.pastille(row, t(`Autre couleur de fond`), () =>
+      new ColorModal(this.app, this.currentStyle().textBack || `#fff3a3`, (choice: ColorChoice) => {
+        if (choice.color !== null) this.change({ textBack: choice.color });
+      }, { palette: this.paletteOf() }).open());
+    none.addEventListener(`click`, () => {
+      this.change({ textBack: `` });
+      this.contentEl.focus({ preventScroll: true });
+    });
+    const faint = box.createDiv();
+    this.slider(faint, t(`Transparence du fond`), t(`Transparence du fond`), 0, 90, 5, (s) => Math.round(((1 - s.textBackOpacity) * 100) / 5) * 5, (v) => ({ textBackOpacity: 1 - v / 100 }));
+    let drawn = ``;
+    this.syncers.push((s) => {
+      // For a text of the page and for the text of a line: a shape has its own filling.
+      const chosen = this.selectedElements();
+      const fits = chosen.length > 0 ? chosen.every((e) => e.type === `text` || e.type === `line` || e.type === `arrow`) : this.tool === `text` || this.tool === `line` || this.tool === `arrow`;
+      box.toggleClass(`sketchdraw-hidden`, !fits);
+      const palette = this.paletteOf().filter((c) => isSafeColor(c)).slice(0, 5);
+      if (palette.join() !== drawn) {
+        drawn = palette.join();
+        quick.empty();
+        for (const colour of palette) {
+          const b = quick.createEl(`button`, { cls: `sketchdraw-swatch` });
+          b.style.background = colour;
+          b.dataset.colour = colour;
+          b.setAttribute(`aria-label`, `${t(`Fond du texte`)} ${colour}`);
+          b.addEventListener(`click`, () => {
+            this.change({ textBack: colour });
+            this.contentEl.focus({ preventScroll: true });
+          });
+        }
+      }
+      for (const b of Array.from(quick.children) as HTMLElement[]) b.toggleClass(`is-active`, b.dataset.colour === s.textBack);
+      none.toggleClass(`is-active`, s.textBack === ``);
+      other.style.background = s.textBack ? toHex6(s.textBack) : ``;
+      other.toggleClass(`is-none`, s.textBack === ``);
+      faint.toggleClass(`sketchdraw-hidden`, s.textBack === ``);
     });
   }
 
@@ -2467,6 +2517,8 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
       if (clean.italic !== undefined) keep.italic = clean.italic;
       if (clean.casing !== undefined) keep.casing = clean.casing;
       if (clean.textColor !== undefined) keep.textColor = clean.textColor;
+      if (clean.textBack !== undefined) keep.textBack = clean.textBack;
+      if (clean.textBackOpacity !== undefined) keep.textBackOpacity = clean.textBackOpacity;
       if (this.tool !== `select` && this.tool !== `hand`) DrawEditor.memory.remember(this.tool, clean);
       if (clean.stamp !== undefined) keep.stamp = clean.stamp;
       if (clean.stampSize !== undefined) keep.stampSize = clean.stampSize;

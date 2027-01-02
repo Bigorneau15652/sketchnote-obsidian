@@ -166,6 +166,7 @@ export function penElement(points: Point[], style: ToolStyle, id: string, seed: 
 // Returns a text whose top left corner is at a point, in the font, the size, the alignment and the colour of the style. `measure` gives the width of a line of text.
 export function textElement(at: Point, text: string, style: ToolStyle, id: string, measure: (line: string, font: string, size: number, format?: TextFormat) => number): TextElement {
   const base: TextElement = { id, type: `text`, x: r2(at[0]), y: r2(at[1]), width: 1, height: 1, text, font: style.font, size: style.fontSize, ...formatFrom(style.bold, style.italic, style.casing), stroke: style.stroke, ...(style.align === `left` ? {} : { align: style.align }), ...effectFields(style) };
+  if (style.textBack) Object.assign(base, { back: style.textBack, ...(style.textBackOpacity < 1 ? { backOpacity: style.textBackOpacity } : {}) });
   return refitText(base, measure);
 }
 
@@ -189,6 +190,7 @@ export function zoneElement(box: { x: number; y: number; w: number; h: number },
     size: zoneFontSize(box.h),
     stroke: style.stroke,
     zone: true,
+    ...(style.textBack ? { back: style.textBack, ...(style.textBackOpacity < 1 ? { backOpacity: style.textBackOpacity } : {}) } : {}),
     ...(style.align === `left` ? {} : { align: style.align }),
     ...effectFields(style),
   };
