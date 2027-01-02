@@ -2,7 +2,8 @@
 // structure and the menus of the page; a zone is selected, moved, resized and turned as one block. A double click on a zone enters the drawing mode: the view zooms on that zone, the tools
 // and the menus of the drawing appear, the rest of the page stays visible but faded, and what is drawn belongs to the zone. Escape or the back button returns to the structure.
 // The editing (tools, menus, properties) is in DrawEditor and the engine (zoom, selection, undo...) in CanvasView; this file adds what is specific to a page.
-import { openShow } from "./present";
+import { openShow, Show } from "./present";
+import { showLink } from "./link-view";
 import { openPresenter, PresenterControl } from "./presenter";
 import { framesFromZones } from "./presentation";
 import { FrameEditor } from "./frame-editor";
@@ -331,6 +332,22 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     return this.endShow !== null;
   }
 
+  // What a presentation needs to show the links of the drawings.
+  private linkShow(): Pick<Show, `links` | `linkAt` | `openLink`> {
+    const linked = this.doc.elements.filter((e) => e.link);
+    return {
+      links: new Map(linked.map((e) => [e.id, e.link!])),
+      linkAt: (x, y, hidden) => {
+        const hit = [...linked].reverse().find((e) => {
+          const b = elementBounds(e);
+          return !hidden.includes(e.id) && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        });
+        return hit?.link ?? null;
+      },
+      openLink: (root, link, dismissed) => showLink(this.app, root, link, this.file?.path ?? ``, dismissed),
+    };
+  }
+
   // Shows the presentation of the page on the whole screen, from a frame. Public: the command of the palette calls it.
   present(from = 0, preview: number | null = null): void {
     const all = this.doc.frames ?? [];
@@ -352,6 +369,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
         return hit ? elementBounds(hit) : null;
       },
       background: this.doc.page.background,
+      ...this.linkShow(),
       overview: preview === null ? { transition: this.doc.transition, between: this.doc.overviewBetween === true, first: this.doc.overviewFirst === true, last: this.doc.overviewLast === true } : {},
       preview: preview === null ? undefined : this.contentEl,
       saveNote: (slide, text) => this.saveNote(frames, slide, text),
@@ -424,6 +442,7 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
       frames,
       boxAt: () => null,
       background: this.doc.page.background,
+      ...this.linkShow(),
       overview: { transition: this.doc.transition, between: this.doc.overviewBetween === true, first: this.doc.overviewFirst === true, last: this.doc.overviewLast === true },
       audience: true,
       changed: () => speaker?.refresh(),
@@ -643,7 +662,8 @@ export class SketchnoteView extends DrawEditor<SketchnoteDoc> {
     if (this.drawZone !== null) return super.contextExtras();
     const picked = this.selectedElements();
     const slot = picked.length === 1 ? picked[0].slot : undefined;
-    return slot === undefined ? [] : [{ id: `zone`, title: t(`Dessiner dans cette zone`), icon: `pencil`, run: () => this.enterZone(slot) }];
+    const link = picked.length > 0 && picked.every((e) => e.type !== `text`) ? [{ id: `link`, title: t(`Lien`), icon: `link`, run: () => this.editLink() }] : [];
+    return slot === undefined ? link : [...link, { id: `zone`, title: t(`Dessiner dans cette zone`), icon: `pencil`, run: () => this.enterZone(slot) }];
   }
 
   // A double click on a dotted zone that has nothing in it enters the drawing mode of that zone; anywhere else on the page it enters the drawing mode of the free part of the page.

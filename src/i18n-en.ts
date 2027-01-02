@@ -1,6 +1,21 @@
 // English translations: the French text is the key. Every text passed to t() in the code must be listed here (a test checks it).
 // Variable values are written {0}, {1}... as in the French text.
 const PAIRS: [string, string][] = [
+  [`Lien`, `Link`],
+  [`Fichier ou adresse`, `File or address`],
+  [`Chapitre ou page`, `Chapter or page`],
+  [`Retirer le lien`, `Remove the link`],
+  [`Valider`, `Confirm`],
+  [`Lien refusé : un fichier du coffre ou une adresse commençant par https.`, `Link refused: a file of the vault or an address starting with https.`],
+  [`Ouvrir dans le navigateur`, `Open in the browser`],
+  [`Ce lien n'a pas pu être ouvert.`, `This link could not be opened.`],
+  [`Ce fichier s'ouvre dans son logiciel.`, `This file opens in its own software.`],
+  [`Sélectionnez un objet (autre qu'un texte).`, `Select an object (other than a text).`],
+  [`Le dessin sort de la diapo au-delà de {0} %.`, `The drawing goes beyond the slide above {0}%.`],
+  [`Agrandir`, `Grow`],
+  [`Ensuite`, `Then`],
+  [`Reste agrandi`, `Stays enlarged`],
+  [`Reprend sa taille`, `Goes back to its size`],
   [`Logo`, `Logo`],
   [`Auteur`, `Author`],
   [`Date`, `Date`],

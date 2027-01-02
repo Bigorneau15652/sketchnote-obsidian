@@ -6,7 +6,7 @@ import type { SketchnoteDoc } from "./file-format";
 import { t } from "./i18n";
 import { elementBounds, hitElement } from "./geometry";
 import { expandToGroups } from "./groups";
-import { Anim, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MAX_NOTES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
+import { Anim, largestScale, DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, Effect, EFFECTS, Frame, FRAME_RATIOS, FrameRatio, MAX_DELAY, MAX_DURATION, MAX_FRAMES, MAX_NOTES, MIN_DURATION, MIN_FRAME_WIDTH, moveFrame, newFrameId, ratioValue, setAnims, DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, Transition, TransitionEffect, TRANSITIONS, Side, SIDES, Start, STARTS, toggleHidden, tracedFrame } from "./presentation";
 import { svgEl } from "./svg";
 
 export interface FrameHost {
@@ -353,9 +353,11 @@ export class FrameEditor {
   }
 
   // A setting was changed: it applies at once to the shown animation.
-  private set(change: Partial<Omit<Anim, `ids` | `exit`>> & { exit?: boolean }): void {
-    const { exit, ...rest } = change;
+  private set(change: Partial<Omit<Anim, `ids` | `exit` | `back`>> & { exit?: boolean; back?: boolean }): void {
+    const { exit, back, ...rest } = change;
     const next = { ...this.draft, ...rest };
+    if (back === true) next.back = true;
+    else if (back === false) delete next.back;
     if (exit === true) next.exit = true;
     else if (exit === false) delete next.exit;
     this.draft = next;
@@ -369,7 +371,7 @@ export class FrameEditor {
   }
 
   private effectName(effect: Effect): string {
-    return { appear: t(`Apparaître`), fade: t(`Fondu`), fly: t(`Glissement`), zoom: t(`Zoom`) }[effect];
+    return { appear: t(`Apparaître`), fade: t(`Fondu`), fly: t(`Glissement`), zoom: t(`Zoom`), grow: t(`Agrandir`) }[effect];
   }
 
   private sideName(side: Side): string {
@@ -416,7 +418,7 @@ export class FrameEditor {
       select.value = value;
       select.addEventListener(`change`, () => run(select.value));
     };
-    const slider = (name: string, min: number, max: number, value: number, run: (value: number) => void): void => {
+    const slider = (name: string, min: number, max: number, value: number, run: (value: number) => void, unit = (v: number): string => t(`{0} s`, v.toLocaleString())): void => {
       const box = field(name);
       const input = box.createEl(`input`, { type: `range` });
       input.setAttribute(`aria-label`, name);
@@ -424,15 +426,24 @@ export class FrameEditor {
       input.max = String(max);
       input.step = `0.1`;
       input.value = String(value);
-      const read = box.createSpan({ text: t(`{0} s`, value.toLocaleString()) });
+      const read = box.createSpan({ text: unit(value) });
       input.addEventListener(`input`, () => {
-        read.textContent = t(`{0} s`, Number(input.value).toLocaleString());
+        read.textContent = unit(Number(input.value));
       });
       input.addEventListener(`change`, () => run(Number(input.value)));
     };
     const d = this.draft;
     choice(t(`Effet`), EFFECTS.map((e) => [e, this.effectName(e)]), d.effect, (v) => this.set({ effect: v as Effect }));
-    choice(t(`Sens`), [[`in`, t(`Entrée`)], [`out`, t(`Sortie`)]], d.exit ? `out` : `in`, (v) => this.set({ exit: v === `out` }));
+    if (d.effect === `grow`) {
+      slider(t(`Taille`), MIN_SCALE, MAX_SCALE, d.scale ?? DEFAULT_SCALE, (v) => this.set({ scale: v }), (v) => `${Math.round(v * 100)} %`);
+      const frame = this.chosen();
+      const boxes = this.host.doc().elements.filter((el) => this.picked.has(el.id)).map((el) => elementBounds(el));
+      const most = frame ? largestScale(boxes, frame) : Infinity;
+      if ((d.scale ?? DEFAULT_SCALE) > most) fields.createDiv({ cls: `sketchnote-frames-warning`, text: t(`Le dessin sort de la diapo au-delà de {0} %.`, Math.max(100, Math.floor(most * 100))) });
+      choice(t(`Ensuite`), [[`stay`, t(`Reste agrandi`)], [`back`, t(`Reprend sa taille`)]], d.back ? `back` : `stay`, (v) => this.set({ back: v === `back` }));
+    } else {
+      choice(t(`Sens`), [[`in`, t(`Entrée`)], [`out`, t(`Sortie`)]], d.exit ? `out` : `in`, (v) => this.set({ exit: v === `out` }));
+    }
     if (d.effect === `fly`) {
       const sides = field(t(`Côté`));
       for (const side of SIDES) button(sides, this.sideName(side), this.arrow(side, d.exit === true), () => this.set({ side }), d.side === side ? `sketchnote-frames-arrow mod-cta` : `sketchnote-frames-arrow`);
@@ -467,7 +478,7 @@ export class FrameEditor {
       });
       const name = row.createDiv({ cls: `sketchnote-frames-anim` });
       name.createSpan({ text: this.nameOf(anim) });
-      const how = [anim.exit ? t(`Sortie`) : t(`Entrée`), anim.effect === `fly` ? `${this.effectName(anim.effect)} ${this.arrow(anim.side ?? `left`, anim.exit === true)}` : this.effectName(anim.effect), this.startName(anim.start)];
+      const how = [anim.effect === `grow` ? `${Math.round((anim.scale ?? DEFAULT_SCALE) * 100)} %` : anim.exit ? t(`Sortie`) : t(`Entrée`), anim.effect === `fly` ? `${this.effectName(anim.effect)} ${this.arrow(anim.side ?? `left`, anim.exit === true)}` : this.effectName(anim.effect), this.startName(anim.start)];
       name.createEl(`small`, { text: how.join(` · `) });
       name.addEventListener(`click`, () => {
         this.row = i;

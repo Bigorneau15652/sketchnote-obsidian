@@ -23,6 +23,9 @@ import { RenderedPage } from "./page-render";
 import { drawUi } from "./selection-render";
 import { cloneElements, moveElements, reorder, reorderStep, removeElements } from "./selection-ops";
 import { ExportModal, MarkChoice } from "./export-modal";
+import { drawBadge } from "./link-badge";
+import { LinkModal } from "./link-modal";
+import { openLink } from "./link-view";
 import { longDate, placeMarks, SIGNATURE_SIZE } from "./signature";
 import type { SketchnoteSettings } from "./settings";
 import { ExportBackground, ExportScope, elementsBox, isHexColor } from "./export-plan";
@@ -129,6 +132,7 @@ export abstract class CanvasView<D> extends TextFileView {
   private selectionActions: HTMLElement | null = null;
   private groupButton: HTMLButtonElement | null = null;
   private restoreButton: HTMLButtonElement | null = null;
+  private linkButton: HTMLButtonElement | null = null;
   private saveButton: HTMLButtonElement | null = null;
   private groupIcon = ``;
   private alignButton: HTMLButtonElement | null = null;
@@ -364,6 +368,24 @@ export abstract class CanvasView<D> extends TextFileView {
     return true;
   }
 
+  // Gives the selected objects (texts apart) a link, or takes it away.
+  protected editLink(): void {
+    const picked = this.selectedElements().filter((e) => e.type !== `text` && !isLocked(e));
+    if (picked.length === 0) {
+      new Notice(t(`Sélectionnez un objet (autre qu'un texte).`));
+      return;
+    }
+    const ids = new Set(picked.map((e) => e.id));
+    new LinkModal(this.app, picked.find((e) => e.link)?.link ?? ``, this.file?.path ?? ``, (link) => {
+      this.commitElements(this.elementsOf(this.doc).map((el) => {
+        if (!ids.has(el.id)) return el;
+        const { link: _old, ...rest } = el;
+        void _old;
+        return (link === `` ? rest : { ...rest, link }) as SketchElement;
+      }));
+    }).open();
+  }
+
   // Builds the buttons that act on the selection, shown only when something is selected: a block for the levels and a block for group, lock, duplicate, mirror, library and delete.
   protected buildSelectionActions(parent: HTMLElement): HTMLElement {
     const actions = parent.createDiv({ cls: `sketchnote-selection-actions` });
@@ -384,6 +406,7 @@ export abstract class CanvasView<D> extends TextFileView {
     this.button(row, `flip-vertical`, t(`Retourner verticalement`), () => this.flipSelection(`y`));
     this.saveButton = this.button(row, `library`, t(`Enregistrer dans la bibliothèque`), () => this.saveSelectionToLibrary());
     this.restoreButton = this.button(row, `eraser`, t(`Retirer les effacements`), () => this.restoreErased());
+    this.linkButton = this.button(row, `link`, t(`Lien`), () => this.editLink());
     this.button(row, `trash-2`, t(`Supprimer`), () => this.deleteSelection());
     this.selectionActions = actions;
     return actions;
@@ -406,6 +429,7 @@ export abstract class CanvasView<D> extends TextFileView {
     this.updateLockButton();
     if (this.saveButton) this.saveButton.disabled = !this.selectedElements().some((e) => e.group !== `structure` && e.type !== `drawing`);
     if (this.restoreButton) this.restoreButton.disabled = !this.selectedElements().some((e) => e.erase !== undefined && e.locked !== true);
+    if (this.linkButton) this.linkButton.disabled = !this.selectedElements().some((e) => e.type !== `text` && e.locked !== true);
     this.updateCursor();
     this.onSelectionChanged();
   }
@@ -911,6 +935,12 @@ export abstract class CanvasView<D> extends TextFileView {
       guideY: this.guideY,
       activePoint: this.selected.size === 1 && this.activePoint && this.selected.has(this.activePoint.id) ? this.activePoint.index : null,
     });
+    // A chain marks the objects that carry a link.
+    for (const el of this.elementsOf(this.doc)) {
+      if (!el.link) continue;
+      const b = elementBounds(el);
+      drawBadge(this.ui, { x: b.x, y: b.y, width: b.w, height: b.h }, 12 / this.zoom);
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------------- changes and history
@@ -1584,6 +1614,11 @@ export abstract class CanvasView<D> extends TextFileView {
     }
     const hit = this.hitAt(p, touch);
     if (hit) {
+      // Ctrl (Cmd on a Mac) and a click open the link of an object.
+      if ((e.ctrlKey || e.metaKey) && hit.link) {
+        openLink(this.app, hit.link, this.file?.path ?? ``);
+        return;
+      }
       this.leaveGroupIfOutside(hit);
       // Shift on an element that is already selected starts a move along one axis (a touchpad often gives a press with no movement first: it must not lose the selection).
       if (e.ctrlKey || e.metaKey || (e.shiftKey && !this.selected.has(hit.id))) {

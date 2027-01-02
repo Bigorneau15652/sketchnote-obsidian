@@ -38,7 +38,7 @@ export function readTransition(value: unknown): Transition | null {
   return { effect: effect as TransitionEffect, duration: Math.min(MAX_TRANSITION, Math.max(MIN_TRANSITION, duration)) };
 }
 
-export const EFFECTS = [`appear`, `fade`, `fly`, `zoom`] as const;
+export const EFFECTS = [`appear`, `fade`, `fly`, `zoom`, `grow`] as const;
 export const SIDES = [`left`, `right`, `top`, `bottom`] as const;
 export const STARTS = [`click`, `with`, `after`] as const;
 export type Effect = (typeof EFFECTS)[number];
@@ -52,6 +52,9 @@ export interface Anim {
   // The elements leave instead of arriving.
   exit?: true;
   side?: Side;
+  // For an enlargement: how many times the size, and whether the drawing then goes back to its own size.
+  scale?: number;
+  back?: true;
   start: Start;
   // In seconds.
   duration: number;
@@ -62,6 +65,17 @@ export const MIN_DURATION = 0.2;
 export const MAX_DURATION = 3;
 export const MAX_DELAY = 10;
 export const MAX_ANIMS = 500;
+export const MIN_SCALE = 1.1;
+export const MAX_SCALE = 3;
+export const DEFAULT_SCALE = 1.5;
+
+// How many times drawings can be enlarged before they go beyond the slide, once brought to its middle.
+export function largestScale(boxes: { x: number; y: number; w: number; h: number }[], view: { w: number; h: number }): number {
+  if (boxes.length === 0) return Infinity;
+  const w = Math.max(...boxes.map((b) => b.x + b.w)) - Math.min(...boxes.map((b) => b.x));
+  const h = Math.max(...boxes.map((b) => b.y + b.h)) - Math.min(...boxes.map((b) => b.y));
+  return Math.min(view.w / Math.max(w, 1), view.h / Math.max(h, 1));
+}
 
 export interface View {
   x: number;
@@ -92,10 +106,10 @@ function readAnims(value: unknown): Anim[] | null {
   const out: Anim[] = [];
   for (const item of value) {
     if (typeof item !== `object` || item === null) return null;
-    const { ids, effect, exit, side, start, duration, delay } = item as Record<string, unknown>;
+    const { ids, effect, exit, side, scale, back, start, duration, delay } = item as Record<string, unknown>;
     if (!isIds(ids) || ids.length === 0 || !EFFECTS.includes(effect as Effect) || !STARTS.includes(start as Start)) return null;
     if (side !== undefined && !SIDES.includes(side as Side)) return null;
-    out.push({ ids, effect: effect as Effect, ...(exit === true ? { exit: true as const } : {}), ...(side !== undefined ? { side: side as Side } : {}), start: start as Start, duration: within(duration, MIN_DURATION, MAX_DURATION, 0.5), delay: within(delay, 0, MAX_DELAY, 0) });
+    out.push({ ids, effect: effect as Effect, ...(exit === true ? { exit: true as const } : {}), ...(side !== undefined ? { side: side as Side } : {}), ...(effect === `grow` ? { scale: within(scale, MIN_SCALE, MAX_SCALE, DEFAULT_SCALE), ...(back === true ? { back: true as const } : {}) } : {}), start: start as Start, duration: within(duration, MIN_DURATION, MAX_DURATION, 0.5), delay: within(delay, 0, MAX_DELAY, 0) });
   }
   return out;
 }
@@ -159,12 +173,24 @@ export interface Play {
   side: Side;
   duration: number;
   at: number;
+  // For an enlargement: the size before, the size reached, and whether it goes back.
+  from?: number;
+  scale?: number;
+  back?: boolean;
+}
+
+// A drawing that is enlarged, and the drawings that grew with it.
+export interface Grown {
+  scale: number;
+  ids: string[];
 }
 
 export interface SlideStep {
   // The elements that are not seen once the step is played.
   hidden: string[];
   play: Play[];
+  // The drawings that are enlarged once the step is played, when there are some.
+  grown?: Record<string, Grown>;
 }
 
 // The steps of one slide: the arrival on it (with the animations that start by themselves), then one step for each click. An element whose first animation makes it arrive is not
@@ -175,7 +201,8 @@ export function slideSteps(frame: { hidden?: string[]; anims?: Anim[] }): SlideS
   const hidden = new Set(out);
   const first = new Set<string>();
   for (const anim of anims) {
-    for (const id of anim.ids) {
+    // An enlargement shows nothing and hides nothing.
+    for (const id of anim.effect === `grow` ? [] : anim.ids) {
       if (first.has(id)) continue;
       first.add(id);
       if (!anim.exit) hidden.add(id);
@@ -186,6 +213,7 @@ export function slideSteps(frame: { hidden?: string[]; anims?: Anim[] }): SlideS
     if (anim.start === `click`) groups.push([anim]);
     else groups[groups.length - 1].push(anim);
   }
+  const grown: Record<string, Grown> = {};
   return groups.map((group) => {
     const play: Play[] = [];
     let began = 0;
@@ -195,13 +223,21 @@ export function slideSteps(frame: { hidden?: string[]; anims?: Anim[] }): SlideS
       began = at;
       ended = Math.max(ended, at + anim.duration);
       const ids = anim.ids.filter((id) => !out.has(id));
-      if (ids.length > 0) play.push({ ids, effect: anim.effect, exit: anim.exit === true, side: anim.side ?? `left`, duration: anim.duration, at });
+      const move: Play = { ids, effect: anim.effect, exit: anim.exit === true, side: anim.side ?? `left`, duration: anim.duration, at };
+      if (anim.effect === `grow`) {
+        const scale = anim.scale ?? DEFAULT_SCALE;
+        const from = grown[ids[0]]?.scale ?? 1;
+        if (ids.length > 0) play.push({ ...move, exit: false, from, scale, back: anim.back === true });
+        if (!anim.back) for (const id of ids) grown[id] = { scale, ids };
+        continue;
+      }
+      if (ids.length > 0) play.push(move);
       for (const id of ids) {
         if (anim.exit) hidden.add(id);
         else hidden.delete(id);
       }
     }
-    return { hidden: [...hidden], play };
+    return { hidden: [...hidden], play, ...(Object.keys(grown).length > 0 ? { grown: { ...grown } } : {}) };
   });
 }
 

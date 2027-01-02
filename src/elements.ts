@@ -1,5 +1,6 @@
 // The elements that can be drawn on a page or in a drawing, and the strict reading of them from a file.
 // No dependency on Obsidian: tested without the application.
+import { parseLink } from "./links";
 import { readFormat, TextFormat } from "./text-format";
 import { hasControlChar } from "./text-safety";
 import { isSafeColor } from "./color";
@@ -73,6 +74,8 @@ export const MAX_ZONE = 63;
 
 interface BaseElement {
   id: string;
+  // What a click opens: an https address or a file of the vault.
+  link?: string;
   // The opacity of the whole element (the line, the fill and the text), from MIN_OPACITY to 1. Absent means opaque.
   opacity?: number;
   shadow?: Shadow;
@@ -561,8 +564,10 @@ function readFill(value: Record<string, unknown>): { fill?: string; fillStyle?: 
 }
 
 // Reads the optional effects shared by every element (opacity, shadow, mirror, reflection). Returns null when a field is present and wrong, otherwise the fields present.
-function readEffects(value: Record<string, unknown>): Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot`> | null {
-  const out: Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot`> = {};
+function readEffects(value: Record<string, unknown>): Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link`> | null {
+  const out: Pick<BaseElement, `opacity` | `shadow` | `flipX` | `flipY` | `reflection` | `reflectDepth` | `reflectFade` | `reflectGap` | `erase` | `slot` | `link`> = {};
+  // A link that cannot be followed is left out.
+  if (parseLink(value.link)) out.link = value.link as string;
   const erase = readErase(value.erase);
   if (erase === null) return null;
   if (erase !== undefined && erase.length > 0) out.erase = erase;

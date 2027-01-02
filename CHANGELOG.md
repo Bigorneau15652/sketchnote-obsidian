@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.44.0
+
+English
+
+Objects can carry a link (a note and its chapter, a PDF, a web page), opened over the presentation or with Ctrl and a click. The Grow animation brings the drawings to the middle and warns when they go beyond the slide.
+
+Français
+
+Les objets peuvent porter un lien (note et chapitre, PDF, page internet), ouvert par-dessus la présentation ou par Ctrl et clic. « Agrandir » recentre les dessins et avertit quand ils sortent de la diapo.
+
+## 1.43.0
+
+English
+
+Presentation: a new animation enlarges drawings that are already visible.
+
+Français
+
+Présentation : nouvelle animation « Agrandir » pour grossir des dessins déjà visibles.
+
 ## 1.42.0
 
 English

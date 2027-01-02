@@ -2,6 +2,8 @@
 // keys) goes forward and back; a click on a drawing zooms on it; there is the view of the whole page, a laser pointer and a black screen.
 import { setIcon } from "obsidian";
 import { t } from "./i18n";
+import { growTransform, raise, showGrown } from "./grow";
+import { drawBadge } from "./link-badge";
 import { openPresenter, PresenterControl } from "./presenter";
 import { cameraView, DEFAULT_TRANSITION, Play, ShowOptions, ShowStep, showSteps, Slide, Transition, View } from "./presentation";
 
@@ -24,6 +26,10 @@ export interface Show {
   globalNotes?: [string, string];
   // Called each time what is shown changes.
   changed?(): void;
+  // The links of the drawings, which drawing with a link is on a point of the page, and what shows one over the presentation.
+  links?: Map<string, string>;
+  linkAt?(x: number, y: number, hidden: string[]): string | null;
+  openLink?(root: HTMLElement, link: string, dismissed: () => void): () => void;
 }
 
 // What drives a show from outside.
@@ -84,6 +90,15 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
       for (const id of item.ids) {
         const node = nodes.get(id);
         if (!node || typeof node.animate !== `function`) continue;
+        if (item.effect === `grow`) {
+          raise(nodes, item.ids);
+          const start = { transform: growTransform(nodes, id, item.ids, item.from ?? 1, target) };
+          const full = { transform: growTransform(nodes, id, item.ids, item.scale ?? 1, target) };
+          node.style.transformBox = `fill-box`;
+          node.style.transformOrigin = `center`;
+          node.animate(item.back ? [start, full, start] : [start, full], { duration: item.duration * 1000, delay: wait + item.at * 1000, fill: `backwards`, easing: `ease-in-out` });
+          continue;
+        }
         const b = (node as SVGGraphicsElement).getBBox();
         // Far enough to come from beyond the screen, whatever its shape.
         const away = {
@@ -164,6 +179,8 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
     const before = hidden;
     const late = step.hidden.filter((id) => out.has(id) && !before.includes(id));
     veilElements(step.hidden.filter((id) => !late.includes(id)));
+    showGrown(nodes, step.grown ?? {}, step.view);
+    unlink?.();
     const wait = step.transition.effect === `cut` ? 0 : step.transition.duration * 1000;
     if (moving && wait > 0) {
       for (const id of before) {
@@ -191,6 +208,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
     }
     away = true;
     veilElements([]);
+    showGrown(nodes, {}, show.page);
     goTo(show.page);
     show.changed?.();
     panel?.refresh();
@@ -207,6 +225,7 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
   const close = (): void => {
     if (closed) return;
     closed = true;
+    unlink?.();
     panel?.close();
     win.cancelAnimationFrame(running);
     host.removeEventListener(`fullscreenchange`, onFullscreen);
@@ -219,7 +238,13 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
   const onFullscreen = (): void => {
     if (host.fullscreenElement === root) wasFull = true;
     // The window of the audience stays when it leaves the full screen.
-    else if (wasFull && !show.audience) close();
+    // Escape while a link is shown closes the link, not the presentation.
+    else if (wasFull && !show.audience) {
+      if (unlink) {
+        wasFull = false;
+        unlink();
+      } else close();
+    }
   };
   host.addEventListener(`fullscreenchange`, onFullscreen);
 
@@ -261,6 +286,14 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
   };
   root.addEventListener(`keydown`, (e) => {
     e.stopPropagation();
+    // While a link is shown the keys move in it; Escape closes it.
+    if (unlink) {
+      if (e.key === `Escape`) {
+        e.preventDefault();
+        unlink();
+      }
+      return;
+    }
     e.preventDefault();
     key(e.key.toLowerCase());
   });
@@ -283,6 +316,13 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
     const matrix = (svg as SVGSVGElement).getScreenCTM?.();
     if (matrix && !veil.classList.contains(`is-on`)) {
       const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+      // A drawing with a link opens it, and the presentation stays where it is.
+      const clicked = (e.target as Element).closest?.(`[data-linked]`)?.getAttribute(`data-element`);
+      const link = (clicked ? show.links?.get(clicked) : null) ?? show.linkAt?.(at.x, at.y, hidden);
+      if (link) {
+        follow(link);
+        return;
+      }
       // On a slide with animations a click goes on, as in a slide show.
       const animated = Boolean(show.frames[steps[index]?.slide ?? -1]?.anims?.length);
       const box = away || animated ? null : show.boxAt(at.x, at.y, hidden);
@@ -297,8 +337,23 @@ export function openShow(host: Document, show: Show, start = 0): ShowControl {
   });
 
   const hint = show.audience ? root.createDiv({ cls: `sketchnote-show-hint`, text: t(`Faites glisser cette fenêtre sur le projecteur puis cliquez dedans pour le plein écran.`) }) : null;
+  for (const [id, node] of nodes) {
+    if (!show.links?.has(id)) continue;
+    node.setAttribute(`data-linked`, ``);
+    drawBadge(node, (node as SVGGraphicsElement).getBBox?.(), show.page.w / 90);
+  }
   apply(view);
   veilElements(steps[index]?.hidden ?? []);
+  showGrown(nodes, steps[index]?.grown ?? {}, view);
+  // Closes what a link shows, when something is shown.
+  let unlink: (() => void) | null = null;
+  const follow = (link: string): void => {
+    unlink?.();
+    unlink = show.openLink?.(root, link, () => {
+      unlink = null;
+      root.focus();
+    }) ?? null;
+  };
   counter();
   animate(steps[index]?.play ?? [], view, 300);
   root.focus();

@@ -304,6 +304,7 @@ export abstract class DrawEditor<D> extends CanvasView<D> {
     const picked = this.selectedElements().filter((e) => !isLocked(e));
     const out: { id: string; title: string; icon: string; run: () => void }[] = [];
     const single = picked.length === 1 && this.selected.size === 1 ? picked[0] : undefined;
+    if (picked.length > 0 && picked.every((e) => e.type !== `text`)) out.push({ id: `link`, title: t(`Lien`), icon: `link`, run: () => this.editLink() });
     if (single && (single.type === `text` || isLabeledShape(single) || single.type === `line` || single.type === `arrow`)) out.push({ id: `text`, title: t(`Modifier le texte`), icon: `type`, run: () => this.onActivate(single) });
     if (single && single.type === `rect` && single.poly !== undefined && canDeform(single)) {
       out.push({ id: `points`, title: t(`Modifier les points`), icon: `sketchnote-freeshape`, run: () => {

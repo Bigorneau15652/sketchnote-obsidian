@@ -1,8 +1,9 @@
 // The screen of the speaker during a presentation: what the audience sees, the next slide, the notes, the time and the buttons. It drives the show of the other window.
 import { setIcon } from "obsidian";
 import { t } from "./i18n";
+import { showGrown } from "./grow";
 import type { ShowControl } from "./present";
-import { MAX_NOTES, ShowStep, View } from "./presentation";
+import { Grown, MAX_NOTES, ShowStep, View } from "./presentation";
 
 export interface Presenter {
   // The picture of the page, as it is before the show takes its own.
@@ -71,10 +72,11 @@ export function openPresenter(host: Document, presenter: Presenter): PresenterCo
   const now = picture(current);
   const after = picture(next);
   const end = next.createDiv({ cls: `sketchnote-presenter-end`, text: t(`Fin de la présentation`) });
-  const set = (svg: SVGSVGElement, view: View, hidden: string[]): void => {
+  const set = (svg: SVGSVGElement, view: View, hidden: string[], grown: Record<string, Grown> = {}): void => {
     svg.setAttribute(`viewBox`, `${view.x} ${view.y} ${view.w} ${view.h}`);
     const out = new Set(hidden);
     for (const node of Array.from(svg.querySelectorAll<SVGElement>(`[data-element]`))) node.style.opacity = out.has(node.getAttribute(`data-element`) ?? ``) ? `0` : ``;
+    showGrown(new Map(Array.from(svg.querySelectorAll<SVGElement>(`[data-element]`)).map((node) => [node.getAttribute(`data-element`) ?? ``, node])), grown, view);
   };
 
   let began = Date.now();
@@ -128,7 +130,7 @@ export function openPresenter(host: Document, presenter: Presenter): PresenterCo
     const step = steps[state.index];
     const slide = step?.slide ?? -1;
     if (state.away || !step) set(now, presenter.page, []);
-    else set(now, step.view, step.hidden);
+    else set(now, step.view, step.hidden, step.grown);
     current.classList.toggle(`is-black`, state.black);
     const total = presenter.titles.length;
     // The whole page at the start is the introduction, at the end the conclusion.
@@ -151,7 +153,7 @@ export function openPresenter(host: Document, presenter: Presenter): PresenterCo
     while (last >= 0 && steps[last + 1]?.slide === steps[at].slide) last++;
     after.style.display = last >= 0 ? `` : `none`;
     end.style.display = last >= 0 ? `none` : ``;
-    if (last >= 0) set(after, steps[last].view, steps[last].hidden);
+    if (last >= 0) set(after, steps[last].view, steps[last].hidden, steps[last].grown);
   };
 
   current.addEventListener(`click`, () => {

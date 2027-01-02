@@ -103,3 +103,22 @@ test(`les notes d'introduction et de conclusion sont gardées dans le fichier`, 
   assert.equal(read.doc.introNotes, `Bienvenue`);
   assert.equal(read.doc.outroNotes, `Merci`);
 });
+
+test(`un dessin agrandi reste visible et garde sa taille aux étapes suivantes`, () => {
+  const steps = slideSteps({ anims: [anim([`a`], { effect: `grow`, scale: 2 }), anim([`b`])] });
+  assert.deepEqual(steps[0], { hidden: [`b`], play: [] });
+  assert.deepEqual(steps[1].grown, { a: { scale: 2, ids: [`a`] } });
+  assert.deepEqual([steps[1].play[0].from, steps[1].play[0].scale], [1, 2]);
+  assert.deepEqual(steps[2].grown, steps[1].grown);
+});
+
+test(`un agrandissement qui revient ne change pas la taille après l'animation`, () => {
+  const steps = slideSteps({ anims: [anim([`a`], { effect: `grow`, scale: 2, back: true })] });
+  assert.equal(steps[1].grown, undefined);
+  assert.equal(steps[1].play[0].back, true);
+});
+
+test(`l'agrandissement est relu du fichier dans ses limites`, () => {
+  const frames = readFrames([{ id: `f1`, x: 0, y: 0, w: 160, h: 90, anims: [{ ids: [`a`], effect: `grow`, scale: 9, start: `click` }] }]);
+  assert.equal(frames?.[0].anims?.[0].scale, 3);
+});
